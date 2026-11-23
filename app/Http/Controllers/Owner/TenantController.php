@@ -111,6 +111,8 @@ class TenantController extends Controller
         return view('owner.tenant-show', [
             't' => $tenant, 'current' => $current, 'activation' => session('activation'),
             'invoices' => \App\Models\Invoice::with('payment.receipt')->whereIn('rental_id', $rentalIds)->orderByDesc('due_date')->get(),
+            'records' => \App\Models\MaintenanceRecord::with('room')->whereIn('rental_id', $rentalIds)->orderByDesc('reported_on')->orderByDesc('id')->get(),
+            'checkout' => \App\Models\Checkout::whereIn('rental_id', $rentalIds)->where('status', 'draft')->first(),
         ]);
     }
 

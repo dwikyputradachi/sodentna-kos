@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Site\ActivationController as Act;
 use App\Http\Controllers\Site\ApplicationController as A;
+use App\Http\Controllers\Site\DepositReceiptController as DR;
 use App\Http\Controllers\Site\PageController as P;
 use App\Http\Controllers\Site\ReceiptController as Rc;
 use App\Http\Controllers\Site\WaitlistController as W;
@@ -22,6 +23,7 @@ Route::middleware('web')->name('site.')->group(function () {
 
 Route::middleware('web')->group(function () {
     Route::get('kuitansi/{token}', [Rc::class, 'show'])->middleware('throttle:60,1')->name('receipt.show');
+    Route::get('kuitansi-deposit/{token}', [DR::class, 'show'])->middleware('throttle:60,1')->name('receipt.deposit');
     Route::get('aktivasi/{token}', [Act::class, 'show'])->name('activation');
     Route::post('aktivasi/{token}', [Act::class, 'store'])->middleware('throttle:10,10')->name('activation.store');
 });

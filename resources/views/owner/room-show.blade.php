@@ -60,5 +60,21 @@ $in = 'w-full rounded-md border border-slate-300 px-3 py-2 text-sm focus:border-
             </tbody>
         </table>
     </x-owner.card>
-    <p class="text-xs text-slate-400">Catatan masalah dan penggantian barang tampil di sini setelah fitur pemeliharaan dibuat.</p>
+    <x-owner.card title="Riwayat perbaikan kamar" note="Semua masalah dan penggantian di kamar ini, dari penghuni mana pun.">
+        @if ($records->isNotEmpty())
+            <div class="flex flex-wrap gap-2 border-b border-slate-100 p-4 text-xs">@foreach ($records->groupBy('category') as $cat => $g)<span class="rounded-full bg-slate-100 px-2.5 py-1 text-slate-600">{{ $cat }} × {{ $g->count() }}</span>@endforeach</div>
+        @endif
+        <table class="w-full text-sm">
+            <tbody class="divide-y divide-slate-100">
+            @forelse ($records as $mr)
+                <tr><td class="px-4 py-2"><a href="{{ route('owner.maintenance.show', $mr) }}" class="font-medium text-brand-700">{{ $mr->code() }}</a></td>
+                    <td class="whitespace-nowrap px-4 py-2 text-slate-500">{{ Fmt::date($mr->reported_on) }}</td>
+                    <td class="px-4 py-2">{{ $mr->title }}<div class="text-xs text-slate-400">{{ $mr->rental ? $mr->rental->tenant->name : 'Kamar kosong' }} · {{ \App\Models\MaintenanceRecord::CAUSES[$mr->cause] ?? $mr->cause }}</div></td>
+                    <td class="px-4 py-2">{{ $mr->cost ? Fmt::rp($mr->cost) : '—' }}</td><td class="px-4 py-2"><x-owner.badge :label="$mr->statusLabel()" /></td></tr>
+            @empty
+                <tr><td class="px-4 py-6 text-center text-slate-500">Belum ada catatan perbaikan.</td></tr>
+            @endforelse
+            </tbody>
+        </table>
+    </x-owner.card>
 </x-owner.layout>

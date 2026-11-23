@@ -1,6 +1,6 @@
 @props(['title' => 'Beranda', 'active' => 'home'])
 @php
-$nav = [['home', 'Beranda'], ['bills', 'Tagihan'], ['history', 'Riwayat Pembayaran'], ['profile', 'Profil'], ['rules', 'Peraturan Kos']];
+$nav = [['home', 'Beranda'], ['bills', 'Tagihan'], ['history', 'Riwayat Pembayaran'], ['maintenance', 'Pemeliharaan'], ['profile', 'Profil'], ['rules', 'Peraturan Kos']];
 $wa = 'https://wa.me/' . \App\Support\Owner\Billing::phone(\App\Support\Tenant\DemoTenant::OWNER_WA) . '?text=' . rawurlencode('Halo, saya penghuni Kos Sodentna dan ingin bertanya.');
 @endphp
 <!DOCTYPE html>

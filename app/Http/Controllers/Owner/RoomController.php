@@ -99,6 +99,7 @@ class RoomController extends Controller
             'floors' => Floor::orderBy('sort_order')->get(),
             'types' => RoomType::orderBy('name')->get(),
             'rentals' => \App\Models\Rental::with('tenant')->where('room_id', $room->id)->orderByDesc('start_date')->orderByDesc('id')->get(),
+            'records' => \App\Models\MaintenanceRecord::with('rental.tenant')->where('room_id', $room->id)->orderByDesc('reported_on')->orderByDesc('id')->get(),
         ]);
     }
 

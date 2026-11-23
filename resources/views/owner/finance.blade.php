@@ -15,12 +15,13 @@ $tabs = ['semua' => 'Semua', 'masuk' => 'Uang masuk', 'keluar' => 'Uang keluar']
 
     @include('owner._period', ['route' => 'owner.finance', 'p' => $p])
 
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-3 xl:grid-cols-6">
+    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-7">
         <x-owner.stat label="Saldo awal" :value="Fmt::rp($st['opening'])" />
         <x-owner.stat label="Pendapatan sewa" :value="Fmt::rp($t['rent'])" />
         <x-owner.stat label="Titipan deposit masuk" :value="Fmt::rp($t['deposit'])" hint="Bukan pendapatan" />
-        <x-owner.stat label="Uang keluar" :value="Fmt::rp($t['expense'])" />
-        <x-owner.stat label="Hasil operasional" :value="Fmt::rp($t['operating'])" hint="Sewa dikurangi pengeluaran" />
+        <x-owner.stat label="Pengeluaran" :value="Fmt::rp($t['expense'])" />
+        <x-owner.stat label="Deposit dikembalikan" :value="Fmt::rp($t['refund'])" hint="Bukan pengeluaran" />
+        <x-owner.stat label="Hasil operasional" :value="Fmt::rp($t['operating'])" hint="Sewa + potongan deposit − pengeluaran" />
         <x-owner.stat label="Saldo akhir kas" :value="Fmt::rp($st['closing'])" :hint="'Tunai ' . Fmt::rp($t['cash']) . ' · Transfer ' . Fmt::rp($t['transfer'])" />
     </div>
     <div class="rounded-lg border border-brand/30 bg-brand-50 p-3 text-sm text-brand-700">
@@ -77,7 +78,7 @@ $tabs = ['semua' => 'Semua', 'masuk' => 'Uang masuk', 'keluar' => 'Uang keluar']
                         <td class="whitespace-nowrap px-4 py-2 text-slate-500">{{ Fmt::date($e['date'], 'j M Y') }}</td>
                         <td class="px-4 py-2"><span class="{{ $e['void'] ? 'line-through' : '' }}">{{ $e['desc'] }}</span><div class="text-xs {{ $e['void'] ? 'text-red-500' : 'text-slate-400' }}">{{ $e['void'] ? 'Dibatalkan: ' . $e['void_reason'] : $e['category'] }}</div></td>
                         <td class="px-4 py-2 text-xs">@if ($e['url'])<a href="{{ $e['url'] }}" target="_blank" class="font-medium text-brand-700">{{ $e['ref'] }}</a>@else{{ $e['ref'] }}@endif</td>
-                        <td class="px-4 py-2 text-slate-500">{{ $e['method'] === 'cash' ? 'Tunai' : 'Transfer' }}</td>
+                        <td class="px-4 py-2 text-slate-500">{{ $e['method'] === 'cash' ? 'Tunai' : ($e['method'] ? 'Transfer' : '—') }}</td>
                         <td class="px-4 py-2 font-medium {{ $e['void'] ? '' : 'text-emerald-600' }}">{{ $e['in'] ? Fmt::rp($e['in']) : '' }}</td>
                         <td class="px-4 py-2 font-medium {{ $e['void'] ? '' : 'text-red-600' }}">{{ $e['out'] ? Fmt::rp($e['out']) : '' }}</td>
                         <td class="px-4 py-2">{{ $e['void'] ? '' : Fmt::rp($e['balance']) }}</td>

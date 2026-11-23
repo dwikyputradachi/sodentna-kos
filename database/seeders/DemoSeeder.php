@@ -126,6 +126,43 @@ class DemoSeeder extends Seeder
                 'description' => $desc, 'room_id' => $rc ? $room($rc)->id : null, 'recorded_by' => $owner->id]);
         }
 
+        // Inventory + maintenance demo (room 101 had its lamp replaced three times)
+        $stock = app(\App\Actions\Stock::class);
+        foreach ([['Lampu LED 12W', 'pcs', 9, 5, 25000, 'Gudang'], ['Keran air', 'pcs', 2, 3, 85000, 'Gudang'], ['Saklar', 'pcs', 6, 4, 18000, 'Gudang'],
+                  ['Cat tembok putih', 'kaleng', 0, 2, 220000, 'Gudang'], ['Sapu', 'pcs', 4, 2, 30000, 'Lantai 1'], ['Pel lantai', 'pcs', 3, 2, 45000, 'Lantai 2']] as [$n, $u, $st, $min, $cost, $loc]) {
+            $it = \App\Models\InventoryItem::create(['property_id' => $p->id, 'name' => $n, 'unit' => $u, 'min_stock' => $min, 'last_cost' => $cost, 'location' => $loc]);
+            if ($st > 0) $stock->adjust($it, $st, 'Stok awal (demo)', null, $owner);
+        }
+        $mk = app(\App\Actions\CreateMaintenanceRecord::class);
+        $flow = app(\App\Actions\MaintenanceWorkflow::class);
+        $setCost = app(\App\Actions\SetMaintenanceCost::class);
+        $bulb = \App\Models\InventoryItem::where('property_id', $p->id)->where('name', 'Lampu LED 12W')->firstOrFail();
+        foreach ([[60, 'normal_wear'], [33, 'tenant'], [12, 'normal_wear']] as [$ago, $cause]) {
+            $rec = $mk->handle(['room_id' => $room('101')->id, 'title' => 'Lampu kamar mati', 'category' => 'Lampu', 'severity' => 'low', 'cause' => $cause,
+                'description' => 'Ganti lampu LED', 'reported_on' => $today->copy()->subDays($ago)->toDateString()], $owner);
+            $stock->out($bulb, 1, 'Dipakai untuk ' . $rec->code(), $rec->room_id, $rec->id, null, $owner);
+            $flow->complete($rec, $owner);
+            $rec->update(['started_on' => $today->copy()->subDays($ago)->toDateString(), 'completed_on' => $today->copy()->subDays($ago - 1)->toDateString()]);
+        }
+        $ac = $mk->handle(['room_id' => $r104->id, 'title' => 'AC tidak dingin', 'category' => 'AC & listrik', 'severity' => 'medium', 'cause' => 'facility', 'reported_on' => $today->copy()->subDays(2)->toDateString()], $owner);
+        $ac->update(['blocked_room' => true, 'vendor' => 'Pak Hendra']);
+        $flow->start($ac, $owner);
+        $setCost->handle($ac, 450000, 'cash', $today->toDateString(), $owner);
+        $mk->handle(['room_id' => $room('101')->id, 'title' => 'Keran kamar mandi menetes', 'category' => 'Air & kamar mandi', 'description' => 'Menetes terus sejak malam', 'reported_on' => $today->toDateString()],
+            User::where('phone', '6281234567001')->firstOrFail(), 'tenant');
+        $paint = $mk->handle(['room_id' => $room('205')->id, 'title' => 'Pengecatan dinding', 'category' => 'Dinding & cat', 'severity' => 'low', 'cause' => 'normal_wear', 'reported_on' => $today->copy()->subDays(3)->toDateString()], $owner);
+        $paint->update(['vendor' => 'Pak Yudi']);
+        $flow->start($paint, $owner);
+        $setCost->handle($paint, 600000, 'transfer', $today->copy()->subDay()->toDateString(), $owner);
+
+        // Ahmad Fauzi's checkout: damage Rp 50.000 -> deposit refund Rp 450.000, with receipt
+        $co = \App\Models\Checkout::create(['property_id' => $p->id, 'rental_id' => $aRental->id, 'status' => 'done', 'planned_end' => $aRental->end_date, 'inspection_date' => $aRental->end_date,
+            'condition_notes' => 'Kamar bersih; ada bekas paku di dinding.', 'started_by' => $owner->id, 'finalized_at' => now()]);
+        \App\Models\CheckoutDamage::create(['property_id' => $p->id, 'checkout_id' => $co->id, 'description' => 'Dinding dilubangi (bekas paku)', 'cost' => 50000, 'created_by' => $owner->id]);
+        $set = \App\Models\DepositSettlement::create(['property_id' => $p->id, 'rental_id' => $aRental->id, 'checkout_id' => $co->id, 'deposit_amount' => 500000, 'deducted' => 50000, 'refund' => 450000,
+            'shortfall' => 0, 'method' => 'transfer', 'settled_on' => $aRental->end_date, 'token' => \Illuminate\Support\Str::random(40), 'recorded_by' => $owner->id]);
+        $set->update(['number' => sprintf('%03d/KSA-K/%s', $set->id, $aRental->end_date->format('m/Y'))]);
+
         $this->command?->info('Data demo siap. Login pemilik: 081300000001 / sodentna-dev. Login penghuni: 081234567001 / sodentna-dev.');
         if (env('DEMO_PHONE')) $this->command?->info('Penghuni "Rizki Ramadhan" (jatuh tempo hari ini) memakai nomor DEMO_PHONE Anda.');
     }

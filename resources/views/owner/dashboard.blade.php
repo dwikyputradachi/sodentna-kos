@@ -2,7 +2,7 @@
 <x-owner.layout title="Dashboard" active="dashboard">
     <x-owner.header title="Dashboard" subtitle="Yang perlu ditangani hari ini." />
 
-    <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+    <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-7">
         @foreach ($queue as [$label, $n, $tone, $url])
             <a href="{{ $url }}" class="rounded-lg border bg-white p-4 hover:border-brand {{ $n > 0 && $tone === 'red' ? 'border-red-200' : ($n > 0 && $tone === 'yellow' ? 'border-amber-200' : 'border-slate-200') }}">
                 <div class="text-2xl font-semibold {{ $n > 0 && $tone === 'red' ? 'text-red-600' : ($n > 0 && $tone === 'yellow' ? 'text-amber-600' : 'text-navy') }}">{{ $n }}</div>

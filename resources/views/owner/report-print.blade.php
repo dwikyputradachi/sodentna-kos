@@ -16,6 +16,7 @@
         <section><h2 class="mb-1 font-semibold">Hasil operasional</h2>
             <table class="w-full"><tbody class="divide-y divide-slate-200">
                 <tr><td class="py-1">Pendapatan sewa</td><td class="py-1 text-right">{{ Fmt::rp($t['rent']) }}</td></tr>
+                @if ($t['other'] > 0)<tr><td class="py-1">Potongan deposit (kerusakan)</td><td class="py-1 text-right">{{ Fmt::rp($t['other']) }}</td></tr>@endif
                 @foreach ($byCategory as $cat => $amt)<tr><td class="py-1 pl-4 text-slate-600">{{ $cat }}</td><td class="py-1 text-right">-{{ Fmt::rp($amt) }}</td></tr>@endforeach
                 <tr class="font-semibold"><td class="py-1">Hasil operasional</td><td class="py-1 text-right">{{ Fmt::rp($t['operating']) }}</td></tr>
             </tbody></table></section>
@@ -25,6 +26,7 @@
                 <tr><td class="py-1">Kas masuk — sewa</td><td class="py-1 text-right">{{ Fmt::rp($t['rent']) }}</td></tr>
                 <tr><td class="py-1">Kas masuk — titipan deposit</td><td class="py-1 text-right">{{ Fmt::rp($t['deposit']) }}</td></tr>
                 <tr><td class="py-1">Kas keluar — pengeluaran</td><td class="py-1 text-right">-{{ Fmt::rp($t['expense']) }}</td></tr>
+                <tr><td class="py-1">Kas keluar — pengembalian deposit</td><td class="py-1 text-right">-{{ Fmt::rp($t['refund']) }}</td></tr>
                 <tr class="font-semibold"><td class="py-1">Saldo akhir</td><td class="py-1 text-right">{{ Fmt::rp($st['closing']) }}</td></tr>
             </tbody></table></section>
         <section><h2 class="mb-1 font-semibold">Rincian transaksi</h2>

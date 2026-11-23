@@ -1,0 +1,45 @@
+<?php
+
+namespace App\Http\Controllers\Owner;
+
+use App\Http\Controllers\Controller;
+use App\Models\Checkout;
+use App\Models\DepositSettlement;
+use App\Models\Rental;
+use App\Support\CurrentProperty;
+use App\Support\Finance\Ledger;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+
+class DepositController extends Controller
+{
+    public function index(Request $r)
+    {
+        $pid = CurrentProperty::id() ?? abort(403, 'Akun Anda belum terhubung ke properti.');
+        $tab = in_array($r->query('tab'), ['ditahan', 'selesai', 'belum'], true) ? $r->query('tab') : 'ditahan';
+        $q = trim((string) $r->query('q'));
+        $today = Carbon::today('Asia/Jakarta');
+
+        $rentals = Rental::with(['tenant', 'room'])->where('deposit_amount', '>', 0)->whereIn('status', ['active', 'pending_checkout', 'ended'])
+            ->when($q !== '', fn ($x) => $x->where(fn ($w) => $w->whereHas('tenant', fn ($t) => $t->where('name', 'like', "%$q%"))->orWhereHas('room', fn ($t) => $t->where('code', 'like', "%$q%"))))
+            ->orderByDesc('id')->get();
+        $settled = DepositSettlement::whereIn('rental_id', $rentals->pluck('id'))->get()->keyBy('rental_id');
+        $checkouts = Checkout::whereIn('rental_id', $rentals->pluck('id'))->get()->keyBy('rental_id');
+
+        $rows = $rentals->map(function ($rt) use ($settled, $checkouts) {
+            $s = $settled[$rt->id] ?? null;
+            $label = $s ? ($s->refund > 0 ? 'Dikembalikan' : 'Diselesaikan') : ($rt->status === 'ended' ? 'Belum diselesaikan' : ($rt->status === 'pending_checkout' ? 'Proses Keluar' : 'Ditahan'));
+
+            return ['rt' => $rt, 's' => $s, 'co' => $checkouts[$rt->id] ?? null, 'label' => $label, 'group' => $s ? 'selesai' : ($rt->status === 'ended' ? 'belum' : 'ditahan')];
+        });
+
+        $month = $today->copy()->startOfMonth()->toDateString();
+        $thisMonth = DepositSettlement::whereDate('settled_on', '>=', $month)->get();
+
+        return view('owner.deposits', [
+            'rows' => $rows->where('group', $tab)->values(), 'tab' => $tab, 'q' => $q,
+            'counts' => ['ditahan' => $rows->where('group', 'ditahan')->count(), 'selesai' => $rows->where('group', 'selesai')->count(), 'belum' => $rows->where('group', 'belum')->count()],
+            'held' => Ledger::depositHeld($pid, $today), 'refunded' => (int) $thisMonth->sum('refund'), 'deducted' => (int) $thisMonth->sum('deducted'),
+        ]);
+    }
+}

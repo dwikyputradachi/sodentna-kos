@@ -7,9 +7,10 @@
     @include('owner._period', ['route' => 'owner.reports', 'p' => $p])
 
     <div class="grid gap-4 lg:grid-cols-2">
-        <x-owner.card title="Hasil operasional" note="Pendapatan sewa dikurangi pengeluaran. Deposit tidak dihitung.">
+        <x-owner.card title="Hasil operasional" note="Pendapatan sewa dan potongan deposit dikurangi pengeluaran. Deposit yang dikembalikan tidak dihitung.">
             <table class="w-full text-sm"><tbody class="divide-y divide-slate-100">
                 <tr class="bg-emerald-50/50"><td class="px-4 py-2 font-medium">Pendapatan sewa</td><td class="px-4 py-2 text-right font-medium">{{ Fmt::rp($t['rent']) }}</td></tr>
+                @if ($t['other'] > 0)<tr class="bg-emerald-50/50"><td class="px-4 py-2 font-medium">Potongan deposit (kerusakan)</td><td class="px-4 py-2 text-right font-medium">{{ Fmt::rp($t['other']) }}</td></tr>@endif
                 @forelse ($byCategory as $cat => $amt)<tr><td class="px-4 py-2 pl-8 text-slate-600">{{ $cat }}</td><td class="px-4 py-2 text-right text-red-600">-{{ Fmt::rp($amt) }}</td></tr>@empty<tr><td class="px-4 py-2 pl-8 text-slate-400" colspan="2">Tidak ada pengeluaran.</td></tr>@endforelse
                 <tr class="bg-slate-50"><td class="px-4 py-2 font-semibold">Hasil operasional</td><td class="px-4 py-2 text-right font-semibold text-navy">{{ Fmt::rp($t['operating']) }}</td></tr>
             </tbody></table>
@@ -20,6 +21,7 @@
                 <tr><td class="px-4 py-2">Kas masuk — sewa</td><td class="px-4 py-2 text-right text-emerald-600">{{ Fmt::rp($t['rent']) }}</td></tr>
                 <tr><td class="px-4 py-2">Kas masuk — titipan deposit</td><td class="px-4 py-2 text-right text-emerald-600">{{ Fmt::rp($t['deposit']) }}</td></tr>
                 <tr><td class="px-4 py-2">Kas keluar — pengeluaran</td><td class="px-4 py-2 text-right text-red-600">-{{ Fmt::rp($t['expense']) }}</td></tr>
+                <tr><td class="px-4 py-2">Kas keluar — pengembalian deposit</td><td class="px-4 py-2 text-right text-red-600">-{{ Fmt::rp($t['refund']) }}</td></tr>
                 <tr class="bg-slate-50"><td class="px-4 py-2 font-semibold">Saldo akhir</td><td class="px-4 py-2 text-right font-semibold text-navy">{{ Fmt::rp($st['closing']) }}</td></tr>
                 <tr><td class="px-4 py-2 text-slate-500">Titipan deposit tercatat (s/d akhir periode)</td><td class="px-4 py-2 text-right text-slate-500">{{ Fmt::rp($depositHeld) }}</td></tr>
             </tbody></table>

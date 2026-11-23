@@ -2,17 +2,20 @@
 
 namespace App\Support\Finance;
 
+use App\Models\DepositSettlement;
 use App\Models\Expense;
 use App\Models\Payment;
+use App\Models\Rental;
 use App\Support\BillingSchedule;
 use App\Support\Settings;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
 
 /**
- * The cash ledger is DERIVED from payments and expenses (no second copy to keep in sync), so reports always
- * reconcile with it and nothing can be posted twice. Cancelled items are listed for audit but never counted.
- * Rent is income; deposits are held money (a liability) and never count as income.
+ * The cash ledger is DERIVED from payments, expenses and deposit settlements (no second copy to keep in sync),
+ * so reports always reconcile with it and nothing can be posted twice. Cancelled items are listed for audit but never counted.
+ * Rent is income. Deposits are held money (a liability): refunds are cash out but NOT an expense, and the part of a deposit
+ * kept for damage is "other income" that moves no cash (the cash was already received).
  */
 class Ledger
 {
@@ -50,7 +53,25 @@ class Ledger
                 'url' => null, 'method' => $e->method, 'in' => 0, 'out' => (int) $e->amount, 'void' => (bool) $e->voided_at, 'void_reason' => $e->void_reason, 'has_photo' => (bool) $e->receipt_path]);
         }
 
-        return $rows->sortBy(fn ($r) => sprintf('%010d', $r['date']->timestamp) . $r['id'])->values();
+        $sets = DepositSettlement::withoutGlobalScopes()->with(['rental' => fn ($r) => $r->withoutGlobalScopes()
+            ->with(['tenant' => fn ($x) => $x->withoutGlobalScopes(), 'room' => fn ($x) => $x->withoutGlobalScopes()])])
+            ->where('property_id', $pid)->whereDate('settled_on', '>=', $f)->whereDate('settled_on', '<=', $t)->get();
+        foreach ($sets as $s) {
+            $who = $s->rental->tenant->name . ' (kamar ' . $s->rental->room->code . ')';
+            $base = ['date' => $s->settled_on, 'payment_id' => null, 'expense_id' => null, 'ref' => $s->number, 'url' => $s->url(), 'void' => false, 'void_reason' => null];
+
+            if ($s->refund > 0) {
+                $rows->push($base + ['id' => 's' . $s->id . 'a', 'kind' => 'refund', 'category' => 'Pengembalian deposit', 'method' => $s->method,
+                    'desc' => 'Pengembalian deposit — ' . $who, 'in' => 0, 'out' => (int) $s->refund]);
+            }
+            if ($s->deducted > 0) { // no cash moves: the money was received earlier and is simply kept
+                $rows->push($base + ['id' => 's' . $s->id . 'b', 'kind' => 'deduction', 'category' => 'Potongan deposit (kerusakan)', 'method' => null,
+                    'desc' => 'Potongan kerusakan dari deposit — ' . $who . ' — ' . 'Rp ' . number_format($s->deducted, 0, ',', '.') . ' (tidak mengubah kas)', 'in' => 0, 'out' => 0, 'income' => (int) $s->deducted]);
+            }
+        }
+
+        return $rows->map(fn ($r) => $r + ['income' => 0])
+            ->sortBy(fn ($r) => sprintf('%010d', $r['date']->timestamp) . $r['id'])->values();
     }
 
     private static function net(Collection $entries): int
@@ -86,20 +107,45 @@ class Ledger
         $rent = (int) $live->where('kind', 'rent')->sum('in');
         $deposit = (int) $live->where('kind', 'deposit')->sum('in');
         $expense = (int) $live->where('kind', 'expense')->sum('out');
-        $net = $rent + $deposit - $expense;
+        $refund = (int) $live->where('kind', 'refund')->sum('out');
+        $other = (int) $live->where('kind', 'deduction')->sum('income');
+        $in = $rent + $deposit;
+        $out = $expense + $refund;
 
         $methodNet = fn (string $m) => (int) $live->where('method', $m)->sum(fn ($r) => $r['in'] - $r['out']);
 
         return [
-            'entries' => $entries, 'opening' => $opening, 'closing' => $opening + $net,
-            'totals' => ['rent' => $rent, 'deposit' => $deposit, 'expense' => $expense, 'in' => $rent + $deposit, 'out' => $expense, 'net' => $net,
-                'operating' => $rent - $expense, 'cash' => $methodNet('cash'), 'transfer' => $methodNet('transfer')],
+            'entries' => $entries, 'opening' => $opening, 'closing' => $opening + $in - $out,
+            'totals' => ['rent' => $rent, 'deposit' => $deposit, 'expense' => $expense, 'refund' => $refund, 'other' => $other, 'in' => $in, 'out' => $out, 'net' => $in - $out,
+                'operating' => $rent + $other - $expense, 'cash' => $methodNet('cash'), 'transfer' => $methodNet('transfer')],
         ];
     }
 
-    /** Deposits held for tenants (received, not yet settled). Refunds arrive with the checkout feature. */
+    /**
+     * Deposits held for tenants at the end of $upTo (liability). A deposit counts from the day it was received
+     * (first deposit payment; for tenants moved over from Excel: the move-in date) until its settlement.
+     */
     public static function depositHeld(int $pid, Carbon $upTo): int
     {
-        return (int) Payment::withoutGlobalScopes()->where('property_id', $pid)->whereNull('voided_at')->whereDate('paid_on', '<=', $upTo->toDateString())->sum('deposit_amount');
+        $d = $upTo->toDateString();
+        $rentals = Rental::withoutGlobalScopes()->where('property_id', $pid)->where('deposit_amount', '>', 0)->get();
+        if ($rentals->isEmpty()) return 0;
+
+        $received = Payment::withoutGlobalScopes()->whereNull('voided_at')->where('deposit_amount', '>', 0)->whereIn('rental_id', $rentals->pluck('id'))->get()
+            ->groupBy('rental_id')->map(fn ($g) => $g->min('paid_on'));
+        $settled = DepositSettlement::withoutGlobalScopes()->where('property_id', $pid)->get()->keyBy('rental_id');
+
+        $sum = 0;
+        foreach ($rentals as $r) {
+            $on = $received[$r->id] ?? (in_array($r->status, ['active', 'pending_checkout', 'ended'], true) ? $r->start_date : null);
+            if (! $on || $on->toDateString() > $d) continue;
+
+            $s = $settled[$r->id] ?? null;
+            if ($s && $s->settled_on->toDateString() <= $d) continue;
+
+            $sum += (int) $r->deposit_amount;
+        }
+
+        return $sum;
     }
 }

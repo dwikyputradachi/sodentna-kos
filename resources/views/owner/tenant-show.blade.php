@@ -82,16 +82,37 @@ $account = $t->user ? ($t->user->password ? 'sudah aktif' : 'menunggu aktivasi')
         </table>
     </x-owner.card>
 
+    <x-owner.card title="Riwayat kerusakan & perbaikan" note="Masalah yang terjadi selama penghuni ini menempati kamar.">
+        <table class="w-full text-sm"><tbody class="divide-y divide-slate-100">
+            @forelse ($records as $mr)
+                <tr><td class="px-4 py-2"><a href="{{ route('owner.maintenance.show', $mr) }}" class="font-medium text-brand-700">{{ $mr->code() }}</a></td><td class="px-4 py-2 text-slate-500">{{ Fmt::date($mr->reported_on) }}</td>
+                    <td class="px-4 py-2">{{ $mr->title }}<div class="text-xs text-slate-400">Kamar {{ $mr->room->code }} · {{ \App\Models\MaintenanceRecord::CAUSES[$mr->cause] ?? $mr->cause }}</div></td>
+                    <td class="px-4 py-2">{{ $mr->cost ? Fmt::rp($mr->cost) : '—' }}</td><td class="px-4 py-2"><x-owner.badge :label="$mr->statusLabel()" /></td></tr>
+            @empty
+                <tr><td class="px-4 py-6 text-center text-slate-500">Tidak ada catatan.</td></tr>
+            @endforelse
+        </tbody></table>
+    </x-owner.card>
+
     @if ($current)
-        <x-owner.card title="Akhiri sewa" note="Penghuni pindah ke tab Alumni; semua riwayat tetap tersimpan.">
-            <form method="POST" action="{{ route('owner.tenants.end', $t) }}" onsubmit="return confirm('Akhiri sewa {{ $t->name }}? Tindakan ini memindahkannya ke Alumni.')" class="grid gap-3 p-4 text-sm sm:grid-cols-3">@csrf
-                <label><span class="mb-1 block font-medium">Tanggal keluar</span><input type="date" name="end_date" value="{{ old('end_date', now('Asia/Jakarta')->toDateString()) }}" required class="{{ $in }}"></label>
-                <label><span class="mb-1 block font-medium">Status kamar setelahnya</span>
-                    <select name="room_status" class="{{ $in }}"><option value="available">Tersedia</option><option value="maintenance">Dalam Perbaikan</option></select></label>
-                <label><span class="mb-1 block font-medium">Catatan (opsional)</span><input name="note" maxlength="200" class="{{ $in }}"></label>
-                <div class="sm:col-span-3"><button class="rounded-md border border-red-200 px-4 py-2 font-medium text-red-700">Akhiri sewa</button>
-                    <span class="ml-2 text-xs text-slate-400">Penyelesaian deposit dicatat terpisah pada fitur deposit.</span></div>
-            </form>
+        <x-owner.card title="Keluar kamar & deposit" note="Pemeriksaan kamar, kerusakan, dan pengembalian deposit dengan kuitansi.">
+            <div class="space-y-3 p-4 text-sm">
+                @if ($checkout)
+                    <p>Proses keluar sedang berjalan.</p>
+                    <a href="{{ route('owner.checkout.show', $checkout) }}" class="inline-block rounded-md bg-brand px-4 py-2 font-medium text-white hover:bg-brand-700">Lanjutkan proses keluar</a>
+                @elseif (in_array($current->status, ['active', 'pending_checkout']))
+                    <form method="POST" action="{{ route('owner.checkout.start', $t) }}">@csrf<button class="rounded-md bg-brand px-4 py-2 font-medium text-white hover:bg-brand-700">Mulai proses keluar</button></form>
+                @endif
+                <details class="rounded-md border border-slate-200">
+                    <summary class="cursor-pointer px-3 py-2 text-xs text-slate-500">Akhiri cepat tanpa pemeriksaan & deposit (tidak disarankan)</summary>
+                    <form method="POST" action="{{ route('owner.tenants.end', $t) }}" onsubmit="return confirm('Akhiri sewa {{ $t->name }} tanpa menyelesaikan deposit?')" class="grid gap-3 border-t border-slate-100 p-3 sm:grid-cols-3">@csrf
+                        <label><span class="mb-1 block font-medium">Tanggal keluar</span><input type="date" name="end_date" value="{{ old('end_date', now('Asia/Jakarta')->toDateString()) }}" required class="{{ $in }}"></label>
+                        <label><span class="mb-1 block font-medium">Status kamar</span><select name="room_status" class="{{ $in }}"><option value="available">Tersedia</option><option value="maintenance">Dalam Perbaikan</option></select></label>
+                        <label><span class="mb-1 block font-medium">Catatan</span><input name="note" maxlength="200" class="{{ $in }}"></label>
+                        <div class="sm:col-span-3"><button class="rounded-md border border-red-200 px-4 py-2 font-medium text-red-700">Akhiri sewa</button><span class="ml-2 text-xs text-slate-400">Deposit akan tercatat "Belum diselesaikan".</span></div>
+                    </form>
+                </details>
+            </div>
         </x-owner.card>
     @endif
 </x-owner.layout>
