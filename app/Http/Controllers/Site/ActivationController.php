@@ -29,7 +29,7 @@ class ActivationController extends Controller
         abort_unless($user->role === User::TENANT && $user->is_active, 403);
 
         DB::transaction(function () use ($user, $inv, $d) {
-            $user->forceFill(['password' => $d['password']])->save();
+            $user->forceFill(['password' => $d['password'], 'password_changed_at' => now()])->save();
             $inv->update(['used_at' => now()]);
         });
 

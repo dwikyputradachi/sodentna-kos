@@ -83,7 +83,11 @@ class PageController extends Controller
         $t = $this->tenant();
         $acked = $t ? RentalApplication::where('tenant_id', $t->id)->latest('id')->value('consented_at') : null;
 
-        return view('tenant.rules', ['rules' => DemoTenant::rules(), 'acked' => $acked ? \Illuminate\Support\Carbon::parse($acked) : null]);
+        // Show the rules exactly as the tenant agreed to them when applying (falls back to the current rules).
+        $snapshot = $t ? RentalApplication::where('tenant_id', $t->id)->latest('id')->value('rules_text') : null;
+        $rules = $snapshot ? (json_decode($snapshot, true) ?: DemoTenant::rules()) : DemoTenant::rules();
+
+        return view('tenant.rules', ['rules' => $rules, 'acked' => $acked ? \Illuminate\Support\Carbon::parse($acked) : null]);
     }
 
     public function updateProfile(Request $r)
@@ -116,7 +120,7 @@ class PageController extends Controller
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ]);
 
-        auth()->user()->forceFill(['password' => $d['password']])->save();
+        auth()->user()->forceFill(['password' => $d['password'], 'password_changed_at' => now()])->save();
 
         return back()->with('ok_password', 'Kata sandi diganti.');
     }

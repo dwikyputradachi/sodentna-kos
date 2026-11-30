@@ -33,11 +33,7 @@
                 @elseif ($result['status'] === 'approved')
                     <div class="font-semibold text-emerald-700">Disetujui</div>
                     @if ($result['room'])<p class="text-slate-600">Kamar {{ $result['room'] }} sudah dipesan untuk Anda.</p>@endif
-                    @if ($result['active'])
-                        <p class="text-slate-600">Akun penghuni Anda sudah aktif. <a href="{{ route('login') }}" class="font-medium text-brand-700 underline">Masuk ke portal</a> dengan nomor WhatsApp dan kata sandi Anda.</p>
-                    @else
-                        <p class="text-slate-600">Akun Anda menunggu diaktifkan. Cek WhatsApp: pengelola mengirim tautan aktivasi. Belum menerima? Hubungi pengelola.</p>
-                    @endif
+                    <p class="text-slate-600">Pengelola akan mengirim nama pengguna dan kata sandi akun Anda lewat WhatsApp. Setelah menerimanya, <a href="{{ route('login') }}" class="font-medium text-brand-700 underline">masuk ke portal penghuni</a> dan ganti kata sandi di menu Profil.</p>
                 @else
                     <div class="font-semibold text-red-700">Belum dapat disetujui</div><p class="text-slate-600">{{ $result['reason'] ?: 'Hubungi pengelola untuk informasi lebih lanjut.' }}</p>
                 @endif

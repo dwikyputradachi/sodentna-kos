@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Owner;
 
 use App\Actions\CreateTenantManually;
 use App\Actions\EndRental;
+use App\Actions\IssuePassword;
 use App\Http\Controllers\Controller;
 use App\Models\Property;
 use App\Models\Rental;
@@ -11,7 +12,7 @@ use App\Models\Room;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\CurrentProperty;
-use App\Support\Invitations;
+use App\Support\Whatsapp\Credentials;
 use App\Support\Owner\Billing;
 use DomainException;
 use Illuminate\Http\Request;
@@ -92,13 +93,13 @@ class TenantController extends Controller
         ]);
 
         try {
-            [$tenant, , $url] = $action->handle($d, $r->user());
+            [$tenant, , $plain] = $action->handle($d, $r->user());
         } catch (DomainException $e) {
             return back()->withInput()->withErrors(['room_id' => $e->getMessage()]);
         }
 
         return redirect()->route('owner.tenants.show', $tenant)->with('ok', 'Penghuni dicatat dan kamar kini Terisi.')
-            ->with('activation', $url ? $this->activation($url, $tenant, false) : null);
+            ->with('credentials', $plain ? Credentials::make(User::findOrFail($tenant->user_id), $plain, Property::findOrFail($this->pid())->name, false) : null);
     }
 
     public function show(Tenant $tenant)
@@ -109,10 +110,11 @@ class TenantController extends Controller
         $rentalIds = $tenant->rentals->pluck('id');
 
         return view('owner.tenant-show', [
-            't' => $tenant, 'current' => $current, 'activation' => session('activation'),
+            't' => $tenant, 'current' => $current, 'credentials' => session('credentials'),
             'invoices' => \App\Models\Invoice::with('payment.receipt')->whereIn('rental_id', $rentalIds)->orderByDesc('due_date')->get(),
             'records' => \App\Models\MaintenanceRecord::with('room')->whereIn('rental_id', $rentalIds)->orderByDesc('reported_on')->orderByDesc('id')->get(),
             'checkout' => \App\Models\Checkout::whereIn('rental_id', $rentalIds)->where('status', 'draft')->first(),
+            'application' => \App\Models\RentalApplication::where('tenant_id', $tenant->id)->where('status', 'approved')->latest('id')->first(),
         ]);
     }
 
@@ -135,7 +137,7 @@ class TenantController extends Controller
         return redirect()->route('owner.tenants.show', $tenant)->with('ok', 'Sewa diakhiri. ' . $tenant->name . ' kini tercatat sebagai alumni dan riwayatnya tetap tersimpan.');
     }
 
-    /** No account yet -> create it + one-time link. Account not activated -> new link. Active -> login address only. */
+    /** Creates the account if needed and gives a NEW random password (also the "reset"). Shown once with copy + WhatsApp. */
     public function invitation(Tenant $tenant)
     {
         $user = $tenant->user;
@@ -147,11 +149,10 @@ class TenantController extends Controller
             $tenant->update(['user_id' => $user->id]);
         }
 
-        if ($user->password) {
-            return back()->with('activation', $this->activation(route('login'), $tenant, true));
-        }
+        $plain = app(IssuePassword::class)->handle($user);
 
-        return back()->with('ok', 'Tautan aktivasi dibuat. Tautan sebelumnya tidak berlaku.')->with('activation', $this->activation(Invitations::issue($user), $tenant, false));
+        return back()->with('ok', 'Kata sandi baru dibuat. Kata sandi lama tidak berlaku lagi.')
+            ->with('credentials', Credentials::make($user, $plain, Property::findOrFail($this->pid())->name, true));
     }
 
     public function idDocument(Tenant $tenant)
@@ -161,14 +162,4 @@ class TenantController extends Controller
         return Storage::response($tenant->id_doc_path);
     }
 
-    private function activation(string $url, Tenant $tenant, bool $existing): array
-    {
-        $property = Property::find($this->pid());
-        $head = 'Halo ' . $tenant->name . ', ini akun penghuni Anda di ' . $property->name . '. ';
-        $msg = $existing
-            ? $head . 'Silakan masuk di ' . $url . ' dengan nomor WhatsApp ini dan kata sandi Anda. Terima kasih.'
-            : $head . 'Silakan aktifkan akun melalui tautan berikut (berlaku ' . Invitations::DAYS . ' hari): ' . $url . ' Terima kasih.';
-
-        return ['url' => $url, 'existing' => $existing, 'wa' => 'https://wa.me/' . Billing::phone($tenant->phone) . '?text=' . rawurlencode($msg)];
-    }
 }

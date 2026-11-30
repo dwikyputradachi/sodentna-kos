@@ -13,12 +13,15 @@ use App\Support\Invitations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ApplicationFlowTest extends TestCase
 {
     use RefreshDatabase;
+
+    public const SIG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
     private function base(int $capacity = 2, bool $daily = false): array
     {
@@ -48,7 +51,7 @@ class ApplicationFlowTest extends TestCase
     {
         $base = ['plan' => $plan, 'room_id' => $room->id, 'start_date' => '2030-01-05', 'payment_method' => 'transfer', 'name' => 'Budi', 'id_number' => '3171000000000001',
             'phone' => '0812-3456-7890', 'address' => 'Jl. A', 'emergency_name' => 'Ibu', 'emergency_relation' => 'Ibu', 'emergency_phone' => '081200000099',
-            'id_doc' => UploadedFile::fake()->create('ktp.pdf', 100, 'application/pdf'), 'consent_rules' => 1, 'consent_data' => 1];
+            'id_doc' => UploadedFile::fake()->create('ktp.pdf', 100, 'application/pdf'), 'consent' => 1, 'signature' => self::SIG];
         if ($plan !== 'daily') $base += ['birth_place' => 'Batam', 'birth_date' => '2000-01-01', 'job_choice' => 'Karyawan', 'institution' => 'PT A', 'emergency_address' => 'Jl. B'];
         if ($plan === 'two') $base += ['name_2' => 'Sinta', 'couple_ack' => 1];
         if ($plan === 'daily') $base += ['end_date' => '2030-01-08'];
@@ -84,6 +87,9 @@ class ApplicationFlowTest extends TestCase
         $this->assertSame(1, $app->occupants);
         $this->assertSame('6281234567890', $app->phone);
         Storage::assertExists($app->id_doc_path);
+        Storage::assertExists($app->signature_path);                                  // the drawn signature is kept privately
+        $this->assertCount(18, json_decode($app->rules_text, true));                  // the rules shown at that moment are kept as evidence
+        $this->assertNotNull($app->consent_ip);
         $this->assertNotSame('3171000000000001', DB::table('rental_applications')->value('id_number')); // encrypted at rest
     }
 
@@ -136,7 +142,8 @@ class ApplicationFlowTest extends TestCase
         $app = $this->application($p, $t, $room, ['name_2' => 'Sinta']);
         $this->actingAs($owner);
 
-        $this->post(route('owner.applications.approve', $app), [])->assertSessionHasNoErrors()->assertSessionHas('activation');
+        $this->post(route('owner.applications.approve', $app), [])->assertSessionHasNoErrors()->assertSessionHas('credentials');
+        $cred = session('credentials');
         $this->post(route('owner.applications.approve', $app), [])->assertSessionHasErrors('room_id'); // double click
 
         $this->assertDatabaseCount('tenants', 1);
@@ -144,8 +151,12 @@ class ApplicationFlowTest extends TestCase
         $this->assertDatabaseHas('rentals', ['rate' => 2000000, 'deposit_amount' => 500000, 'status' => 'reserved', 'billing_anchor_day' => 5, 'co_occupant_name' => 'Sinta']);
         $this->assertSame('reserved', $room->fresh()->status);
         $this->assertSame('approved', $app->fresh()->status);
-        $this->assertNull(User::where('phone', '6281234567890')->first()->password);
-        $this->assertDatabaseCount('account_invitations', 1);
+        $user = User::where('phone', '6281234567890')->first();
+        $this->assertMatchesRegularExpression('/^[A-HJ-NP-Za-km-z2-9]{10}$/', $cred['password']); // random, easy to read
+        $this->assertSame('081234567890', $cred['username']);
+        $this->assertTrue(Hash::check($cred['password'], $user->password));
+        $this->assertNull($user->password_changed_at);
+        $this->assertDatabaseCount('account_invitations', 0);
     }
 
     public function test_second_applicant_for_the_same_room_cannot_also_be_approved(): void
@@ -190,10 +201,12 @@ class ApplicationFlowTest extends TestCase
         User::create(['name' => 'Lama', 'phone' => '6281234567890', 'role' => 'tenant', 'password' => 'sudah-punya-123']);
         $app = $this->application($p, $t, $room);
 
-        $this->actingAs($owner)->post(route('owner.applications.approve', $app), [])->assertSessionHas('activation', fn ($a) => $a['existing'] === true);
-        $this->assertDatabaseCount('account_invitations', 0);
+        $this->actingAs($owner)->post(route('owner.applications.approve', $app), [])->assertSessionHas('ok');
+        $this->assertNull(session('credentials'));                                           // their own password stays
+        $this->assertTrue(Hash::check('sudah-punya-123', User::where('phone', '6281234567890')->first()->password));
 
-        $this->post(route('owner.applications.invitation', $app))->assertSessionHas('activation', fn ($a) => $a['existing'] === true);
+        $this->post(route('owner.applications.invitation', $app))->assertSessionHas('credentials', fn ($c) => $c['reset'] === true);
+        $this->assertFalse(Hash::check('sudah-punya-123', User::where('phone', '6281234567890')->first()->password)); // reset replaced it
     }
 
     public function test_reject_needs_reason(): void
@@ -217,13 +230,14 @@ class ApplicationFlowTest extends TestCase
         $user = User::where('phone', '6281234567890')->first();
         $token = basename(Invitations::issue($user));
 
-        $this->get(route('activation', $token))->assertOk()->assertSee('Aktivasi Akun');
+        // Check the data the page is built from, not its wording (the page's look/text may change).
+        $this->get(route('activation', $token))->assertOk()->assertViewIs('site.activate')->assertViewHas('valid', true);
         $this->post(route('activation.store', $token), ['password' => 'passwordku123', 'password_confirmation' => 'passwordku123'])->assertRedirect(route('tenant.home'));
         $this->assertNotNull($user->fresh()->password);
         $this->post(route('activation.store', $token), ['password' => 'lain-lagi-123', 'password_confirmation' => 'lain-lagi-123'])->assertNotFound();
 
         AccountInvitation::create(['user_id' => $user->id, 'token_hash' => hash('sha256', 'kedaluwarsa'), 'expires_at' => now()->subDay()]);
-        $this->get(route('activation', 'kedaluwarsa'))->assertSee('Tautan Tidak Berlaku');
+        $this->get(route('activation', 'kedaluwarsa'))->assertOk()->assertViewHas('valid', false);
     }
 
     public function test_status_page_shows_room_and_whether_the_account_is_active(): void
@@ -236,10 +250,7 @@ class ApplicationFlowTest extends TestCase
 
         $this->actingAs($owner)->post(route('owner.applications.approve', $app), []);
         auth()->logout();
-        $this->post(route('site.status.check'), ['code' => $app->code, 'last4' => '7890'])->assertSee('Kamar 101')->assertSee('menunggu diaktifkan');
-
-        User::where('phone', '6281234567890')->first()->forceFill(['password' => 'passwordku123'])->save();
-        $this->post(route('site.status.check'), ['code' => $app->code, 'last4' => '7890'])->assertSee('sudah aktif');
+        $this->post(route('site.status.check'), ['code' => $app->code, 'last4' => '7890'])->assertSee('Kamar 101')->assertSee('kata sandi');
     }
 
     public function test_check_in_marks_room_occupied(): void

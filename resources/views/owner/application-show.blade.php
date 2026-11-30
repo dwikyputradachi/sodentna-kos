@@ -16,6 +16,7 @@ $person = [
 <x-owner.layout :title="'Pengajuan ' . $a->code" active="applications">
     <a href="{{ route('owner.applications') }}" class="text-sm text-brand-700">Kembali ke Pengajuan Sewa</a>
     <x-owner.header :title="$a->name" :subtitle="$a->code">
+        <a href="{{ route('owner.applications.form', $a) }}" target="_blank" class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium">Cetak formulir</a>
         <x-owner.badge :label="$a->statusLabel()" />
     </x-owner.header>
 
@@ -28,14 +29,7 @@ $person = [
     @if (session('err'))<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">{{ session('err') }}</div>@endif
     @if ($errors->any())<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
 
-    @if ($activation)
-        <div class="space-y-2 rounded-lg border border-brand/30 bg-brand-50 p-4 text-sm">
-            <div class="font-semibold text-brand-700">{{ ($activation['existing'] ?? false) ? 'Pemberitahuan persetujuan ke penghuni' : 'Tautan aktivasi akun penghuni' }}</div>
-            <p class="text-slate-600">{{ ($activation['existing'] ?? false) ? 'Penghuni sudah punya akun aktif, jadi pesan berisi alamat login. Kirim lewat WhatsApp (Anda menekan Kirim sendiri).' : 'Tautan hanya ditampilkan sekali dan sekali pakai. Kirim lewat WhatsApp (Anda menekan Kirim sendiri).' }}</p>
-            <div class="flex gap-2"><input readonly value="{{ $activation['url'] }}" onclick="this.select()" class="{{ $in }}"><x-copy :text="$activation['url']" /></div>
-            <a href="{{ $activation['wa'] }}" target="_blank" rel="noopener" class="inline-block rounded-md bg-brand px-3 py-2 font-medium text-white">Kirim via WhatsApp</a>
-        </div>
-    @endif
+    <x-owner.credentials :c="$credentials" />
 
     <div class="grid gap-4 lg:grid-cols-2">
         <x-owner.card title="Permintaan sewa">
@@ -84,9 +78,8 @@ $person = [
                         <form method="POST" action="{{ route('owner.applications.checkin', $a) }}" onsubmit="return confirm('Mulai sewa? Kamar akan menjadi Terisi.')">@csrf<button class="rounded-md bg-navy px-4 py-2 font-medium text-white">Mulai sewa (check-in)</button></form>
                     @endif
                     @if ($a->tenant && $a->tenant->user)
-                        @php $active = (bool) $a->tenant->user->password; @endphp
-                        <p class="w-full text-xs text-slate-500">Akun penghuni: <span class="font-medium {{ $active ? 'text-emerald-700' : 'text-amber-700' }}">{{ $active ? 'sudah aktif' : 'menunggu aktivasi' }}</span></p>
-                        <form method="POST" action="{{ route('owner.applications.invitation', $a) }}">@csrf<button class="rounded-md border border-slate-300 px-4 py-2 font-medium">{{ $active ? 'Kirim pemberitahuan via WhatsApp' : 'Buat tautan aktivasi & kirim via WhatsApp' }}</button></form>
+                        <p class="w-full text-xs text-slate-500">Akun penghuni: <span class="font-medium {{ $a->tenant->user->password_changed_at ? 'text-emerald-700' : 'text-amber-700' }}">{{ $a->tenant->user->password_changed_at ? 'kata sandi sudah diganti penghuni' : 'masih memakai kata sandi dari pengelola' }}</span></p>
+                        <form method="POST" action="{{ route('owner.applications.invitation', $a) }}" onsubmit="return confirm('Buat kata sandi baru? Kata sandi lama tidak berlaku lagi.')">@csrf<button class="rounded-md border border-slate-300 px-4 py-2 font-medium">Buat kata sandi baru (salin / kirim WhatsApp)</button></form>
                     @endif
                 </div>
             </div>

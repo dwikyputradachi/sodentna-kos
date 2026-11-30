@@ -9,11 +9,15 @@ use App\Models\RentalApplication as App;
 use App\Models\Room;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\Kos\Rules;
+use App\Support\Kos\Terbilang;
 use App\Support\Owner\Billing;
+use App\Support\Settings;
 use App\Support\Site\Plans;
 use App\Support\SiteProperty;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -49,7 +53,13 @@ class ApplicationController extends Controller
             $sel = collect($plans)->first(fn ($x) => $x['available'])['key'] ?? 'one';
         }
 
+        // The rules as printed on the owner's form: 1 person = 18 rules, 2 persons = 19 (couples rule follows the owner's switch).
+        $forbid = $p ? Settings::bool($p->id, 'couples_forbidden', true) : true;
+        $dep = fn ($pl) => Terbilang::money((int) ($pl['deposit'] ?? $plans['one']['deposit'] ?? 0));
+        $rulesByPlan = ['one' => Rules::forOccupants(1, $dep($plans['one']), $forbid), 'two' => Rules::forOccupants(2, $dep($plans['two']), $forbid), 'daily' => Rules::forOccupants(1, $dep($plans['daily']), $forbid)];
+
         return view('site.apply', [
+            'rulesByPlan' => $rulesByPlan, 'pledge' => Rules::PLEDGE, 'couples' => $forbid, 'emergency' => $p ? Settings::get($p->id, 'emergency_phone', '081364449270') : '081364449270',
             'plans' => $plans, 'sel' => $sel, 'floors' => $floors, 'rooms' => $rooms, 'selRoom' => $selRoom,
             'any' => $rooms->contains('available', true),
         ]);
@@ -86,9 +96,10 @@ class ApplicationController extends Controller
             'emergency_relation' => ['required', 'string', 'max:50'],
             'emergency_phone' => ['required', $phoneRule],
             'id_doc' => ['required', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
-            'consent_rules' => ['accepted'],
-            'consent_data' => ['accepted'],
+            'consent' => ['accepted'],
+            'signature' => ['required', 'string'],
         ];
+        $forbid = Settings::bool($p->id, 'couples_forbidden', true);
 
         if ($monthly) {
             $rules += [
@@ -108,7 +119,7 @@ class ApplicationController extends Controller
             $rules += [
                 'name_2' => ['required', 'string', 'max:100'],
                 'id_doc_2' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
-                'couple_ack' => ['accepted'],
+                ...($forbid ? ['couple_ack' => ['accepted']] : []),
             ];
         }
 
@@ -127,6 +138,14 @@ class ApplicationController extends Controller
             return back()->withInput()->withErrors(['room_id' => 'Kamar ' . $room->code . ' tidak tersedia untuk sewa harian.']);
         }
 
+        // The drawn signature must be a real PNG; it is stored privately together with the exact rules text that was shown.
+        $sig = $d['signature'];
+        $bin = preg_match('#^data:image/png;base64,([A-Za-z0-9+/=]+)$#', $sig, $m) && strlen($sig) <= 400000 ? base64_decode($m[1], true) : false;
+        if (! $bin || ! str_starts_with($bin, "\x89PNG") || ! @getimagesizefromstring($bin)) {
+            return back()->withInput()->withErrors(['signature' => 'Tanda tangan tidak valid. Silakan tanda tangani ulang.']);
+        }
+        $rules = Rules::forOccupants($pl['occupants'], Terbilang::money((int) $t->deposit_amount), $forbid);
+
         $phoneN = Billing::phone($d['phone']);
 
         // Same person + same room with a pending application: do not create a duplicate.
@@ -144,6 +163,7 @@ class ApplicationController extends Controller
             'emergency_phone' => Billing::phone($d['emergency_phone']), 'emergency_address' => $d['emergency_address'] ?? null,
             'id_doc_path' => $r->file('id_doc')->store('identitas'), // private disk, random safe filename
             'id_doc_2_path' => $two && $r->hasFile('id_doc_2') ? $r->file('id_doc_2')->store('identitas') : null,
+            'signature_path' => $this->storeSignature($bin), 'rules_text' => json_encode($rules, JSON_UNESCAPED_UNICODE), 'consent_ip' => $r->ip(), 'consent_ua' => Str::limit((string) $r->userAgent(), 250, ''),
             'consented_at' => now(), 'status' => 'pending',
         ]);
 
@@ -168,10 +188,16 @@ class ApplicationController extends Controller
         }
 
         $room = $app->room_id ? Room::withoutGlobalScopes()->find($app->room_id) : null;
-        $userId = $app->status === 'approved' && $app->tenant_id ? Tenant::withoutGlobalScopes()->find($app->tenant_id)?->user_id : null;
-        $active = $userId ? (bool) User::find($userId)?->password : false;
 
-        return view('site.status', ['result' => ['code' => $app->code, 'status' => $app->status, 'reason' => $app->reject_reason, 'room' => $room?->code, 'active' => $active]]);
+        return view('site.status', ['result' => ['code' => $app->code, 'status' => $app->status, 'reason' => $app->reject_reason, 'room' => $room?->code]]);
+    }
+
+    private function storeSignature(string $png): string
+    {
+        $path = 'tanda-tangan/' . Str::random(40) . '.png';
+        Storage::put($path, $png);
+
+        return $path;
     }
 
     private function newCode(): string

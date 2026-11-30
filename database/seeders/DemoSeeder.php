@@ -47,7 +47,7 @@ class DemoSeeder extends Seeder
 
         $owner = User::where('phone', '6281300000001')->firstOrFail();
         $type = RoomType::where('property_id', $p->id)->where('name', 'Standar')->firstOrFail();
-        $type->update(['allows_daily' => true, 'daily_rate' => 120000]); // demo daily rate so the "Harian" card is active
+        $type->update(['allows_daily' => true, 'daily_rate' => 150000]); // demo daily rate so the "Harian" card is active
 
         $today = Carbon::today('Asia/Jakarta');
         $room = fn (string $code) => Room::where('property_id', $p->id)->where('code', $code)->firstOrFail();

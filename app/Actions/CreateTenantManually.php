@@ -7,7 +7,6 @@ use App\Models\Room;
 use App\Models\RoomStatusLog;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Support\Invitations;
 use App\Support\Owner\Billing;
 use DomainException;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +14,7 @@ use Illuminate\Support\Facades\DB;
 /** Record a tenant who is already living in a room (e.g. moved over from the Excel sheet). Monthly rental, active immediately. */
 class CreateTenantManually
 {
-    /** @return array{0: Tenant, 1: Rental, 2: ?string} [tenant, rental, activation url or null] */
+    /** @return array{0: Tenant, 1: Rental, 2: ?string} [tenant, rental, new plain password or null] */
     public function handle(array $d, User $by): array
     {
         return DB::transaction(function () use ($d, $by) {
@@ -66,9 +65,9 @@ class CreateTenantManually
                 'note' => 'Penghuni dicatat manual: ' . $tenant->name, 'user_id' => $by->id]);
 
             $account = $tenant->user_id ? User::find($tenant->user_id) : null;
-            $url = $account && ! $account->password ? Invitations::issue($account) : null;
+            $plain = $account && ! $account->password ? app(IssuePassword::class)->handle($account) : null;
 
-            return [$tenant, $rental, $url];
+            return [$tenant, $rental, $plain];
         });
     }
 }

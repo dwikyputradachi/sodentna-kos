@@ -8,14 +8,13 @@ use App\Models\Room;
 use App\Models\RoomStatusLog;
 use App\Models\Tenant;
 use App\Models\User;
-use App\Support\Invitations;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 
 /** Approve = create/update tenant + login account + reserved rental, and mark the room as reserved. One transaction. */
 class ApproveApplication
 {
-    /** @return array{0: Rental, 1: ?string, 2: User} [rental, activation url (null if account already active), user] */
+    /** @return array{0: Rental, 1: ?string, 2: User} [rental, new plain password or null when the account already had one, user] */
     public function handle(RentalApplication $application, int $roomId, User $by): array
     {
         return DB::transaction(function () use ($application, $roomId, $by) {
@@ -60,7 +59,10 @@ class ApproveApplication
 
             $app->update(['status' => 'approved', 'room_id' => $room->id, 'tenant_id' => $tenant->id, 'reviewed_by' => $by->id, 'reviewed_at' => now()]);
 
-            return [$rental, $user->password ? null : Invitations::issue($user), $user];
+            // A new (or password-less) account gets a random password, returned ONCE to the manager. An existing account keeps its own.
+            $plain = $user->password ? null : app(IssuePassword::class)->handle($user);
+
+            return [$rental, $plain, $user];
         });
     }
 }

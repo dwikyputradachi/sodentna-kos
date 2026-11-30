@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Owner;
 
 use App\Actions\ApproveApplication;
+use App\Actions\IssuePassword;
 use App\Http\Controllers\Controller;
 use App\Models\Property;
 use App\Models\Rental;
@@ -11,8 +12,7 @@ use App\Models\Room;
 use App\Models\RoomStatusLog;
 use App\Models\Tenant;
 use App\Support\CurrentProperty;
-use App\Support\Invitations;
-use App\Support\Owner\Billing;
+use App\Support\Whatsapp\Credentials;
 use DomainException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -50,7 +50,7 @@ class ApplicationController extends Controller
 
         return view('owner.application-show', [
             'a' => $application, 'rooms' => $rooms, 'rental' => Rental::where('application_id', $application->id)->first(),
-            'activation' => session('activation'),
+            'credentials' => session('credentials'),
         ]);
     }
 
@@ -62,14 +62,15 @@ class ApplicationController extends Controller
         if (! $roomId) return back()->withErrors(['room_id' => 'Pilih kamar terlebih dahulu.']);
 
         try {
-            [, $url, $user] = $action->handle($application, $roomId, $r->user());
+            [, $plain, $user] = $action->handle($application, $roomId, $r->user());
         } catch (DomainException $e) {
             return back()->withErrors(['room_id' => $e->getMessage()]);
         }
 
         return redirect()->route('owner.applications.show', $application)
-            ->with('ok', 'Pengajuan disetujui. Kamar kini Dipesan. Kirim pemberitahuan ke penghuni lewat WhatsApp di bawah.')
-            ->with('activation', $this->activation($url ?? route('login'), $user->name, $user->phone, $url === null, Room::find($roomId)?->code));
+            ->with('ok', $plain ? 'Pengajuan disetujui. Kamar kini Dipesan dan akun penghuni sudah dibuat: salin atau kirim kata sandinya di bawah.'
+                : 'Pengajuan disetujui. Kamar kini Dipesan. Penghuni ini sudah punya akun (kata sandi lamanya tetap); pakai "Buat kata sandi baru" bila perlu.')
+            ->with('credentials', $plain ? Credentials::make($user, $plain, Property::findOrFail($this->pid())->name, false) : null);
     }
 
     public function reject(Request $r, App $application)
@@ -82,19 +83,16 @@ class ApplicationController extends Controller
         return back()->with($n ? 'ok' : 'err', $n ? 'Pengajuan ditolak.' : 'Pengajuan ini sudah diproses.');
     }
 
-    /** Not activated yet -> new one-time link. Already active -> plain notification with the login address (no secret). */
+    /** New random password for the applicant's account (also works as a reset). Shown once. */
     public function invitation(App $application)
     {
         $user = $application->tenant?->user;
         abort_unless($user, 422, 'Akun penghuni belum dibuat.');
-        $room = Room::find($application->room_id)?->code;
 
-        if ($user->password) {
-            return back()->with('activation', $this->activation(route('login'), $user->name, $user->phone, true, $room));
-        }
+        $plain = app(IssuePassword::class)->handle($user);
 
-        return back()->with('ok', 'Tautan aktivasi baru dibuat. Tautan sebelumnya tidak berlaku.')
-            ->with('activation', $this->activation(Invitations::issue($user), $user->name, $user->phone, false, $room));
+        return back()->with('ok', 'Kata sandi baru dibuat. Kata sandi lama tidak berlaku lagi.')
+            ->with('credentials', Credentials::make($user, $plain, Property::findOrFail($this->pid())->name, true));
     }
 
     public function checkIn(App $application)
@@ -129,14 +127,4 @@ class ApplicationController extends Controller
         return Storage::response($application->id_doc_2_path);
     }
 
-    private function activation(string $url, string $name, string $phone, bool $existing, ?string $room): array
-    {
-        $property = Property::find($this->pid());
-        $head = 'Halo ' . $name . ', pengajuan sewa Anda di ' . $property->name . ($room ? ' untuk Kamar ' . $room : '') . ' telah disetujui. ';
-        $msg = $existing
-            ? $head . 'Silakan masuk ke portal penghuni di ' . $url . ' dengan nomor WhatsApp ini dan kata sandi Anda. Terima kasih.'
-            : $head . 'Silakan aktifkan akun penghuni Anda melalui tautan berikut (berlaku ' . Invitations::DAYS . ' hari): ' . $url . ' Terima kasih.';
-
-        return ['url' => $url, 'existing' => $existing, 'wa' => 'https://wa.me/' . Billing::phone($phone) . '?text=' . rawurlencode($msg)];
-    }
 }

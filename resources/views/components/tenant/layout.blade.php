@@ -29,6 +29,9 @@ $wa = 'https://wa.me/' . \App\Support\Owner\Billing::phone(\App\Support\Tenant\D
             @endforeach
         </nav>
     </header>
+    @if (auth()->user() && is_null(auth()->user()->password_changed_at))
+        <div class="bg-amber-50 text-amber-900"><div class="mx-auto max-w-4xl px-4 py-2 text-sm">Anda masih memakai kata sandi dari pengelola. Demi keamanan, <a href="{{ route('tenant.profile') }}" class="font-medium underline">ganti kata sandi Anda</a>.</div></div>
+    @endif
     <main class="mx-auto max-w-4xl space-y-5 px-4 py-6">{{ $slot }}</main>
     <footer class="mx-auto max-w-4xl px-4 pb-10">
         <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand/30 bg-brand-50 p-4 text-sm text-brand-700">

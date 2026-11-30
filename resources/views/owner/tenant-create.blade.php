@@ -1,46 +1,196 @@
-@php $in = 'w-full rounded-md border border-slate-300 px-3 py-2.5 text-base sm:text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand'; $lbl = 'mb-1 block text-sm font-medium'; @endphp
+@php
+    $in = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-800 placeholder:text-slate-400 transition sm:text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20';
+    $lbl = 'mb-1.5 block text-xs font-semibold text-slate-700';
+@endphp
+
 <x-owner.layout title="Tambah Penghuni" active="tenants">
-    <a href="{{ route('owner.tenants') }}" class="text-sm text-brand-700">Kembali ke Penghuni</a>
-    <x-owner.header title="Tambah Penghuni" subtitle="Untuk penghuni yang sudah tinggal di kos (pindahan dari catatan Excel) atau datang langsung. Kamar langsung berstatus Terisi." />
+    <div class="mx-auto max-w-4xl space-y-6">
+        {{-- Breadcrumb & Header --}}
+        <div>
+            <a href="{{ route('owner.tenants') }}" class="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:text-brand">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>
+                <span>Kembali ke Daftar Penghuni</span>
+            </a>
 
-    @if ($errors->any())<div class="rounded-md bg-red-50 p-3 text-sm text-red-700"><ul class="list-disc pl-5">@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul></div>@endif
-
-    <form method="POST" action="{{ route('owner.tenants.store') }}" class="space-y-5"
-          x-data="{ rooms: @js($rooms), room: '{{ old('room_id') }}', occ: {{ (int) old('occupants', 1) }}, rate: '{{ old('rate') }}', deposit: '{{ old('deposit_amount') }}',
-                    get r() { return this.rooms.find(x => String(x.id) === String(this.room)) },
-                    sync() { const r = this.r; if (!r) return; if (this.occ > r.cap) this.occ = r.cap; this.rate = this.occ === 2 ? r.rate_two : r.rate_one; this.deposit = r.deposit } }">
-        @csrf
-        <x-owner.card title="Sewa">
-            <div class="grid gap-4 p-4 sm:grid-cols-2">
-                <label class="text-sm"><span class="{{ $lbl }}">Kamar (yang tersedia)</span>
-                    <select name="room_id" x-model="room" @change="sync()" required class="{{ $in }}"><option value="">Pilih kamar</option><template x-for="x in rooms" :key="x.id"><option :value="x.id" x-text="x.label"></option></template></select></label>
-                <div class="text-sm"><span class="{{ $lbl }}">Jumlah penghuni</span>
-                    <div class="flex gap-4 py-2"><label class="flex items-center gap-2"><input type="radio" name="occupants" value="1" x-model.number="occ" @change="sync()"> 1 orang</label>
-                        <label class="flex items-center gap-2"><input type="radio" name="occupants" value="2" x-model.number="occ" @change="sync()" :disabled="r && r.cap < 2"> 2 orang</label></div></div>
-                <label class="text-sm"><span class="{{ $lbl }}">Tanggal masuk</span><input type="date" name="start_date" value="{{ old('start_date') }}" required class="{{ $in }}"><span class="text-xs text-slate-400">Boleh tanggal lampau. Jatuh tempo bulanan mengikuti tanggal ini.</span></label>
-                <label class="text-sm"><span class="{{ $lbl }}">Tarif per bulan (Rp)</span><input type="number" min="0" name="rate" x-model="rate" required class="{{ $in }}"><span class="text-xs text-slate-400">Terisi otomatis dari tipe kamar; ubah bila penghuni lama punya tarif lain.</span></label>
-                <label class="text-sm"><span class="{{ $lbl }}">Deposit (Rp)</span><input type="number" min="0" name="deposit_amount" x-model="deposit" required class="{{ $in }}"></label>
-                <label class="text-sm"><span class="{{ $lbl }}">Jatuh tempo berikutnya</span><input type="date" name="next_due_date" value="{{ old('next_due_date') }}" class="{{ $in }}"><span class="text-xs text-slate-400">Kosongkan = tanggal masuk bulan depan. Isi tanggal lampau bila penghuni menunggak, agar tagihannya langsung muncul.</span></label>
+            <div class="mt-2">
+                <x-owner.header title="Tambah Penghuni" subtitle="Input data penghuni lama (pindahan catatan Excel) atau penghuni yang datang langsung. Kamar akan otomatis berstatus Terisi." />
             </div>
-        </x-owner.card>
+        </div>
 
-        <x-owner.card title="Penghuni">
-            <div class="grid gap-4 p-4 sm:grid-cols-2">
-                <label class="text-sm"><span class="{{ $lbl }}">Nama lengkap</span><input name="name" value="{{ old('name') }}" required class="{{ $in }}"></label>
-                <label class="text-sm" x-show="occ === 2" x-cloak><span class="{{ $lbl }}">Nama lengkap 2</span><input name="name_2" value="{{ old('name_2') }}" class="{{ $in }}"></label>
-                <label class="text-sm"><span class="{{ $lbl }}">Nomor WhatsApp</span><input type="tel" inputmode="tel" name="phone" value="{{ old('phone') }}" required class="{{ $in }}"></label>
-            </div>
-            <details class="border-t border-slate-100 p-4 text-sm"><summary class="cursor-pointer font-medium text-navy">Data tambahan (opsional, bisa dilengkapi nanti)</summary>
-                <div class="mt-3 grid gap-4 sm:grid-cols-2">
-                    @foreach ([['id_number', 'No. KTP / identitas', 'text'], ['birth_place', 'Tempat lahir', 'text'], ['birth_date', 'Tanggal lahir', 'date'], ['job', 'Pekerjaan / status', 'text'], ['institution', 'Instansi / kampus / perusahaan', 'text'], ['address', 'Alamat asal', 'text'],
-                        ['emergency_name', 'Kontak darurat (nama)', 'text'], ['emergency_relation', 'Hubungan', 'text'], ['emergency_phone', 'Kontak darurat (telepon)', 'tel'], ['emergency_address', 'Alamat kontak darurat', 'text']] as [$n, $l, $ty])
-                        <label class="text-sm"><span class="{{ $lbl }}">{{ $l }}</span><input type="{{ $ty }}" name="{{ $n }}" value="{{ old($n) }}" class="{{ $in }}"></label>
+        {{-- Validasi Error --}}
+        @if ($errors->any())
+            <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                <ul class="list-disc space-y-0.5 pl-4">
+                    @foreach ($errors->all() as $e)
+                        <li>{{ $e }}</li>
                     @endforeach
-                </div>
-            </details>
-        </x-owner.card>
+                </ul>
+            </div>
+        @endif
 
-        <label class="flex gap-2 text-sm"><input type="checkbox" name="create_account" value="1" checked class="mt-1"> <span>Buat akun portal penghuni (tautan aktivasi dikirim lewat WhatsApp setelah disimpan).</span></label>
-        <button class="rounded-md bg-brand px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-700">Simpan penghuni</button>
-    </form>
+        <form
+            method="POST"
+            action="{{ route('owner.tenants.store') }}"
+            class="space-y-5"
+            x-data="{
+                rooms: @js($rooms),
+                room: '{{ old('room_id') }}',
+                occ: {{ (int) old('occupants', 1) }},
+                rate: '{{ old('rate') }}',
+                deposit: '{{ old('deposit_amount') }}',
+                get r() { return this.rooms.find(x => String(x.id) === String(this.room)) },
+                sync() {
+                    const r = this.r;
+                    if (!r) return;
+                    if (this.occ > r.cap) this.occ = r.cap;
+                    this.rate = this.occ === 2 ? r.rate_two : r.rate_one;
+                    this.deposit = r.deposit;
+                }
+            }"
+        >
+            @csrf
+
+            {{-- 1. INFORMASI KAMAR & TARIF SEWA --}}
+            <x-owner.card title="1. Kamar & tarif sewa" note="Tarif dan deposit otomatis terisi sesuai tipe kamar, namun tetap bisa diubah manual.">
+                <div class="grid gap-5 p-5 sm:grid-cols-2">
+                    <label class="block">
+                        <span class="{{ $lbl }}">Pilih kamar (tersedia) <span class="text-red-500">*</span></span>
+                        <select name="room_id" x-model="room" @change="sync()" required class="{{ $in }}">
+                            <option value="">— Pilih nomor kamar —</option>
+                            <template x-for="x in rooms" :key="x.id">
+                                <option :value="x.id" x-text="x.label"></option>
+                            </template>
+                        </select>
+                    </label>
+
+                    <div>
+                        <span class="{{ $lbl }}">Jumlah penghuni <span class="text-red-500">*</span></span>
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <label
+                                :class="occ === 1 ? 'border-brand bg-brand-50/50 text-navy font-semibold' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'"
+                                class="flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs transition"
+                            >
+                                <input type="radio" name="occupants" value="1" x-model.number="occ" @change="sync()" class="accent-brand">
+                                <span>1 Orang</span>
+                            </label>
+
+                            <label
+                                :class="occ === 2 ? 'border-brand bg-brand-50/50 text-navy font-semibold' : (r && r.cap < 2 ? 'border-slate-100 bg-slate-50 text-slate-300 cursor-not-allowed' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 cursor-pointer')"
+                                class="flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs transition"
+                            >
+                                <input type="radio" name="occupants" value="2" x-model.number="occ" @change="sync()" :disabled="r && r.cap < 2" class="accent-brand">
+                                <span>2 Orang</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <label class="block">
+                        <span class="{{ $lbl }}">Tanggal mulai masuk <span class="text-red-500">*</span></span>
+                        <input type="date" name="start_date" value="{{ old('start_date') }}" required class="{{ $in }}">
+                        <span class="mt-1 block text-xs text-slate-400">Boleh tanggal lampau. Siklus jatuh tempo bulanan mengikuti tanggal ini.</span>
+                    </label>
+
+                    <label class="block">
+                        <span class="{{ $lbl }}">Jatuh tempo berikutnya <span class="font-normal text-slate-400">(opsional)</span></span>
+                        <input type="date" name="next_due_date" value="{{ old('next_due_date') }}" class="{{ $in }}">
+                        <span class="mt-1 block text-xs text-slate-400">Kosongkan = otomatis bulan depan. Isi tanggal lampau jika penghuni menunggak agar tagihan langsung muncul.</span>
+                    </label>
+
+                    <label class="block">
+                        <span class="{{ $lbl }}">Tarif sewa per bulan (Rp) <span class="text-red-500">*</span></span>
+                        <input type="number" min="0" name="rate" x-model="rate" required placeholder="0" class="{{ $in }} tabular-nums">
+                        <span class="mt-1 block text-xs text-slate-400">Ubah nominal jika penghuni lama memakai tarif khusus.</span>
+                    </label>
+
+                    <label class="block">
+                        <span class="{{ $lbl }}">Nominal deposit (Rp) <span class="text-red-500">*</span></span>
+                        <input type="number" min="0" name="deposit_amount" x-model="deposit" required placeholder="0" class="{{ $in }} tabular-nums">
+                        <span class="mt-1 block text-xs text-slate-400">Isi 0 jika penghuni lama tidak menitipkan deposit.</span>
+                    </label>
+                </div>
+            </x-owner.card>
+
+            {{-- 2. IDENTITAS PENGHUNI --}}
+            <x-owner.card title="2. Data penghuni" note="Cukup isi nama dan WhatsApp terlebih dahulu; biodata lengkap bisa ditambahkan sekarang atau nanti.">
+                <div class="grid gap-5 p-5 sm:grid-cols-2">
+                    <label class="block">
+                        <span class="{{ $lbl }}">Nama lengkap penghuni 1 <span class="text-red-500">*</span></span>
+                        <input name="name" value="{{ old('name') }}" required placeholder="Sesuai KTP" class="{{ $in }}">
+                    </label>
+
+                    <label class="block" x-show="occ === 2" x-cloak>
+                        <span class="{{ $lbl }}">Nama lengkap penghuni 2</span>
+                        <input name="name_2" value="{{ old('name_2') }}" placeholder="Nama teman sekamar / pasangan" class="{{ $in }}">
+                    </label>
+
+                    <label class="block">
+                        <span class="{{ $lbl }}">Nomor WhatsApp <span class="text-red-500">*</span></span>
+                        <input type="tel" inputmode="tel" name="phone" value="{{ old('phone') }}" required placeholder="Mis. 081234567890" class="{{ $in }} tabular-nums">
+                    </label>
+                </div>
+
+                {{-- Data Tambahan Opsional --}}
+                <details class="border-t border-slate-100 bg-slate-50/40 px-5 py-4 text-sm">
+                    <summary class="cursor-pointer font-semibold text-navy hover:text-brand-700">
+                        + Lengkapi biodata &amp; kontak darurat <span class="font-normal text-slate-400">(opsional, bisa diisi nanti)</span>
+                    </summary>
+
+                    <div class="mt-4 space-y-5 border-t border-slate-200/70 pt-4">
+                        <div class="grid gap-4 sm:grid-cols-2">
+                            @foreach ([
+                                ['id_number', 'No. KTP / identitas', 'text', '16 digit NIK'],
+                                ['birth_place', 'Tempat lahir', 'text', 'Kota kelahiran'],
+                                ['birth_date', 'Tanggal lahir', 'date', ''],
+                                ['job', 'Pekerjaan / status', 'text', 'Mis. Karyawan / Mahasiswa'],
+                                ['institution', 'Instansi / kampus / perusahaan', 'text', 'Nama tempat kerja atau kuliah'],
+                                ['address', 'Alamat asal (sesuai KTP)', 'text', 'Alamat lengkap asal'],
+                            ] as [$n, $l, $ty, $ph])
+                                <label class="block">
+                                    <span class="{{ $lbl }}">{{ $l }}</span>
+                                    <input type="{{ $ty }}" name="{{ $n }}" value="{{ old($n) }}" placeholder="{{ $ph }}" class="{{ $in }}">
+                                </label>
+                            @endforeach
+                        </div>
+
+                        <div class="border-t border-slate-200/70 pt-4">
+                            <div class="mb-3 text-xs font-semibold tracking-wide text-slate-500 uppercase">Kontak Darurat</div>
+                            <div class="grid gap-4 sm:grid-cols-2">
+                                @foreach ([
+                                    ['emergency_name', 'Nama kontak darurat', 'text', 'Mis. Nama orang tua / saudara'],
+                                    ['emergency_relation', 'Hubungan', 'text', 'Mis. Ibu / Kakak'],
+                                    ['emergency_phone', 'Telepon / WhatsApp darurat', 'tel', '08xxxxxxxxxx'],
+                                    ['emergency_address', 'Alamat kontak darurat', 'text', 'Alamat singkat'],
+                                ] as [$n, $l, $ty, $ph])
+                                    <label class="block">
+                                        <span class="{{ $lbl }}">{{ $l }}</span>
+                                        <input type="{{ $ty }}" name="{{ $n }}" value="{{ old($n) }}" placeholder="{{ $ph }}" class="{{ $in }}">
+                                    </label>
+                                @endforeach
+                            </div>
+                        </div>
+                    </div>
+                </details>
+            </x-owner.card>
+
+            {{-- 3. OPSI AKUN PORTAL & TOMBOL SIMPAN --}}
+            <div class="flex flex-col justify-between gap-4 rounded-xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center">
+                <label class="flex cursor-pointer items-start gap-2.5 text-sm text-slate-700">
+                    <input type="checkbox" name="create_account" value="1" checked class="mt-0.5 rounded border-slate-300 text-brand accent-brand">
+                    <div>
+                        <span class="font-semibold text-navy">Buat akun portal penghuni otomatis</span>
+                        <p class="text-xs text-slate-500">Kata sandi &amp; tautan masuk akan tampil setelah disimpan agar bisa langsung dikirim lewat WhatsApp.</p>
+                    </div>
+                </label>
+
+                <div class="flex shrink-0 items-center gap-2.5">
+                    <a href="{{ route('owner.tenants') }}" class="rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50">
+                        Batal
+                    </a>
+                    <button class="rounded-lg bg-brand px-5 py-2.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-brand-700">
+                        Simpan Penghuni
+                    </button>
+                </div>
+            </div>
+        </form>
+    </div>
 </x-owner.layout>

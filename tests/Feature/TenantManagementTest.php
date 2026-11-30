@@ -39,12 +39,13 @@ class TenantManagementTest extends TestCase
         [, $owner, $r101] = $this->world();
         $this->actingAs($owner);
 
-        $this->post(route('owner.tenants.store'), $this->payload($r101, ['rate' => 1300000]))->assertSessionHasNoErrors()->assertSessionHas('activation');
+        $this->post(route('owner.tenants.store'), $this->payload($r101, ['rate' => 1300000]))->assertSessionHasNoErrors()->assertSessionHas('credentials');
 
         $this->assertSame('occupied', $r101->fresh()->status);
         $this->assertDatabaseHas('tenants', ['phone' => '6281211112222', 'status' => 'active']);
         $this->assertDatabaseHas('rentals', ['rate' => 1300000, 'status' => 'active', 'billing_anchor_day' => 1]); // grandfathered rate + past start date
-        $this->assertDatabaseCount('account_invitations', 1);
+        $this->assertNotNull(User::where('phone', '6281211112222')->first()->password);   // random password issued
+        $this->assertDatabaseCount('account_invitations', 0);
     }
 
     public function test_cannot_add_into_an_occupied_room_or_beyond_capacity(): void
@@ -138,8 +139,9 @@ class TenantManagementTest extends TestCase
         $tenant = Tenant::firstOrFail();
         $this->assertNull($tenant->user_id);
 
-        $this->post(route('owner.tenants.invitation', $tenant))->assertSessionHas('activation', fn ($a) => $a['existing'] === false);
+        $this->post(route('owner.tenants.invitation', $tenant))->assertSessionHas('credentials', fn ($c) => strlen($c['password']) === 10 && $c['reset'] === true);
         $this->assertNotNull($tenant->fresh()->user_id);
+        $this->assertNotNull(User::find($tenant->fresh()->user_id)->password);
     }
 
     public function test_tenant_role_is_forbidden(): void

@@ -11,6 +11,7 @@ use App\Http\Controllers\Owner\DashboardController as D;
 use App\Http\Controllers\Owner\DepositController as DP;
 use App\Http\Controllers\Owner\DocumentController as DC;
 use App\Http\Controllers\Owner\FinanceController as FIN;
+use App\Http\Controllers\Owner\FormController as FM;
 use App\Http\Controllers\Owner\InventoryController as IV;
 use App\Http\Controllers\Owner\MaintenanceController as MT;
 use App\Http\Controllers\Owner\ReportController as RP;
@@ -78,6 +79,10 @@ Route::middleware(['web', 'auth', EnsureRole::class . ':owner,admin'])->prefix('
     Route::post('pengajuan-sewa/{application}/mulai-sewa', [A::class, 'checkIn'])->name('applications.checkin');
     Route::get('pengajuan-sewa/{application}/identitas', [A::class, 'idDocument'])->name('applications.id');
     Route::get('pengajuan-sewa/{application}/identitas-2', [A::class, 'idDocument2'])->name('applications.id2');
+    Route::get('pengajuan-sewa/{application}/formulir', [FM::class, 'application'])->name('applications.form');
+    Route::get('penghuni/{tenant}/formulir', [FM::class, 'tenant'])->name('tenants.form');
+    Route::get('formulir', [FM::class, 'settings'])->name('form.settings');
+    Route::post('formulir', [FM::class, 'save'])->name('form.save');
     Route::get('daftar-tunggu', [W::class, 'index'])->name('waitlist');
     Route::post('daftar-tunggu/{entry}/status', [W::class, 'status'])->name('waitlist.status');
     Route::get('pengiriman-whatsapp', [WA::class, 'show'])->name('whatsapp');

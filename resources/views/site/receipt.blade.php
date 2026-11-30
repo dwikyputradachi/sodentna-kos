@@ -6,43 +6,109 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
     <title>Kuitansi {{ $r->number }}</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
-    <script>tailwind.config={theme:{extend:{colors:{navy:{DEFAULT:'#12294a'},brand:{DEFAULT:'#0f9d94',700:'#0b7a73'}},fontFamily:{sans:['Inter','ui-sans-serif','system-ui','sans-serif']}}}}</script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        navy: { DEFAULT: '#12294a' },
+                        brand: { DEFAULT: '#0f9d94', 700: '#0b7a73' }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif']
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @page { size: A4 portrait; margin: 16mm; }
+        @media print {
+            body { background: #fff !important; padding: 0 !important; }
+            .no-print { display: none !important; }
+        }
+    </style>
 </head>
-<body class="bg-slate-50 p-4 font-sans text-slate-800 antialiased print:bg-white print:p-0">
+<body class="bg-slate-100/80 p-4 font-sans text-slate-800 antialiased">
     <div class="mx-auto max-w-xl space-y-4">
-        <article class="rounded-xl border border-slate-200 bg-white p-6 print:border-0">
-            @if ($voided)<div class="mb-3 rounded bg-red-50 p-2 text-center text-xs font-semibold text-red-700">KUITANSI INI TELAH DIBATALKAN</div>@endif
-            <header class="border-b border-slate-200 pb-4 text-center">
+        <article class="rounded-xl border border-slate-200 bg-white px-7 py-8 shadow-2xs print:rounded-none print:border-0 print:p-0 print:shadow-none">
+            @if ($voided)
+                <div class="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-2.5 text-center text-xs font-bold tracking-wide text-red-700 uppercase">
+                    KUITANSI INI TELAH DIBATALKAN
+                </div>
+            @endif
+
+            {{-- Header Kuitansi --}}
+            <header class="border-b border-slate-200 pb-5 text-center">
                 <div class="text-lg font-semibold text-navy">{{ $property->name }}</div>
-                <div class="text-xs text-slate-500">{{ $property->address }}</div>
-                <div class="mt-3 text-sm font-semibold tracking-wide">KUITANSI PEMBAYARAN</div>
-                <div class="text-xs text-slate-500">Nomor {{ $r->number }}</div>
+                <div class="mt-0.5 text-xs text-slate-500">{{ $property->address }}</div>
+
+                <div class="mt-4 text-sm font-bold tracking-wide text-slate-900 uppercase">KUITANSI PEMBAYARAN</div>
+                <div class="mt-0.5 text-xs text-slate-500">Nomor {{ $r->number }}</div>
             </header>
 
-            <dl class="grid grid-cols-3 gap-2 py-4 text-sm">
-                <dt class="text-slate-500">Telah terima dari</dt><dd class="col-span-2 font-medium">{{ $i->rental->tenant->name }}{{ $i->rental->co_occupant_name ? ' & ' . $i->rental->co_occupant_name : '' }}</dd>
-                <dt class="text-slate-500">Kamar</dt><dd class="col-span-2">{{ $i->rental->room->code }}</dd>
-                <dt class="text-slate-500">Untuk pembayaran</dt><dd class="col-span-2">Sewa kamar — {{ $i->periodLabel() }}</dd>
-                <dt class="text-slate-500">Metode</dt><dd class="col-span-2">{{ $p->methodLabel() }}</dd>
-                <dt class="text-slate-500">Tanggal bayar</dt><dd class="col-span-2">{{ Fmt::date($p->paid_on) }}</dd>
+            {{-- Detail Pembayar & Kamar --}}
+            <dl class="grid grid-cols-3 gap-x-4 gap-y-2.5 py-5 text-sm">
+                <dt class="text-slate-500">Telah terima dari</dt>
+                <dd class="col-span-2 font-semibold text-slate-900">
+                    {{ $i->rental->tenant->name }}{{ $i->rental->co_occupant_name ? ' & ' . $i->rental->co_occupant_name : '' }}
+                </dd>
+
+                <dt class="text-slate-500">Kamar</dt>
+                <dd class="col-span-2 text-slate-900">{{ $i->rental->room->code }}</dd>
+
+                <dt class="text-slate-500">Untuk pembayaran</dt>
+                <dd class="col-span-2 text-slate-900">Sewa kamar — {{ $i->periodLabel() }}</dd>
+
+                <dt class="text-slate-500">Metode</dt>
+                <dd class="col-span-2 text-slate-900">{{ $p->methodLabel() }}</dd>
+
+                <dt class="text-slate-500">Tanggal bayar</dt>
+                <dd class="col-span-2 text-slate-900">{{ Fmt::date($p->paid_on) }}</dd>
             </dl>
 
+            {{-- Rincian Nominal Pembayaran --}}
             <table class="w-full border-t border-slate-200 text-sm">
                 <tbody class="divide-y divide-slate-100">
-                    <tr><td class="py-2">Sewa kamar</td><td class="py-2 text-right">{{ Fmt::rp($p->rent_amount) }}</td></tr>
-                    @if ($p->deposit_amount > 0)<tr><td class="py-2">Deposit (dana titipan)</td><td class="py-2 text-right">{{ Fmt::rp($p->deposit_amount) }}</td></tr>@endif
-                    <tr class="font-semibold"><td class="py-2">TOTAL</td><td class="py-2 text-right text-navy">{{ Fmt::rp($p->amount) }}</td></tr>
+                    <tr>
+                        <td class="py-3 text-slate-700">Sewa kamar</td>
+                        <td class="py-3 text-right font-medium text-slate-900 tabular-nums">{{ Fmt::rp($p->rent_amount) }}</td>
+                    </tr>
+
+                    @if ($p->deposit_amount > 0)
+                        <tr>
+                            <td class="py-3 text-slate-700">Deposit (dana titipan)</td>
+                            <td class="py-3 text-right font-medium text-slate-900 tabular-nums">{{ Fmt::rp($p->deposit_amount) }}</td>
+                        </tr>
+                    @endif
+
+                    <tr class="border-t-2 border-slate-200 font-bold">
+                        <td class="py-3.5 text-slate-900 uppercase">TOTAL</td>
+                        <td class="py-3.5 text-right text-base text-navy tabular-nums">{{ Fmt::rp($p->amount) }}</td>
+                    </tr>
                 </tbody>
             </table>
 
-            <footer class="mt-6 text-right text-xs text-slate-500">
-                <div>{{ Fmt::date($r->issued_on) }}</div>
-                <div class="mt-8 font-medium text-slate-700">Pengelola {{ $property->name }}</div>
+            {{-- Footer & Tanda Tangan Pemilik --}}
+            <footer class="mt-8 flex justify-end text-center text-xs text-slate-500">
+                <div class="w-52">
+                    <div>{{ Fmt::date($r->issued_on) }}</div>
+                    <div class="my-2 flex h-16 items-center justify-center">
+                        @if (!empty($ownerSignature))
+                            <img src="{{ $ownerSignature }}" alt="Tanda tangan pengelola" class="max-h-16 object-contain">
+                        @endif
+                    </div>
+                    <div class="font-semibold text-slate-800">{{ $ownerName }}</div>
+                    <div class="text-[11px] text-slate-400">Pengelola {{ $property->name }}</div>
+                </div>
             </footer>
         </article>
-        <button onclick="window.print()" class="w-full rounded-md bg-brand px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-700 print:hidden">Cetak / Simpan PDF</button>
+
+        <button type="button" onclick="window.print()" class="no-print w-full rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700">
+            Cetak / Simpan PDF
+        </button>
     </div>
 </body>
 </html>
