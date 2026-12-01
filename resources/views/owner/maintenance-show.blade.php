@@ -1,83 +1,262 @@
 @php
-use App\Models\MaintenanceRecord as M;
-use App\Support\Owner\Fmt;
-$in = 'w-full rounded-md border border-slate-300 px-2.5 py-2 text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand';
+    use App\Support\Owner\Fmt;
+
+    $in = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 transition focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20';
 @endphp
+
 <x-owner.layout :title="$rec->code()" active="maintenance">
-    <a href="{{ route('owner.maintenance') }}" class="text-sm text-brand-700">Kembali ke Pemeliharaan</a>
-    <x-owner.header :title="$rec->title" :subtitle="$rec->code() . ' · Kamar ' . $rec->room->code . ' · ' . $rec->category">
-        <x-owner.badge :label="$rec->statusLabel()" />
-    </x-owner.header>
+    <div class="space-y-6">
+        {{-- Breadcrumb & Header --}}
+        <div>
+            <a href="{{ route('owner.maintenance') }}" class="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:text-brand">
+                <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18"/></svg>
+                <span>Kembali ke Daftar Pemeliharaan</span>
+            </a>
 
-    @if (session('ok'))<div class="rounded-md bg-emerald-50 p-3 text-sm text-emerald-700">{{ session('ok') }}</div>@endif
-    @if (session('err'))<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">{{ session('err') }}</div>@endif
-    @if ($errors->any())<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div>@endif
+            <div class="mt-2">
+                <x-owner.header :title="$rec->title" :subtitle="$rec->code() . ' · Kamar ' . $rec->room->code . ' · ' . $rec->category">
+                    <x-owner.badge :label="$rec->statusLabel()" />
+                </x-owner.header>
+            </div>
+        </div>
 
-    <div class="grid gap-4 lg:grid-cols-2">
-        <x-owner.card title="Rincian">
-            <dl class="grid grid-cols-3 gap-2 p-4 text-sm">
-                <dt class="text-slate-500">Dilaporkan</dt><dd class="col-span-2">{{ Fmt::date($rec->reported_on) }} · {{ $rec->reported_by_type === 'tenant' ? 'oleh penghuni' : 'oleh pengelola' }}</dd>
-                <dt class="text-slate-500">Penghuni saat itu</dt><dd class="col-span-2">@if ($rec->rental)<a href="{{ route('owner.tenants.show', $rec->rental->tenant_id) }}" class="font-medium text-brand-700">{{ $rec->rental->tenant->name }}</a>@else Kamar kosong @endif</dd>
-                <dt class="text-slate-500">Mulai dikerjakan</dt><dd class="col-span-2">{{ $rec->started_on ? Fmt::date($rec->started_on) : '—' }}</dd>
-                <dt class="text-slate-500">Selesai</dt><dd class="col-span-2">{{ $rec->completed_on ? Fmt::date($rec->completed_on) : '—' }}</dd>
-                <dt class="text-slate-500">Keterangan</dt><dd class="col-span-2">{{ $rec->description ?: '—' }}</dd>
-            </dl>
-            @if ($rec->isOpen())
-                <div class="flex flex-wrap gap-2 border-t border-slate-100 p-4">
-                    @if ($rec->status === 'reported')<form method="POST" action="{{ route('owner.maintenance.transition', [$rec, 'start']) }}">@csrf<button class="rounded-md border border-slate-300 px-3 py-2 text-sm font-medium">Mulai dikerjakan</button></form>@endif
-                    <form method="POST" action="{{ route('owner.maintenance.transition', [$rec, 'complete']) }}" onsubmit="return confirm('Tandai perbaikan selesai?')">@csrf<button class="rounded-md bg-brand px-3 py-2 text-sm font-medium text-white hover:bg-brand-700">Tandai selesai</button></form>
-                    <form method="POST" action="{{ route('owner.maintenance.transition', [$rec, 'cancel']) }}" onsubmit="return confirm('Batalkan tiket ini?')">@csrf<button class="rounded-md border border-red-200 px-3 py-2 text-sm text-red-700">Batalkan</button></form>
+        {{-- Notifikasi --}}
+        @if (session('ok'))
+            <div class="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                <svg class="h-4 w-4 shrink-0 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+                <span>{{ session('ok') }}</span>
+            </div>
+        @endif
+
+        @if (session('err'))
+            <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ session('err') }}</div>
+        @endif
+
+        @if ($errors->any())
+            <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                @foreach ($errors->all() as $e)<p>{{ $e }}</p>@endforeach
+            </div>
+        @endif
+
+        <div class="grid gap-5 lg:grid-cols-2">
+            {{-- 1. RINCIAN KELUHAN --}}
+            <x-owner.card title="Rincian keluhan">
+                <dl class="divide-y divide-slate-100 px-5 py-2 text-sm">
+                    <div class="grid grid-cols-3 gap-2 py-2.5">
+                        <dt class="text-xs font-medium text-slate-500">Dilaporkan</dt>
+                        <dd class="col-span-2 font-medium text-slate-800">
+                            {{ Fmt::date($rec->reported_on) }} · {{ $rec->reported_by_type === 'tenant' ? 'Penghuni' : 'Pengelola' }}
+                        </dd>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 py-2.5">
+                        <dt class="text-xs font-medium text-slate-500">Penghuni</dt>
+                        <dd class="col-span-2 font-medium text-slate-800">
+                            @if ($rec->rental)
+                                <a href="{{ route('owner.tenants.show', $rec->rental->tenant_id) }}" class="text-brand-700 hover:underline">
+                                    {{ $rec->rental->tenant->name }}
+                                </a>
+                            @else
+                                <span class="text-slate-400">Kamar kosong</span>
+                            @endif
+                        </dd>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 py-2.5">
+                        <dt class="text-xs font-medium text-slate-500">Keterangan</dt>
+                        <dd class="col-span-2 leading-relaxed text-slate-700">{{ $rec->description ?: '—' }}</dd>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-2 py-2.5">
+                        <dt class="text-xs font-medium text-slate-500">Foto keluhan</dt>
+                        <dd class="col-span-2 flex flex-wrap gap-2">
+                            @forelse (($rec->photos ?? []) as $i => $p)
+                                <a href="{{ route('owner.maintenance.photo', [$rec, $i]) }}" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-brand-700 transition hover:bg-slate-50">
+                                    Lihat Foto {{ $i + 1 }} →
+                                </a>
+                            @empty
+                                <span class="text-xs text-slate-400">Tidak ada foto dilampirkan.</span>
+                            @endforelse
+                        </dd>
+                    </div>
+
+                    @if ($rec->started_on || $rec->completed_on)
+                        <div class="grid grid-cols-3 gap-2 py-2.5">
+                            <dt class="text-xs font-medium text-slate-500">Waktu pengerjaan</dt>
+                            <dd class="col-span-2 text-xs text-slate-600">
+                                Mulai: <strong>{{ $rec->started_on ? Fmt::date($rec->started_on) : '—' }}</strong>
+                                @if ($rec->completed_on)
+                                    · Selesai: <strong class="text-emerald-700">{{ Fmt::date($rec->completed_on) }}</strong>
+                                @endif
+                            </dd>
+                        </div>
+                    @endif
+                </dl>
+            </x-owner.card>
+
+            {{-- 2. TINDAKAN & BARANG / JASA --}}
+            <x-owner.card title="Tindakan perbaikan" note="Ambil dari stok gudang atau tulis sendiri barang/jasa yang digunakan.">
+                <div class="space-y-5 p-5 text-sm">
+                    @if ($rec->status === 'reported')
+                        <form method="POST" action="{{ route('owner.maintenance.transition', [$rec, 'start']) }}" class="space-y-4" id="approve-maint-form">
+                            @csrf
+                            <input type="hidden" name="rid" value="{{ $rid }}">
+
+                            {{-- Pilihan Mode: Stok Gudang vs Input Manual / Jasa --}}
+                            <div class="grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 text-xs font-semibold">
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="source" value="stock" class="peer sr-only" @checked(old('source', 'stock') === 'stock') onchange="toggleMaintSource('stock')">
+                                    <span class="block rounded-lg py-2 text-center text-slate-600 transition peer-checked:bg-white peer-checked:text-navy peer-checked:shadow-2xs">
+                                        Dari Stok Gudang
+                                    </span>
+                                </label>
+                                <label class="cursor-pointer">
+                                    <input type="radio" name="source" value="manual" class="peer sr-only" @checked(old('source') === 'manual') onchange="toggleMaintSource('manual')">
+                                    <span class="block rounded-lg py-2 text-center text-slate-600 transition peer-checked:bg-white peer-checked:text-navy peer-checked:shadow-2xs">
+                                        Custom
+                                    </span>
+                                </label>
+                            </div>
+
+                            {{-- PANEL A: AMBIL DARI STOK --}}
+                            <div id="panel-stock" class="grid gap-3 sm:grid-cols-3 {{ old('source') === 'manual' ? 'hidden' : '' }}">
+                                <label class="sm:col-span-2">
+                                    <span class="mb-1.5 block text-xs font-semibold text-slate-700">Barang dari stok (opsional)</span>
+                                    <select name="item_id" class="{{ $in }}">
+                                        <option value="">— Tanpa ambil barang stok —</option>
+                                        @foreach ($items as $it)
+                                            <option value="{{ $it->id }}" @selected(old('item_id') == $it->id)>
+                                                {{ $it->name }} (Stok: {{ $it->stock }} {{ $it->unit }}{{ $it->last_cost ? ' · ' . Fmt::rp($it->last_cost) : '' }})
+                                            </option>
+                                        @endforeach
+                                    </select>
+                                </label>
+
+                                <label>
+                                    <span class="mb-1.5 block text-xs font-semibold text-slate-700">Jumlah</span>
+                                    <input type="number" name="qty" min="1" value="{{ old('qty', 1) }}" class="{{ $in }}">
+                                </label>
+                            </div>
+
+                            {{-- PANEL B: TULIS SENDIRI BARANG / JASA --}}
+                            <div id="panel-manual" class="space-y-3 {{ old('source') === 'manual' ? '' : 'hidden' }}">
+                                <label class="block">
+                                    <span class="mb-1.5 block text-xs font-semibold text-slate-700">Nama barang / jasa servis</span>
+                                    <input type="text" name="manual_name" value="{{ old('manual_name') }}" maxlength="100" placeholder="Mis. Jasa servis AC / Beli keran air" class="{{ $in }}">
+                                </label>
+
+                                <div class="grid gap-3 sm:grid-cols-3">
+                                    <label>
+                                        <span class="mb-1.5 block text-xs font-semibold text-slate-700">Jumlah</span>
+                                        <input type="number" name="manual_qty" min="1" value="{{ old('manual_qty', 1) }}" class="{{ $in }}">
+                                    </label>
+                                    <label>
+                                        <span class="mb-1.5 block text-xs font-semibold text-slate-700">Unit / Satuan</span>
+                                        <input type="text" name="manual_unit" value="{{ old('manual_unit', 'unit') }}" maxlength="20" placeholder="unit / pcs / kali" class="{{ $in }}">
+                                    </label>
+                                    <label>
+                                        <span class="mb-1.5 block text-xs font-semibold text-slate-700">Harga satuan (Rp)</span>
+                                        <input type="number" name="manual_price" min="0" value="{{ old('manual_price') }}" placeholder="50000" class="{{ $in }}">
+                                    </label>
+                                </div>
+                                <p class="text-[11px] text-slate-400">Total biaya otomatis dicatat sebagai pengeluaran perbaikan di menu Keuangan.</p>
+                            </div>
+
+                            <div class="pt-1">
+                                <button class="rounded-lg bg-brand px-4 py-2.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-brand-700">
+                                    Setujui &amp; Mulai Dikerjakan
+                                </button>
+                            </div>
+                        </form>
+
+                        <form method="POST" action="{{ route('owner.maintenance.transition', [$rec, 'cancel']) }}" onsubmit="return confirm('Tolak / batalkan pengajuan perbaikan ini?')" class="border-t border-slate-100 pt-3">
+                            @csrf
+                            <button class="text-xs font-medium text-red-600 hover:underline">Tolak / Batalkan Pengajuan</button>
+                        </form>
+
+                    @elseif ($rec->status === 'in_progress')
+                        <div class="rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900">
+                            Perbaikan sedang dikerjakan. Klik tombol di bawah jika pekerjaan sudah beres.
+                        </div>
+
+                        <form method="POST" action="{{ route('owner.maintenance.transition', [$rec, 'complete']) }}" onsubmit="return confirm('Tandai perbaikan ini sudah selesai?')">
+                            @csrf
+                            <button class="w-full rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-emerald-700 sm:w-auto">
+                                ✓ Tandai Perbaikan Selesai
+                            </button>
+                        </form>
+
+                        @if ($items->isNotEmpty())
+                            <details class="border-t border-slate-100 pt-3">
+                                <summary class="cursor-pointer text-xs font-semibold text-slate-600 hover:text-navy">+ Ambil barang tambahan dari stok</summary>
+                                <form method="POST" action="{{ route('owner.maintenance.use', $rec) }}" class="mt-3 grid gap-3 sm:grid-cols-3">
+                                    @csrf
+                                    <input type="hidden" name="rid" value="{{ $rid }}">
+                                    <label class="sm:col-span-2">
+                                        <select name="item_id" required class="{{ $in }}">
+                                            @foreach ($items as $it)
+                                                <option value="{{ $it->id }}">
+                                                    {{ $it->name }} (Stok: {{ $it->stock }} {{ $it->unit }}{{ $it->last_cost ? ' · ' . Fmt::rp($it->last_cost) : '' }})
+                                                </option>
+                                            @endforeach
+                                        </select>
+                                    </label>
+                                    <div class="flex gap-2">
+                                        <input type="number" name="qty" min="1" value="1" required class="{{ $in }}">
+                                        <button class="shrink-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-navy hover:bg-slate-50">Pakai</button>
+                                    </div>
+                                </form>
+                            </details>
+                        @endif
+
+                    @else
+                        <div class="rounded-xl bg-slate-50 px-4 py-3 text-xs text-slate-600">
+                            Tiket perbaikan ini telah berstatus <strong>{{ $rec->statusLabel() }}</strong>.
+                        </div>
+                    @endif
+
+                    {{-- Ringkasan Barang Stok / Jasa Manual yang Digunakan --}}
+                    @if ($used->isNotEmpty() || $rec->vendor || $rec->cost > 0)
+                        <div class="space-y-2 border-t border-slate-100 pt-4">
+                            <div class="text-xs font-semibold text-navy">Rincian barang / jasa digunakan:</div>
+
+                            @if ($rec->vendor || $rec->cost > 0)
+                                <div class="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs">
+                                    <span class="font-medium text-slate-800">{{ $rec->vendor ?: 'Jasa / pembelian perbaikan' }}</span>
+                                    @if ($rec->cost > 0)
+                                        <span class="font-semibold text-navy">{{ Fmt::rp($rec->cost) }}</span>
+                                    @endif
+                                </div>
+                            @endif
+
+                            @if ($used->isNotEmpty())
+                                <table class="w-full text-xs">
+                                    <tbody class="divide-y divide-slate-100">
+                                        @foreach ($used as $u)
+                                            <tr>
+                                                <td class="py-1.5 font-medium text-slate-800">{{ $u->item->name }}</td>
+                                                <td class="py-1.5 text-slate-500">
+                                                    {{ $u->item->last_cost ? Fmt::rp($u->item->last_cost) . ' / ' . $u->item->unit : '' }}
+                                                </td>
+                                                <td class="py-1.5 text-right font-semibold text-navy">
+                                                    {{ abs($u->delta) }} {{ $u->item->unit }}
+                                                </td>
+                                            </tr>
+                                        @endforeach
+                                    </tbody>
+                                </table>
+                            @endif
+                        </div>
+                    @endif
                 </div>
-                @if ($rec->blocked_room)<p class="px-4 pb-4 text-xs text-slate-500">Kamar ditandai Dalam Perbaikan dan otomatis tersedia lagi saat tiket selesai atau dibatalkan.</p>@endif
-            @endif
-        </x-owner.card>
-
-        <x-owner.card title="Penilaian">
-            <form method="POST" action="{{ route('owner.maintenance.update', $rec) }}" class="grid gap-3 p-4 text-sm sm:grid-cols-2">@csrf @method('PUT')
-                <label><span class="mb-1 block font-medium">Penyebab</span><select name="cause" class="{{ $in }}">@foreach (M::CAUSES as $k => $l)<option value="{{ $k }}" @selected($rec->cause === $k)>{{ $l }}</option>@endforeach</select></label>
-                <label><span class="mb-1 block font-medium">Tingkat</span><select name="severity" class="{{ $in }}">@foreach (M::SEVERITIES as $k => $l)<option value="{{ $k }}" @selected($rec->severity === $k)>{{ $l }}</option>@endforeach</select></label>
-                <label class="sm:col-span-2"><span class="mb-1 block font-medium">Tukang / vendor</span><input name="vendor" value="{{ $rec->vendor }}" maxlength="80" class="{{ $in }}"></label>
-                <label class="sm:col-span-2"><span class="mb-1 block font-medium">Keterangan</span><input name="description" value="{{ $rec->description }}" maxlength="1000" class="{{ $in }}"></label>
-                <div class="sm:col-span-2"><button class="rounded-md border border-slate-300 px-4 py-2 font-medium">Simpan</button><span class="ml-2 text-xs text-slate-400">Bukan semua kerusakan karena penghuni; pilih penyebab yang sebenarnya.</span></div>
-            </form>
-        </x-owner.card>
-
-        <x-owner.card title="Biaya perbaikan" note="Tersimpan sebagai pengeluaran di Keuangan (satu kali, tidak dobel).">
-            <form method="POST" action="{{ route('owner.maintenance.cost', $rec) }}" onsubmit="return confirm('Simpan biaya? Pengeluaran sebelumnya untuk tiket ini diganti.')" class="grid gap-3 p-4 text-sm sm:grid-cols-3">@csrf
-                <label><span class="mb-1 block font-medium">Biaya (Rp)</span><input type="number" name="amount" min="0" value="{{ $rec->cost }}" required class="{{ $in }}"></label>
-                <label><span class="mb-1 block font-medium">Dibayar</span><select name="method" class="{{ $in }}"><option value="cash">Tunai</option><option value="transfer">Transfer</option></select></label>
-                <label><span class="mb-1 block font-medium">Tanggal</span><input type="date" name="spent_on" value="{{ now('Asia/Jakarta')->toDateString() }}" required class="{{ $in }}"></label>
-                <div class="sm:col-span-3"><button class="rounded-md bg-navy px-4 py-2 font-medium text-white">Simpan biaya</button></div>
-            </form>
-            @if ($expenses->isNotEmpty())
-                <table class="w-full border-t border-slate-100 text-xs"><tbody class="divide-y divide-slate-100">
-                    @foreach ($expenses as $e)<tr class="{{ $e->voided_at ? 'text-slate-400 line-through' : '' }}"><td class="px-4 py-2">{{ Fmt::date($e->spent_on) }}</td><td class="px-4 py-2">{{ $e->description }}</td><td class="px-4 py-2 text-right">{{ Fmt::rp($e->amount) }}</td></tr>@endforeach
-                </tbody></table>
-            @endif
-        </x-owner.card>
-
-        <x-owner.card title="Barang terpakai" note="Mengurangi stok di Persediaan Barang. Tidak jadi pengeluaran lagi (sudah dicatat saat membeli).">
-            <form method="POST" action="{{ route('owner.maintenance.use', $rec) }}" class="grid gap-3 p-4 text-sm sm:grid-cols-3">@csrf
-                <input type="hidden" name="rid" value="{{ $rid }}">
-                <label class="sm:col-span-2"><span class="mb-1 block font-medium">Barang</span>
-                    <select name="item_id" required class="{{ $in }}">@forelse ($items as $it)<option value="{{ $it->id }}">{{ $it->name }} (stok {{ $it->stock }} {{ $it->unit }})</option>@empty<option value="">Tidak ada barang bersetok</option>@endforelse</select></label>
-                <label><span class="mb-1 block font-medium">Jumlah</span><input type="number" name="qty" min="1" value="1" required class="{{ $in }}"></label>
-                <div class="sm:col-span-3"><button @disabled($items->isEmpty()) class="rounded-md border border-slate-300 px-4 py-2 font-medium disabled:opacity-40">Catat pemakaian</button></div>
-            </form>
-            @if ($used->isNotEmpty())
-                <table class="w-full border-t border-slate-100 text-xs"><tbody class="divide-y divide-slate-100">
-                    @foreach ($used as $u)<tr><td class="px-4 py-2">{{ Fmt::date($u->created_at->copy()->timezone('Asia/Jakarta')) }}</td><td class="px-4 py-2">{{ $u->item->name }}</td><td class="px-4 py-2 text-right">{{ abs($u->delta) }} {{ $u->item->unit }}</td></tr>@endforeach
-                </tbody></table>
-            @endif
-        </x-owner.card>
+            </x-owner.card>
+        </div>
     </div>
 
-    <x-owner.card title="Foto">
-        <div class="flex flex-wrap items-center gap-3 p-4 text-sm">
-            @forelse (($rec->photos ?? []) as $i => $p)<a href="{{ route('owner.maintenance.photo', [$rec, $i]) }}" target="_blank" class="rounded-md border border-slate-300 px-3 py-1.5 font-medium text-brand-700">Foto {{ $i + 1 }}</a>@empty<span class="text-slate-400">Belum ada foto.</span>@endforelse
-            <form method="POST" action="{{ route('owner.maintenance.photos', $rec) }}" enctype="multipart/form-data" class="ml-auto flex items-center gap-2">@csrf
-                <input type="file" name="photo" accept="image/jpeg,image/png" required class="w-48 text-xs file:mr-2 file:rounded-md file:border-0 file:bg-brand-50 file:px-2 file:py-1.5 file:text-brand-700">
-                <button class="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-medium">Tambah foto</button></form>
-        </div>
-    </x-owner.card>
+    <script>
+        function toggleMaintSource(mode) {
+            document.getElementById('panel-stock')?.classList.toggle('hidden', mode !== 'stock');
+            document.getElementById('panel-manual')?.classList.toggle('hidden', mode !== 'manual');
+        }
+    </script>
 </x-owner.layout>

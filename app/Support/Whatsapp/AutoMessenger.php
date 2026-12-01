@@ -148,4 +148,32 @@ class AutoMessenger
 
         return $res->ok;
     }
+    public function credentialsFor(int $propertyId, int $tenantId, string $phone, string $message): ?bool
+    {
+        if (! BotSender::configured()) {
+            return null;
+        }
+
+        $normalized = Billing::phone($phone);
+        if (strlen($normalized) < 10) {
+            return null;
+        }
+
+        $res = $this->sender->send($normalized, $message);
+
+        MessageLog::withoutGlobalScopes()->create([
+            'property_id' => $propertyId,
+            'tenant_id' => $tenantId,
+            'invoice_id' => null,
+            'kind' => 'credentials',
+            'channel' => 'whatsapp_bot',
+            'status' => $res->ok ? 'sent' : 'failed',
+            'to_phone' => $normalized,
+            'body' => '[Kredensial akun penghuni — disembunyikan demi keamanan]',
+            'error' => $res->error,
+        ]);
+
+        return $res->ok;
+    }
 }
+

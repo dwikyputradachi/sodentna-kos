@@ -7,6 +7,7 @@
         'due' => 'Jatuh tempo',
         'overdue' => 'Keterlambatan',
         'receipt' => 'Kuitansi',
+        'credentials' => 'Akun & kata sandi',
         'test' => 'Pesan uji',
     ];
     $in = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 transition focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20';
@@ -22,7 +23,7 @@
             </a>
 
             <div class="mt-2">
-                <x-owner.header title="Pengiriman WhatsApp" subtitle="Atur pengiriman otomatis pengingat tagihan dan kuitansi melalui bot WhatsApp." />
+                <x-owner.header title="Pengiriman WhatsApp" subtitle="Atur pengiriman otomatis pengingat tagihan, kuitansi, dan akun penghuni melalui bot WhatsApp." />
             </div>
         </div>
 
@@ -79,7 +80,7 @@
                         <div>
                             <div class="font-semibold text-navy">Aktifkan pengiriman otomatis lewat bot</div>
                             <p class="mt-0.5 text-xs leading-relaxed text-slate-500">
-                                Sistem mengirim maksimal satu pesan per tahap tagihan. Tombol kirim WhatsApp manual di menu Tagihan tetap tersedia sebagai cadangan.
+                                Sistem mengirim maksimal satu pesan per tahap tagihan serta mengirim akun otomatis saat pengajuan sewa disetujui. Tombol manual tetap tersedia sebagai cadangan.
                             </p>
                         </div>
                     </label>

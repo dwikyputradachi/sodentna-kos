@@ -94,15 +94,65 @@ class MaintenanceController extends Controller
         return back()->with('ok', 'Tiket diperbarui.');
     }
 
-    public function transition(Request $r, Rec $record, string $to, MaintenanceWorkflow $flow)
+    public function transition(Request $r, Rec$record, string $to, MaintenanceWorkflow$flow, Stock $stock, SetMaintenanceCost$setCost)
     {
+        $pid =$this->pid();
+
+        if ($to === 'start') {
+            $d =$r->validate([
+                'rid' => ['nullable', 'string', 'max:40'],
+                'source' => ['nullable', 'in:stock,manual'],
+                'item_id' => ['nullable', Rule::exists('inventory_items', 'id')->where('property_id', $pid)],
+                'qty' => ['nullable', 'integer', 'min:1', 'max:1000'],
+                'manual_name' => ['required_if:source,manual', 'nullable', 'string', 'max:100'],
+                'manual_qty' => ['required_if:source,manual', 'nullable', 'integer', 'min:1', 'max:1000'],
+                'manual_unit' => ['nullable', 'string', 'max:20'],
+                'manual_price' => ['required_if:source,manual', 'nullable', 'integer', 'min:0', 'max:1000000000'],
+            ], [
+                'manual_name.required_if' => 'Nama barang atau jasa wajib diisi.',
+                'manual_price.required_if' => 'Harga satuan wajib diisi.',
+            ]);
+
+            if (($d['source'] ?? 'stock') === 'stock' && ! empty($d['item_id'])) {
+                try {
+                    $stock->out(
+                        InventoryItem::findOrFail($d['item_id']),
+                        (int) ($d['qty'] ?? 1),
+                        'Dipakai untuk ' . $record->code(),$record->room_id,
+                        $record->id,$d['rid'] ?? null,
+                        $r->user()
+                    );
+                } catch (DomainException $e) {
+                    return back()->withErrors(['qty' => $e->getMessage()]);
+                }
+            } elseif (($d['source'] ?? '') === 'manual') {$qty = (int) ($d['manual_qty'] ?? 1);$unit = trim((string) ($d['manual_unit'] ?? 'unit')) ?: 'unit';$price = (int) ($d['manual_price'] ?? 0);$total = $qty * $price;
+
+                $detail = "{$d['manual_name']} ({$qty} {$unit} × Rp " . number_format($price, 0, ',', '.') . ")";
+                $record->update([
+                    'vendor' => mb_substr($detail, 0, 80),
+                ]);
+
+                if ($total > 0) {
+                    $setCost->handle($record, $total, 'cash', Carbon::today('Asia/Jakarta')->toDateString(),$r->user());
+                }
+            }
+        }
+
         try {
-            match ($to) { 'start' => $flow->start($record, $r->user()), 'complete' => $flow->complete($record, $r->user()), 'cancel' => $flow->cancel($record, $r->user()) };
+            match ($to) {
+                'start' => $flow->start($record,$r->user()),
+                'complete' => $flow->complete($record,$r->user()),
+                'cancel' => $flow->cancel($record,$r->user()),
+            };
         } catch (DomainException $e) {
             return back()->with('err', $e->getMessage());
         }
 
-        return back()->with('ok', match ($to) { 'start' => 'Pengerjaan dimulai.', 'complete' => 'Perbaikan ditandai selesai.', 'cancel' => 'Tiket dibatalkan.' });
+        return back()->with('ok', match ($to) {
+            'start' => 'Perbaikan disetujui dan masuk daftar Sedang Dikerjakan.',
+            'complete' => 'Perbaikan ditandai selesai.',
+            'cancel' => 'Tiket perbaikan dibatalkan.',
+        });
     }
 
     public function cost(Request $r, Rec $record, SetMaintenanceCost $action)

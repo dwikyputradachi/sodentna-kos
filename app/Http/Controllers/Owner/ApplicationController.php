@@ -12,6 +12,7 @@ use App\Models\Room;
 use App\Models\RoomStatusLog;
 use App\Models\Tenant;
 use App\Support\CurrentProperty;
+use App\Support\Whatsapp\AutoMessenger;
 use App\Support\Whatsapp\Credentials;
 use DomainException;
 use Illuminate\Http\Request;
@@ -43,7 +44,6 @@ class ApplicationController extends Controller
     {
         $application->load(['type', 'tenant.user', 'room.floor']);
 
-        // Alternatives are only used when the room the applicant picked is no longer available.
         $rooms = Room::with(['type', 'floor'])->where('status', 'available')->get()
             ->filter(fn ($r) => $r->type->capacity >= $application->occupants && ($application->mode !== 'daily' || $r->type->allows_daily))
             ->sortBy(fn ($r) => $r->code)->values();
@@ -54,23 +54,47 @@ class ApplicationController extends Controller
         ]);
     }
 
-    public function approve(Request $r, App $application, ApproveApplication $action)
+    public function approve(Request $r, App $application, ApproveApplication $action, AutoMessenger $messenger)
     {
-        $d = $r->validate(['room_id' => ['nullable', Rule::exists('rooms', 'id')->where('property_id', $this->pid())]]);
+        $pid = $this->pid();
+        $d = $r->validate(['room_id' => ['nullable', Rule::exists('rooms', 'id')->where('property_id', $pid)]]);
         $roomId = (int) ($d['room_id'] ?? $application->room_id);
 
         if (! $roomId) return back()->withErrors(['room_id' => 'Pilih kamar terlebih dahulu.']);
 
         try {
-            [, $plain, $user] = $action->handle($application, $roomId, $r->user());
+            [$rental, $plain, $user] = $action->handle($application, $roomId, $r->user());
         } catch (DomainException $e) {
             return back()->withErrors(['room_id' => $e->getMessage()]);
         }
 
+        // Jika nomor WA ini sudah pernah punya akun, tetap buatkan kata sandi baru agar langsung terkirim
+        $isReset = false;
+        if (! $plain) {
+            $plain = app(IssuePassword::class)->handle($user);
+            $isReset = true;
+        }
+
+        $propertyName = Property::findOrFail($pid)->name;
+        $creds = Credentials::make($user, $plain, $propertyName, $isReset);
+
+        $queryText = [];
+        parse_str((string) parse_url($creds['wa'] ?? '', PHP_URL_QUERY), $queryText);
+        $waMessage = $queryText['text']
+            ?? "Halo {$application->name}, pengajuan sewa kamar Anda di {$propertyName} telah disetujui.\n\nAkun portal penghuni:\nNama pengguna: {$creds['username']}\nKata sandi: {$creds['password']}\n\nSilakan masuk untuk melihat tagihan & kuitansi. Terima kasih.";
+
+        $creds['bot_sent'] = $messenger->credentialsFor(
+            $pid,
+            (int) $rental->tenant_id,
+            (string) $application->phone,
+            $waMessage
+        );
+
         return redirect()->route('owner.applications.show', $application)
-            ->with('ok', $plain ? 'Pengajuan disetujui. Kamar kini Dipesan dan akun penghuni sudah dibuat: salin atau kirim kata sandinya di bawah.'
-                : 'Pengajuan disetujui. Kamar kini Dipesan. Penghuni ini sudah punya akun (kata sandi lamanya tetap); pakai "Buat kata sandi baru" bila perlu.')
-            ->with('credentials', $plain ? Credentials::make($user, $plain, Property::findOrFail($this->pid())->name, false) : null);
+            ->with('ok', $creds['bot_sent'] === true
+                ? 'Pengajuan disetujui. Kamar kini Dipesan dan detail akun otomatis dikirim ke WhatsApp penghuni.'
+                : 'Pengajuan disetujui. Kamar kini Dipesan dan akun penghuni sudah dibuat: salin atau kirim kata sandinya di bawah.')
+            ->with('credentials', $creds);
     }
 
     public function reject(Request $r, App $application)
@@ -84,15 +108,27 @@ class ApplicationController extends Controller
     }
 
     /** New random password for the applicant's account (also works as a reset). Shown once. */
-    public function invitation(App $application)
+    public function invitation(App $application, AutoMessenger $messenger)
     {
+        $pid = $this->pid();
         $user = $application->tenant?->user;
         abort_unless($user, 422, 'Akun penghuni belum dibuat.');
 
+        $propertyName = Property::findOrFail($pid)->name;
         $plain = app(IssuePassword::class)->handle($user);
+        $creds = Credentials::make($user, $plain, $propertyName, true);
 
-        return back()->with('ok', 'Kata sandi baru dibuat. Kata sandi lama tidak berlaku lagi.')
-            ->with('credentials', Credentials::make($user, $plain, Property::findOrFail($this->pid())->name, true));
+        $queryText = [];
+        parse_str((string) parse_url($creds['wa'] ?? '', PHP_URL_QUERY), $queryText);
+        $waMessage = $queryText['text']
+            ?? "Halo {$application->tenant->name}, kata sandi baru portal penghuni {$propertyName} Anda:\n\nNama pengguna: {$creds['username']}\nKata sandi: {$creds['password']}\n\nKata sandi lama sudah tidak berlaku. Terima kasih.";
+
+        $creds['bot_sent'] = $messenger->credentialsFor($pid, $application->tenant->id, (string) $application->tenant->phone, $waMessage);
+
+        return back()->with('ok', $creds['bot_sent'] === true
+            ? 'Kata sandi baru dibuat dan otomatis dikirim ke WhatsApp penghuni.'
+            : 'Kata sandi baru dibuat. Kata sandi lama tidak berlaku lagi.')
+            ->with('credentials', $creds);
     }
 
     public function checkIn(App $application)
@@ -126,5 +162,4 @@ class ApplicationController extends Controller
 
         return Storage::response($application->id_doc_2_path);
     }
-
 }
