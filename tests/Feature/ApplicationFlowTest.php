@@ -195,18 +195,24 @@ class ApplicationFlowTest extends TestCase
         $this->assertSame('pending', $app->fresh()->status);
     }
 
-    public function test_existing_active_account_gets_a_notification_not_an_activation_link(): void
+    public function test_approval_always_issues_a_fresh_password_even_for_an_existing_account(): void
     {
+        // Owner's workflow: approving (or resetting) always creates a new random password for the applicant's number.
         [$p, $owner, $t, $room] = $this->base();
         User::create(['name' => 'Lama', 'phone' => '6281234567890', 'role' => 'tenant', 'password' => 'sudah-punya-123']);
         $app = $this->application($p, $t, $room);
 
-        $this->actingAs($owner)->post(route('owner.applications.approve', $app), [])->assertSessionHas('ok');
-        $this->assertNull(session('credentials'));                                           // their own password stays
-        $this->assertTrue(Hash::check('sudah-punya-123', User::where('phone', '6281234567890')->first()->password));
+        $this->actingAs($owner)->post(route('owner.applications.approve', $app), [])->assertSessionHas('ok')->assertSessionHas('credentials');
+        $first = session('credentials');
+        $user = User::where('phone', '6281234567890')->first();
+        $this->assertSame('081234567890', $first['username']);
+        $this->assertTrue(Hash::check($first['password'], $user->password));
+        $this->assertFalse(Hash::check('sudah-punya-123', $user->password));            // the old password no longer works
 
         $this->post(route('owner.applications.invitation', $app))->assertSessionHas('credentials', fn ($c) => $c['reset'] === true);
-        $this->assertFalse(Hash::check('sudah-punya-123', User::where('phone', '6281234567890')->first()->password)); // reset replaced it
+        $second = session('credentials');
+        $this->assertNotSame($first['password'], $second['password']);
+        $this->assertTrue(Hash::check($second['password'], User::where('phone', '6281234567890')->first()->password));
     }
 
     public function test_reject_needs_reason(): void

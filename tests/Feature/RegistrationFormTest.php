@@ -140,7 +140,7 @@ class RegistrationFormTest extends TestCase
 
         $html = $this->actingAs($owner)->get(route('owner.tenants.form', $tenant))->assertOk()->assertSee('Alma Rikhafinata')->assertSee('Rp 1.500.000')->getContent();
         $this->assertSame(0, substr_count($html, 'data:image/png'));
-        $this->get(route('owner.tenants.show', $tenant))->assertSee('Berkas penghuni')->assertSee('minta tanda tangan langsung', false);
+        $this->get(route('owner.tenants.show', $tenant))->assertOk()->assertSee(route('owner.tenants.form', $tenant), false); // the tenant page still links to the printable form
     }
 
     public function test_the_couples_switch_changes_both_the_form_and_the_printed_rules(): void

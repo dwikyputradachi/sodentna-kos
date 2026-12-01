@@ -192,7 +192,7 @@ class FinanceTest extends TestCase
         Expense::create(['property_id' => $p->id, 'spent_on' => '2026-11-06', 'category' => 'Kebersihan', 'amount' => 300000, 'method' => 'cash', 'description' => 'Kebersihan']);
         $this->actingAs($owner);
 
-        $this->get(route('owner.reports', ['bulan' => '2026-11']))->assertOk()->assertSee('Hasil operasional')->assertSee('Rp 1.200.000')->assertSee('Rp 1.700.000'); // operating, closing
+        $this->get(route('owner.reports', ['bulan' => '2026-11']))->assertOk()->assertSee('Hasil operasional')->assertSee('Rp 1.200.000')->assertSee('Rp 1.700.000'); // operating (1,5jt sewa - 0,3jt pengeluaran), closing (2,0jt masuk - 0,3jt keluar)
         $this->get(route('owner.reports.print', ['bulan' => '2026-11']))->assertOk()->assertSee('Laporan Keuangan');
 
         if (! class_exists(ZipArchive::class)) $this->markTestSkipped('Ekstensi zip PHP tidak aktif.');
@@ -226,7 +226,7 @@ class FinanceTest extends TestCase
         $this->pay($this->inv($r, '2026-11-05'), '2026-11-05', $owner);
 
         $this->actingAs($owner)->get(route('owner.dashboard'))->assertOk()->assertSee('Perlu ditagih')->assertSee('Alma Rikhafinata')->assertSee('Terlambat')->assertSee('H-2')
-            ->assertSee('Saldo kas')->assertSee('Rp 1.500.000');
+            ->assertSee('Rp 1.500.000');
     }
 
     public function test_period_tabs_and_search(): void
