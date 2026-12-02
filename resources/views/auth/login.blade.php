@@ -4,6 +4,7 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Masuk · Kos Sodentna</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/favicon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -30,9 +31,8 @@
 
     {{-- Top Bar --}}
     <div class="mx-auto flex w-full max-w-sm items-center justify-between">
-        <a href="{{ route('site.home') }}" class="inline-flex items-center gap-2.5 text-navy transition hover:opacity-85">
-            <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-sm font-bold text-white">S</span>
-            <span class="text-base font-bold tracking-tight">SODENTNA<span class="text-brand">.</span></span>
+        <a href="{{ route('site.home') }}" class="inline-flex items-center transition hover:opacity-85">
+            <img src="{{ asset('images/logo-horizontal-color.png') }}" alt="Kos Sodentna" class="h-7 w-auto object-contain">
         </a>
         <a href="{{ route('site.home') }}" class="inline-flex items-center gap-1 text-xs font-medium text-slate-500 transition hover:text-navy">
             <svg class="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
@@ -47,9 +47,12 @@
         <form method="POST" action="{{ route('login') }}" x-data="{ showPassword: false }" class="space-y-5 rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-7">
             @csrf
 
-            <div class="space-y-1">
-                <h1 class="text-xl font-semibold tracking-tight text-navy">Masuk ke Portal</h1>
-                <p class="text-sm text-slate-500">Gunakan nomor WhatsApp atau email terdaftar.</p>
+            <div class="space-y-2 text-center">
+                <img src="{{ asset('images/logo-stacked-color.png') }}" alt="Sodentna" class="mx-auto h-20 w-auto object-contain">
+                <div class="pt-1">
+                    <h1 class="text-xl font-semibold tracking-tight text-navy">Masuk ke Portal</h1>
+                    <p class="mt-0.5 text-sm text-slate-500">Gunakan nomor WhatsApp atau email terdaftar.</p>
+                </div>
             </div>
 
             @if (session('status'))
@@ -111,7 +114,7 @@
                         </button>
                     </div>
                     @error('password')
-                        <p class="mt-1.5 text-xs text-red-600">{{ $message }}</p>
+                        <p class="mt-1.5 text-xs text-red-600">{{ $message }}</span>
                     @enderror
                 </div>
 
@@ -125,7 +128,6 @@
                 Masuk
             </button>
 
-            {{-- Info sesuai alur Fase 9a --}}
             <div class="border-t border-slate-100 pt-4 text-xs leading-relaxed text-slate-500">
                 <p>
                     Belum punya akun? Akun dan kata sandi awal dikirimkan pengelola via WhatsApp setelah

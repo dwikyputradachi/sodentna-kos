@@ -46,8 +46,15 @@ class RentalApplication extends Model
 
     public function maskedId(): string
     {
-        $v = (string) $this->id_number;
+        $v = trim((string) $this->id_number);
+        $len = mb_strlen($v);
 
-        return strlen($v) > 6 ? substr($v, 0, 4) . str_repeat('•', strlen($v) - 8) . substr($v, -4) : str_repeat('•', strlen($v));
+        if ($len === 0) {
+            return '—';
+        }
+
+        return $len > 8
+            ? mb_substr($v, 0, 4) . str_repeat('•', $len - 8) . mb_substr($v, -4)
+            : str_repeat('•', $len);
     }
 }

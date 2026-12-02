@@ -21,9 +21,6 @@
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="font-semibold text-navy group-hover:text-brand-700">{{ $t['name'] }}</span>
                         <span class="rounded bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">Maks. {{ $t['cap'] }} orang</span>
-                        @if (($t['cap'] ?? 1) >= 2)
-                            <span class="rounded bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-800">Bukan pasutri</span>
-                        @endif
                     </div>
                     <div class="text-sm text-slate-600">
                         <span class="font-semibold text-navy">{{ $t['price'] }}</span>/bulan · <span class="text-xs text-slate-500">Deposit Rp 500.000 (sekali)</span>

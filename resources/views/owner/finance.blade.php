@@ -1,105 +1,326 @@
 @php
-use App\Support\Owner\Fmt;
-$t = $st['totals'];
-$in = 'w-full rounded-md border border-slate-300 px-2.5 py-2 text-base sm:text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand';
-$tabs = ['semua' => 'Semua', 'masuk' => 'Uang masuk', 'keluar' => 'Uang keluar'];
+    use App\Support\Owner\Fmt;
+    $t = $st['totals'];
+    $in = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20';
+    $tabs = [
+        'semua' => 'Semua',
+        'masuk' => 'Uang Masuk',
+        'keluar' => 'Uang Keluar',
+    ];
 @endphp
+
 <x-owner.layout title="Keuangan" active="finance">
-    <x-owner.header title="Keuangan" subtitle="Uang masuk, uang keluar, dan saldo kas. Semua tercatat otomatis dari pembayaran dan pengeluaran.">
-        <a href="{{ route('owner.reports', request()->only(['bulan', 'tahun'])) }}" class="rounded-md border border-slate-300 bg-white px-3 py-2 text-sm font-medium">Laporan & Excel</a>
+    <x-owner.header title="Keuangan" :subtitle="'Saldo awal: ' . Fmt::rp($st['opening'])">
+        <a
+            href="{{ route('owner.reports', request()->only(['bulan', 'tahun'])) }}"
+            class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
+        >
+            Laporan & Excel
+        </a>
     </x-owner.header>
 
-    @if (session('ok'))<div class="rounded-md bg-emerald-50 p-3 text-sm text-emerald-700">{{ session('ok') }}</div>@endif
-    @if (session('err'))<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">{{ session('err') }}</div>@endif
-    @if ($errors->any())<div class="rounded-md bg-red-50 p-3 text-sm text-red-700"><ul class="list-disc pl-5">@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul></div>@endif
+    @if (session('ok'))
+        <div class="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">{{ session('ok') }}</div>
+    @endif
+    @if (session('err'))
+        <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-800">{{ session('err') }}</div>
+    @endif
+    @if ($errors->any())
+        <div class="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+            <ul class="list-disc space-y-0.5 pl-5">
+                @foreach ($errors->all() as $e)
+                    <li>{{ $e }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     @include('owner._period', ['route' => 'owner.finance', 'p' => $p])
 
-    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4 xl:grid-cols-7">
-        <x-owner.stat label="Saldo awal" :value="Fmt::rp($st['opening'])" />
-        <x-owner.stat label="Pendapatan sewa" :value="Fmt::rp($t['rent'])" />
-        <x-owner.stat label="Titipan deposit masuk" :value="Fmt::rp($t['deposit'])" hint="Bukan pendapatan" />
-        <x-owner.stat label="Pengeluaran" :value="Fmt::rp($t['expense'])" />
-        <x-owner.stat label="Deposit dikembalikan" :value="Fmt::rp($t['refund'])" hint="Bukan pengeluaran" />
-        <x-owner.stat label="Hasil operasional" :value="Fmt::rp($t['operating'])" hint="Sewa + potongan deposit − pengeluaran" />
-        <x-owner.stat label="Saldo akhir kas" :value="Fmt::rp($st['closing'])" :hint="'Tunai ' . Fmt::rp($t['cash']) . ' · Transfer ' . Fmt::rp($t['transfer'])" />
-    </div>
-    <div class="rounded-lg border border-brand/30 bg-brand-50 p-3 text-sm text-brand-700">
-        Deposit adalah titipan penghuni, bukan pendapatan. Titipan deposit tercatat sampai akhir periode: <span class="font-semibold">{{ Fmt::rp($depositHeld) }}</span>.
+    {{-- Ringkasan Kas --}}
+    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="rounded-xl border-2 border-brand/30 bg-brand-50/40 p-4 shadow-sm">
+            <p class="text-xs font-medium text-slate-600">Saldo akhir kas</p>
+            <p class="mt-1 text-2xl font-bold tracking-tight text-navy">{{ Fmt::rp($st['closing']) }}</p>
+            <div class="mt-2 flex flex-wrap gap-x-3 border-t border-brand/15 pt-2 text-xs text-slate-600">
+                <span>Tunai <strong class="text-slate-800">{{ Fmt::rp($t['cash']) }}</strong></span>
+                <span>•</span>
+                <span>Transfer <strong class="text-slate-800">{{ Fmt::rp($t['transfer']) }}</strong></span>
+            </div>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">Pendapatan Sewa</p>
+            <p class="mt-1 text-xl font-bold text-emerald-600">+ {{ Fmt::rp($t['rent']) }}</p>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">Pengeluaran</p>
+            <p class="mt-1 text-xl font-bold text-red-600">− {{ Fmt::rp($t['expense']) }}</p>
+        </div>
+
+        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
+            <p class="text-xs font-medium text-slate-500">Keuntungan Bersih</p>
+            <p class="mt-1 text-xl font-bold text-navy">{{ Fmt::rp($t['operating']) }}</p>
+        </div>
     </div>
 
+    {{-- Ringkasan Deposit --}}
+    <div class="grid grid-cols-3 gap-3 rounded-xl border border-amber-200/80 bg-amber-50/50 px-4 py-3 text-sm">
+        <div>
+            <span class="block text-xs text-amber-800">Deposit Masuk</span>
+            <span class="font-semibold text-amber-950">{{ Fmt::rp($t['deposit']) }}</span>
+        </div>
+        <div>
+            <span class="block text-xs text-amber-800">Deposit Keluar</span>
+            <span class="font-semibold text-amber-950">{{ Fmt::rp($t['refund']) }}</span>
+        </div>
+        <div>
+            <span class="block text-xs text-amber-800">Deposit Dipegang</span>
+            <span class="font-bold text-amber-950">{{ Fmt::rp($depositHeld) }}</span>
+        </div>
+    </div>
+
+    {{-- Form Pengeluaran & Saldo Awal --}}
     <div class="grid gap-4 lg:grid-cols-2">
-        <details class="rounded-lg border border-slate-200 bg-white" @if (session('open_form') || $errors->any()) open @endif>
-            <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-navy">+ Catat pengeluaran</summary>
-            <form method="POST" action="{{ route('owner.expenses.store') }}" enctype="multipart/form-data" class="grid gap-3 border-t border-slate-100 p-4 text-sm sm:grid-cols-2">@csrf
+        <details class="group rounded-xl border border-slate-200 bg-white shadow-sm" @if (session('open_form') || $errors->any()) open @endif>
+            <summary class="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-navy hover:bg-slate-50/70">
+                <span>+ Catat Pengeluaran</span>
+                <span class="text-xs font-normal text-slate-400 group-open:hidden">Buka</span>
+                <span class="hidden text-xs font-normal text-slate-400 group-open:inline">Tutup</span>
+            </summary>
+
+            <form method="POST" action="{{ route('owner.expenses.store') }}" enctype="multipart/form-data" class="grid gap-3 border-t border-slate-100 p-4 text-sm sm:grid-cols-2">
+                @csrf
                 <input type="hidden" name="rid" value="{{ $rid }}">
-                <label><span class="mb-1 block font-medium">Tanggal</span><input type="date" name="spent_on" value="{{ old('spent_on', now('Asia/Jakarta')->toDateString()) }}" required class="{{ $in }}"></label>
-                <label><span class="mb-1 block font-medium">Kategori</span><select name="category" class="{{ $in }}">@foreach ($categories as $c)<option @selected(old('category') === $c)>{{ $c }}</option>@endforeach</select></label>
-                <label><span class="mb-1 block font-medium">Jumlah (Rp)</span><input type="number" name="amount" min="1" inputmode="numeric" value="{{ old('amount') }}" required class="{{ $in }}"></label>
-                <label><span class="mb-1 block font-medium">Dibayar dengan</span><select name="method" class="{{ $in }}"><option value="cash">Tunai</option><option value="transfer">Transfer</option></select></label>
-                <label class="sm:col-span-2"><span class="mb-1 block font-medium">Keterangan</span><input name="description" maxlength="200" value="{{ old('description') }}" placeholder="mis. Ganti keran kamar mandi" class="{{ $in }}"></label>
-                <label><span class="mb-1 block font-medium">Kamar (opsional)</span><select name="room_id" class="{{ $in }}"><option value="">—</option>@foreach ($rooms as $rm)<option value="{{ $rm->id }}">{{ $rm->code }}</option>@endforeach</select></label>
-                <label><span class="mb-1 block font-medium">Foto struk (opsional)</span><input type="file" name="photo" accept="image/jpeg,image/png,application/pdf" class="block w-full text-xs file:mr-2 file:rounded-md file:border-0 file:bg-brand-50 file:px-2 file:py-1.5 file:text-brand-700"></label>
-                <div class="flex flex-wrap gap-2 sm:col-span-2">
-                    <button class="rounded-md bg-brand px-4 py-2.5 font-medium text-white hover:bg-brand-700">Simpan</button>
-                    <button name="again" value="1" class="rounded-md border border-slate-300 px-4 py-2.5 font-medium">Simpan & tambah lagi</button>
+
+                <label>
+                    <span class="mb-1 block text-xs font-medium text-slate-700">Tanggal</span>
+                    <input type="date" name="spent_on" value="{{ old('spent_on', now('Asia/Jakarta')->toDateString()) }}" required class="{{ $in }}">
+                </label>
+
+                <label>
+                    <span class="mb-1 block text-xs font-medium text-slate-700">Kategori</span>
+                    <select name="category" class="{{ $in }}">
+                        @foreach ($categories as $c)
+                            <option @selected(old('category') === $c)>{{ $c }}</option>
+                        @endforeach
+                    </select>
+                </label>
+
+                <label>
+                    <span class="mb-1 block text-xs font-medium text-slate-700">Jumlah (Rp)</span>
+                    <input type="number" name="amount" min="1" inputmode="numeric" value="{{ old('amount') }}" required class="{{ $in }}">
+                </label>
+
+                <label>
+                    <span class="mb-1 block text-xs font-medium text-slate-700">Metode</span>
+                    <select name="method" class="{{ $in }}">
+                        <option value="cash">Tunai</option>
+                        <option value="transfer">Transfer</option>
+                    </select>
+                </label>
+
+                <label class="sm:col-span-2">
+                    <span class="mb-1 block text-xs font-medium text-slate-700">Keterangan</span>
+                    <input name="description" maxlength="200" value="{{ old('description') }}" placeholder="mis. Ganti keran kamar mandi" class="{{ $in }}">
+                </label>
+
+                <label>
+                    <span class="mb-1 block text-xs font-medium text-slate-700">Kamar (opsional)</span>
+                    <select name="room_id" class="{{ $in }}">
+                        <option value="">—</option>
+                        @foreach ($rooms as $rm)
+                            <option value="{{ $rm->id }}">{{ $rm->code }}</option>
+                        @endforeach
+                    </select>
+                </label>
+
+                <label>
+                    <span class="mb-1 block text-xs font-medium text-slate-700">Foto Struk (opsional)</span>
+                    <input type="file" name="photo" accept="image/jpeg,image/png,application/pdf" class="block w-full text-xs text-slate-500 file:mr-2 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:font-medium file:text-brand-700">
+                </label>
+
+                <div class="flex flex-wrap gap-2 pt-1 sm:col-span-2">
+                    <button class="rounded-lg bg-brand px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-brand-700">Simpan</button>
+                    <button name="again" value="1" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Simpan & Tambah Lagi</button>
                 </div>
             </form>
         </details>
 
-        <details class="rounded-lg border border-slate-200 bg-white">
-            <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-navy">Saldo awal kas @if ($opening['date'])<span class="font-normal text-slate-500">· {{ Fmt::rp($opening['balance']) }} per {{ Fmt::date(\Carbon\Carbon::parse($opening['date'])) }}</span>@endif</summary>
-            <form method="POST" action="{{ route('owner.finance.opening') }}" class="grid gap-3 border-t border-slate-100 p-4 text-sm sm:grid-cols-2" onsubmit="return confirm('Simpan saldo awal? Transaksi sebelum tanggal ini tidak ikut dihitung.')">@csrf @method('PUT')
-                <label><span class="mb-1 block font-medium">Saldo kas (Rp)</span><input type="number" name="opening_balance" min="0" value="{{ $opening['balance'] }}" required class="{{ $in }}"></label>
-                <label><span class="mb-1 block font-medium">Pada tanggal</span><input type="date" name="opening_date" value="{{ $opening['date'] }}" required class="{{ $in }}"></label>
-                <p class="text-xs text-slate-400 sm:col-span-2">Isi sekali saat mulai memakai aplikasi, sesuai uang kas yang ada. Transaksi sebelum tanggal ini dianggap sudah termasuk di saldo awal.</p>
-                <div class="sm:col-span-2"><button class="rounded-md border border-slate-300 px-4 py-2 font-medium">Simpan saldo awal</button></div>
+        <details class="group rounded-xl border border-slate-200 bg-white shadow-sm">
+            <summary class="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-navy hover:bg-slate-50/70">
+                <div>
+                    <span>Saldo Awal Kas</span>
+                    @if ($opening['date'])
+                        <span class="ml-1.5 text-xs font-normal text-slate-500">· {{ Fmt::rp($opening['balance']) }} ({{ Fmt::date(\Carbon\Carbon::parse($opening['date'])) }})</span>
+                    @endif
+                </div>
+                <span class="text-xs font-normal text-slate-400 group-open:hidden">Ubah</span>
+                <span class="hidden text-xs font-normal text-slate-400 group-open:inline">Tutup</span>
+            </summary>
+
+            <form method="POST" action="{{ route('owner.finance.opening') }}" class="grid gap-3 border-t border-slate-100 p-4 text-sm sm:grid-cols-2" onsubmit="return confirm('Simpan saldo awal? Transaksi sebelum tanggal ini tidak ikut dihitung.')">
+                @csrf
+                @method('PUT')
+
+                <label>
+                    <span class="mb-1 block text-xs font-medium text-slate-700">Saldo Kas (Rp)</span>
+                    <input type="number" name="opening_balance" min="0" value="{{ $opening['balance'] }}" required class="{{ $in }}">
+                </label>
+
+                <label>
+                    <span class="mb-1 block text-xs font-medium text-slate-700">Pada Tanggal</span>
+                    <input type="date" name="opening_date" value="{{ $opening['date'] }}" required class="{{ $in }}">
+                </label>
+
+                <div class="sm:col-span-2">
+                    <button class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Simpan Saldo Awal</button>
+                </div>
             </form>
         </details>
     </div>
 
-    <form method="GET" action="{{ route('owner.finance') }}" class="flex flex-wrap gap-2">
-        @foreach (request()->only(['bulan', 'tahun']) as $k => $v)<input type="hidden" name="{{ $k }}" value="{{ $v }}">@endforeach
-        <input type="hidden" name="tab" value="{{ $tab }}">
-        <input type="search" name="q" value="{{ $q }}" placeholder="Cari keterangan, kategori, atau nomor" class="w-full rounded-md border border-slate-300 bg-white px-3 py-2.5 text-base sm:w-80 sm:text-sm">
-        <button class="rounded-md border border-slate-300 bg-white px-4 py-2 text-sm font-medium">Cari</button>
-    </form>
-    <div class="flex gap-2 text-sm">
-        @foreach ($tabs as $k => $l)<a href="{{ route('owner.finance', array_merge(request()->only(['bulan', 'tahun']), ['tab' => $k, 'q' => $q ?: null])) }}" class="rounded-md px-3 py-1.5 {{ $tab === $k ? 'bg-navy text-white' : 'border border-slate-300 bg-white' }}">{{ $l }}</a>@endforeach
+    {{-- Filter & Pencarian Mutasi --}}
+    <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div class="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-1 text-xs font-medium">
+            @foreach ($tabs as $k => $l)
+                <a
+                    href="{{ route('owner.finance', array_merge(request()->only(['bulan', 'tahun']), ['tab' => $k, 'q' => $q ?: null])) }}"
+                    class="rounded-md px-3 py-1.5 transition {{ $tab === $k ? 'bg-white text-navy shadow-sm' : 'text-slate-600 hover:text-navy' }}"
+                >
+                    {{ $l }}
+                </a>
+            @endforeach
+        </div>
+
+        <form method="GET" action="{{ route('owner.finance') }}" class="flex w-full gap-2 sm:w-auto">
+            @foreach (request()->only(['bulan', 'tahun']) as $k => $v)
+                <input type="hidden" name="{{ $k }}" value="{{ $v }}">
+            @endforeach
+            <input type="hidden" name="tab" value="{{ $tab }}">
+            <input
+                type="search"
+                name="q"
+                value="{{ $q }}"
+                placeholder="Cari keterangan, kategori, nomor..."
+                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm sm:w-64"
+            >
+            <button class="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">Cari</button>
+        </form>
     </div>
 
-    <x-owner.card title="Mutasi kas">
-        <table class="w-full text-sm">
-            <thead class="bg-slate-50"><tr>@foreach (['Tanggal', 'Keterangan', 'Referensi', 'Metode', 'Masuk', 'Keluar', 'Saldo', ''] as $h)<th class="px-4 py-2 text-left text-xs font-medium text-slate-500">{{ $h }}</th>@endforeach</tr></thead>
-            <tbody class="divide-y divide-slate-100">
-                <tr class="bg-slate-50/60"><td class="px-4 py-2 text-slate-500">{{ Fmt::date($p['from']) }}</td><td class="px-4 py-2 font-medium" colspan="5">Saldo awal periode</td><td class="px-4 py-2 font-medium">{{ Fmt::rp($st['opening']) }}</td><td></td></tr>
-                @forelse ($rows as $e)
-                    <tr class="align-top {{ $e['void'] ? 'text-slate-400' : '' }}">
-                        <td class="whitespace-nowrap px-4 py-2 text-slate-500">{{ Fmt::date($e['date'], 'j M Y') }}</td>
-                        <td class="px-4 py-2"><span class="{{ $e['void'] ? 'line-through' : '' }}">{{ $e['desc'] }}</span><div class="text-xs {{ $e['void'] ? 'text-red-500' : 'text-slate-400' }}">{{ $e['void'] ? 'Dibatalkan: ' . $e['void_reason'] : $e['category'] }}</div></td>
-                        <td class="px-4 py-2 text-xs">@if ($e['url'])<a href="{{ $e['url'] }}" target="_blank" class="font-medium text-brand-700">{{ $e['ref'] }}</a>@else{{ $e['ref'] }}@endif</td>
-                        <td class="px-4 py-2 text-slate-500">{{ $e['method'] === 'cash' ? 'Tunai' : ($e['method'] ? 'Transfer' : '—') }}</td>
-                        <td class="px-4 py-2 font-medium {{ $e['void'] ? '' : 'text-emerald-600' }}">{{ $e['in'] ? Fmt::rp($e['in']) : '' }}</td>
-                        <td class="px-4 py-2 font-medium {{ $e['void'] ? '' : 'text-red-600' }}">{{ $e['out'] ? Fmt::rp($e['out']) : '' }}</td>
-                        <td class="px-4 py-2">{{ $e['void'] ? '' : Fmt::rp($e['balance']) }}</td>
-                        <td class="px-4 py-2">
-                            @if (! $e['void'] && $e['payment_id'])
-                                <details class="w-56"><summary class="cursor-pointer text-[11px] text-slate-400">Batalkan pembayaran</summary>
-                                    <form method="POST" action="{{ route('owner.payments.void', $e['payment_id']) }}" onsubmit="return confirm('Batalkan pembayaran ini? Tagihan kembali belum lunas.')" class="mt-1 space-y-1">@csrf
-                                        <input name="reason" required maxlength="200" placeholder="Alasan" class="{{ $in }}"><button class="rounded-md border border-red-200 px-2 py-1 text-xs text-red-700">Batalkan</button></form></details>
-                            @elseif (! $e['void'] && $e['expense_id'])
-                                @if ($e['has_photo'] ?? false)<a href="{{ route('owner.expenses.file', $e['expense_id']) }}" target="_blank" class="block text-[11px] font-medium text-brand-700">Foto struk</a>@endif
-                                <details class="w-56"><summary class="cursor-pointer text-[11px] text-slate-400">Batalkan</summary>
-                                    <form method="POST" action="{{ route('owner.expenses.void', $e['expense_id']) }}" onsubmit="return confirm('Batalkan pengeluaran ini?')" class="mt-1 space-y-1">@csrf
-                                        <input name="reason" required maxlength="200" placeholder="Alasan" class="{{ $in }}"><button class="rounded-md border border-red-200 px-2 py-1 text-xs text-red-700">Batalkan</button></form></details>
-                            @endif
-                        </td>
+    {{-- Tabel Mutasi Kas --}}
+    <x-owner.card title="Mutasi Kas">
+        <div class="overflow-x-auto">
+            <table class="w-full min-w-[760px] text-sm">
+                <thead class="border-b border-slate-200 bg-slate-50/80 text-xs uppercase tracking-wider text-slate-500">
+                    <tr>
+                        <th class="px-4 py-3 text-left font-semibold">Tanggal</th>
+                        <th class="px-4 py-3 text-left font-semibold">Keterangan</th>
+                        <th class="px-4 py-3 text-left font-semibold">Metode</th>
+                        <th class="px-4 py-3 text-right font-semibold">Masuk</th>
+                        <th class="px-4 py-3 text-right font-semibold">Keluar</th>
+                        <th class="px-4 py-3 text-right font-semibold">Saldo</th>
+                        <th class="px-4 py-3 text-right font-semibold"></th>
                     </tr>
-                @empty
-                    <tr><td colspan="8" class="px-4 py-8 text-center text-slate-500">Belum ada transaksi pada periode ini.</td></tr>
-                @endforelse
-                <tr class="bg-slate-50 font-semibold"><td class="px-4 py-2" colspan="4">Total periode</td><td class="px-4 py-2 text-emerald-600">{{ Fmt::rp($t['in']) }}</td><td class="px-4 py-2 text-red-600">{{ Fmt::rp($t['out']) }}</td><td class="px-4 py-2 text-navy">{{ Fmt::rp($st['closing']) }}</td><td></td></tr>
-            </tbody>
-        </table>
+                </thead>
+
+                <tbody class="divide-y divide-slate-100">
+                    <tr class="bg-slate-50/50 text-slate-600">
+                        <td class="whitespace-nowrap px-4 py-2.5 text-xs">{{ Fmt::date($p['from']) }}</td>
+                        <td class="px-4 py-2.5 font-medium" colspan="4">Saldo awal periode</td>
+                        <td class="whitespace-nowrap px-4 py-2.5 text-right font-semibold text-slate-800">{{ Fmt::rp($st['opening']) }}</td>
+                        <td></td>
+                    </tr>
+
+                    @forelse ($rows as $e)
+                        <tr class="align-top transition hover:bg-slate-50/60 {{ $e['void'] ? 'bg-slate-50/40 text-slate-400' : '' }}">
+                            <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-500">{{ Fmt::date($e['date'], 'j M Y') }}</td>
+
+                            <td class="px-4 py-3">
+                                <div class="font-medium {{ $e['void'] ? 'line-through' : 'text-slate-800' }}">{{ $e['desc'] }}</div>
+                                <div class="mt-0.5 flex flex-wrap items-center gap-2 text-xs">
+                                    @if ($e['void'])
+                                        <span class="rounded bg-red-50 px-1.5 py-0.5 text-red-600">Dibatalkan: {{ $e['void_reason'] }}</span>
+                                    @else
+                                        <span class="text-slate-400">{{ $e['category'] }}</span>
+                                        @if ($e['ref'])
+                                            <span class="text-slate-300">•</span>
+                                            @if ($e['url'])
+                                                <a href="{{ $e['url'] }}" target="_blank" class="font-medium text-brand-700 hover:underline">{{ $e['ref'] }}</a>
+                                            @else
+                                                <span class="text-slate-500">{{ $e['ref'] }}</span>
+                                            @endif
+                                        @endif
+                                    @endif
+                                </div>
+                            </td>
+
+                            <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">
+                                @if ($e['method'] === 'cash')
+                                    <span class="rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-700">Tunai</span>
+                                @elseif ($e['method'])
+                                    <span class="rounded-md bg-blue-50 px-2 py-0.5 font-medium text-blue-700">Transfer</span>
+                                @else
+                                    —
+                                @endif
+                            </td>
+
+                            <td class="whitespace-nowrap px-4 py-3 text-right font-medium {{ $e['void'] ? '' : 'text-emerald-600' }}">
+                                {{ $e['in'] ? '+ ' . Fmt::rp($e['in']) : '—' }}
+                            </td>
+
+                            <td class="whitespace-nowrap px-4 py-3 text-right font-medium {{ $e['void'] ? '' : 'text-red-600' }}">
+                                {{ $e['out'] ? '− ' . Fmt::rp($e['out']) : '—' }}
+                            </td>
+
+                            <td class="whitespace-nowrap px-4 py-3 text-right font-semibold {{ $e['void'] ? '' : 'text-slate-800' }}">
+                                {{ $e['void'] ? '—' : Fmt::rp($e['balance']) }}
+                            </td>
+
+                            <td class="whitespace-nowrap px-4 py-3 text-right">
+                                @if (! $e['void'] && $e['payment_id'])
+                                    <details class="relative inline-block text-left">
+                                        <summary class="cursor-pointer list-none text-xs text-slate-400 hover:text-red-600">Batalkan</summary>
+                                        <form method="POST" action="{{ route('owner.payments.void', $e['payment_id']) }}" onsubmit="return confirm('Batalkan pembayaran ini? Tagihan kembali belum lunas.')" class="absolute right-0 z-10 mt-1.5 w-60 rounded-lg border border-slate-200 bg-white p-2.5 shadow-lg">
+                                            @csrf
+                                            <input name="reason" required maxlength="200" placeholder="Alasan" class="{{ $in }} mb-2 text-xs">
+                                            <button class="w-full rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-red-700">Batalkan</button>
+                                        </form>
+                                    </details>
+                                @elseif (! $e['void'] && $e['expense_id'])
+                                    <div class="flex items-center justify-end gap-2.5">
+                                        @if ($e['has_photo'] ?? false)
+                                            <a href="{{ route('owner.expenses.file', $e['expense_id']) }}" target="_blank" class="text-xs font-medium text-brand-700 hover:underline">Foto Struk</a>
+                                        @endif
+                                        <details class="relative inline-block text-left">
+                                            <summary class="cursor-pointer list-none text-xs text-slate-400 hover:text-red-600">Batalkan</summary>
+                                            <form method="POST" action="{{ route('owner.expenses.void', $e['expense_id']) }}" onsubmit="return confirm('Batalkan pengeluaran ini?')" class="absolute right-0 z-10 mt-1.5 w-60 rounded-lg border border-slate-200 bg-white p-2.5 shadow-lg">
+                                                @csrf
+                                                <input name="reason" required maxlength="200" placeholder="Alasan" class="{{ $in }} mb-2 text-xs">
+                                                <button class="w-full rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-red-700">Batalkan</button>
+                                            </form>
+                                        </details>
+                                    </div>
+                                @endif
+                            </td>
+                        </tr>
+                    @empty
+                        <tr>
+                            <td colspan="7" class="px-4 py-8 text-center text-sm text-slate-500">Belum ada transaksi pada periode ini.</td>
+                        </tr>
+                    @endforelse
+
+                    <tr class="border-t-2 border-slate-200 bg-slate-50 font-semibold">
+                        <td class="px-4 py-3 text-slate-700" colspan="3">Total periode</td>
+                        <td class="whitespace-nowrap px-4 py-3 text-right text-emerald-600">+ {{ Fmt::rp($t['in']) }}</td>
+                        <td class="whitespace-nowrap px-4 py-3 text-right text-red-600">− {{ Fmt::rp($t['out']) }}</td>
+                        <td class="whitespace-nowrap px-4 py-3 text-right text-base text-navy">{{ Fmt::rp($st['closing']) }}</td>
+                        <td></td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
     </x-owner.card>
 </x-owner.layout>

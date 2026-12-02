@@ -16,10 +16,10 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>{{ $title }} · Kos Sodentna</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/favicon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    {{-- Dev convenience: swap for compiled Tailwind (Vite) before production. --}}
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -45,9 +45,8 @@
     <header x-data="{ mobileMenu: false }" class="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur-xs">
         <div class="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
             {{-- Logo Brand --}}
-            <a href="{{ route('site.home') }}" class="inline-flex shrink-0 items-center gap-2.5 text-navy transition hover:opacity-90">
-                <span class="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-sm font-bold text-white shadow-2xs">S</span>
-                <span class="text-base font-bold tracking-tight">SODENTNA<span class="text-brand">.</span></span>
+            <a href="{{ route('site.home') }}" class="inline-flex shrink-0 items-center transition hover:opacity-90">
+                <img src="{{ asset('images/logo-horizontal-color.png') }}" alt="Kos Sodentna" class="h-8 w-auto object-contain">
             </a>
 
             {{-- Navigasi Desktop --}}
@@ -135,11 +134,8 @@
         <div class="mx-auto max-w-6xl px-4 py-10 sm:px-6">
             <div class="flex flex-col justify-between gap-8 sm:flex-row sm:items-start">
                 {{-- Kolom Kiri: Brand & Alamat --}}
-                <div class="space-y-2.5">
-                    <div class="inline-flex items-center gap-2 text-white">
-                        <span class="flex h-6 w-6 items-center justify-center rounded-md bg-brand text-xs font-bold text-white">S</span>
-                        <span class="text-base font-bold tracking-tight">SODENTNA<span class="text-brand">.</span></span>
-                    </div>
+                <div class="space-y-3">
+                    <img src="{{ asset('images/logo-horizontal-white.png') }}" alt="Kos Sodentna" class="h-7 w-auto object-contain">
                     <p class="max-w-sm text-sm leading-relaxed text-slate-300">
                         Hunian terawat dengan suasana tenang dan pengelolaan langsung oleh pemilik.
                     </p>

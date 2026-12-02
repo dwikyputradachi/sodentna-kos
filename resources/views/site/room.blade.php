@@ -22,11 +22,6 @@
                 </div>
             </div>
 
-            <div class="flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50/80 p-3.5 text-sm text-amber-900">
-                <svg class="mt-0.5 h-4 w-4 shrink-0 text-amber-600" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 3.75h.008v.008H12v-.008Z"/></svg>
-                <span>{{ $t['rule'] }}</span>
-            </div>
-
             <x-owner.card title="Spesifikasi Kamar">
                 <dl class="grid grid-cols-2 gap-3 p-4 text-sm">
                     <div class="rounded-lg bg-slate-50 p-3"><dt class="text-xs text-slate-500">Ukuran</dt><dd class="mt-0.5 font-semibold text-navy">{{ $t['size'] }}</dd></div>

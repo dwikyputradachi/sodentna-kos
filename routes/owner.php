@@ -96,4 +96,7 @@ Route::middleware(['web', 'auth', EnsureRole::class . ':owner,admin'])->prefix('
     Route::post('persediaan-barang/{item}/keluar', [IV::class, 'stockOut'])->name('inventory.out');
     Route::post('persediaan-barang/{item}/sesuaikan', [IV::class, 'adjust'])->name('inventory.adjust');
     Route::get('pengaturan', [X::class, 'settings'])->name('settings');
+    Route::get('pengaturan', [X::class, 'settings'])->name('settings');
+    Route::post('pengaturan/media', [X::class, 'uploadMedia'])->name('settings.media');
+    Route::delete('pengaturan/media/{slot}', [X::class, 'deleteMedia'])->name('settings.media.delete');
 });

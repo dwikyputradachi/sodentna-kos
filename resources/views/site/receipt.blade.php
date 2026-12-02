@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
     <title>Kuitansi {{ $r->number }}</title>
+    <link rel="icon" type="image/png" href="{{ asset('images/favicon.png') }}">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
@@ -42,11 +43,13 @@
 
             {{-- Header Kuitansi --}}
             <header class="border-b border-slate-200 pb-5 text-center">
-                <div class="text-lg font-semibold text-navy">{{ $property->name }}</div>
-                <div class="mt-0.5 text-xs text-slate-500">{{ $property->address }}</div>
+                <img src="{{ asset('images/logo-mono-black.png') }}" alt="{{ $property->name }}" class="mx-auto mb-2.5 h-8 w-auto object-contain">
+                <div class="text-xs text-slate-500">{{ $property->address }}</div>
 
-                <div class="mt-4 text-sm font-bold tracking-wide text-slate-900 uppercase">KUITANSI PEMBAYARAN</div>
-                <div class="mt-0.5 text-xs text-slate-500">Nomor {{ $r->number }}</div>
+                <div class="mt-4 inline-block rounded-md bg-slate-100 px-3 py-1 text-xs font-bold tracking-wider text-slate-900 uppercase print:bg-transparent print:p-0 print:text-sm">
+                    KUITANSI PEMBAYARAN
+                </div>
+                <div class="mt-1 font-mono text-xs text-slate-500">Nomor {{ $r->number }}</div>
             </header>
 
             {{-- Detail Pembayar & Kamar --}}

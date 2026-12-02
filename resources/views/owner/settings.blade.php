@@ -1,19 +1,35 @@
 @php
     use App\Support\Owner\Fmt;
     use App\Support\Site\DemoSite;
+
     $in = 'w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 transition focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20';
     $lbl = 'mb-1.5 block text-xs font-semibold text-slate-700';
+    $isMediaTab = $errors->has('file') || $errors->has('files') || $errors->has('files.*') || session('ok');
 @endphp
 
 <x-owner.layout title="Pengaturan" active="settings">
     <div class="space-y-6">
-        <x-owner.header title="Pengaturan" subtitle="Kelola konfigurasi properti, formulir pendaftaran, penagihan, dan otomasi WhatsApp." />
+        <x-owner.header title="Pengaturan" subtitle="Kelola konfigurasi properti, foto & video promosi, formulir pendaftaran, dan otomasi WhatsApp." />
 
-        <div x-data="{ tab: 'aturan' }" class="space-y-5">
+        @if (session('ok'))
+            <div class="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                <svg class="h-4 w-4 shrink-0 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+                <span>{{ session('ok') }}</span>
+            </div>
+        @endif
+
+        @if ($errors->any())
+            <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                @foreach ($errors->all() as $e)<p>{{ $e }}</p>@endforeach
+            </div>
+        @endif
+
+        <div x-data="{ tab: '{{ $isMediaTab ? 'media' : 'aturan' }}' }" class="space-y-5">
             {{-- Navigasi Tab --}}
             <div class="flex gap-1 overflow-x-auto border-b border-slate-200 text-sm">
                 @foreach ([
                     'aturan' => 'Aturan & Formulir',
+                    'media' => 'Foto & Video Kos',
                     'properti' => 'Properti',
                     'penagihan' => 'Penagihan',
                     'pesan' => 'Pesan WhatsApp',
@@ -30,7 +46,7 @@
                 @endforeach
             </div>
 
-            {{-- TAB 1: ATURAN & FORMULIR (TANDA TANGAN PEMILIK) --}}
+            {{-- TAB 1: ATURAN & FORMULIR --}}
             <div x-show="tab === 'aturan'" class="grid gap-4 md:grid-cols-2">
                 <div class="flex flex-col justify-between rounded-xl border border-brand/30 bg-brand-50/40 p-5">
                     <div class="space-y-1.5">
@@ -64,7 +80,125 @@
                 </div>
             </div>
 
-            {{-- TAB 2: PROPERTI --}}
+            {{-- TAB 2: FOTO & VIDEO KOS (DINAMIS UNTUK HALAMAN BERANDA & TENTANG KOS) --}}
+            <div x-show="tab === 'media'" x-cloak class="space-y-4">
+                <div class="rounded-xl border border-slate-200 bg-white p-5">
+                    <div class="mb-4 border-b border-slate-100 pb-3">
+                        <h2 class="text-base font-semibold text-navy">Foto &amp; Video Halaman Publik</h2>
+                        <p class="text-xs text-slate-500">Unggah video tur kamar atau foto bangunan. File yang diunggah langsung tampil di halaman Beranda dan Tentang Kos.</p>
+                    </div>
+
+                    {{-- 4 SLOT UTAMA --}}
+                    <div class="grid gap-5 md:grid-cols-2">
+                        @foreach ($mediaSlots as $key => $meta)
+                            @php $url = $media[$key] ?? null; @endphp
+                            <div class="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/50 p-4">
+                                <div class="space-y-3">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="text-xs font-bold text-navy">{{ $meta['label'] }}</span>
+                                        @if ($url)
+                                            <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">Terpasang</span>
+                                        @else
+                                            <span class="rounded-full bg-slate-200/70 px-2 py-0.5 text-[11px] text-slate-600">Belum ada</span>
+                                        @endif
+                                    </div>
+
+                                    {{-- Pratinjau Media --}}
+                                    @if ($url)
+                                        <div class="overflow-hidden rounded-lg border border-slate-200 bg-slate-900">
+                                            @if ($meta['is_video'])
+                                                <video src="{{ $url }}" controls preload="metadata" class="aspect-video w-full object-cover"></video>
+                                            @else
+                                                <img src="{{ $url }}" alt="{{ $meta['label'] }}" class="aspect-video w-full object-cover">
+                                            @endif
+                                        </div>
+                                    @endif
+                                </div>
+
+                                {{-- Form Unggah & Hapus --}}
+                                <div class="mt-4 space-y-2 border-t border-slate-200/70 pt-3">
+                                    <form method="POST" action="{{ route('owner.settings.media') }}" enctype="multipart/form-data" class="flex flex-wrap items-center gap-2">
+                                        @csrf
+                                        <input type="hidden" name="slot" value="{{ $key }}">
+                                        <input
+                                            type="file"
+                                            name="file"
+                                            accept="{{ $meta['is_video'] ? 'video/mp4,video/webm,video/quicktime' : 'image/jpeg,image/png,image/webp' }}"
+                                            required
+                                            class="min-w-0 flex-1 text-xs text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-brand-700 hover:file:bg-brand-100"
+                                        >
+                                        <button class="shrink-0 rounded-lg bg-brand px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700">
+                                            Unggah
+                                        </button>
+                                    </form>
+
+                                    @if ($url)
+                                        <form method="POST" action="{{ route('owner.settings.media.delete', $key) }}" onsubmit="return confirm('Hapus file ini dari halaman publik?')">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button class="text-xs font-medium text-red-600 hover:underline">Hapus file terpasang</button>
+                                        </form>
+                                    @endif
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+
+                    {{-- SLOT GALERI TAMBAHAN ("MORE" - MAKSIMAL 5 FOTO) --}}
+                    @php
+                        $morePhotos = $media['more'] ?? [];
+                        $maxMoreLimit = $maxMore ?? 5;
+                    @endphp
+                    <div class="mt-5 rounded-xl border border-slate-200/80 bg-slate-50/50 p-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <div class="text-xs font-bold text-navy">Galeri Foto Tambahan ("More" · Maksimal {{ $maxMoreLimit }} Foto)</div>
+                                <p class="text-[11px] text-slate-500">Foto tambahan akan muncul saat pengunjung menekan tombol "+ Foto Lainnya" di halaman Tentang Kos.</p>
+                            </div>
+                            <span class="rounded-full bg-slate-200/80 px-2.5 py-0.5 text-[11px] font-semibold text-navy">
+                                {{ count($morePhotos) }} / {{ $maxMoreLimit }} Terpasang
+                            </span>
+                        </div>
+
+                        @if (count($morePhotos) > 0)
+                            <div class="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
+                                @foreach ($morePhotos as $mp)
+                                    <div class="group relative overflow-hidden rounded-lg border border-slate-200 bg-white">
+                                        <img src="{{ $mp['url'] }}" alt="Foto tambahan" class="aspect-[4/3] w-full object-cover">
+                                        <form method="POST" action="{{ route('owner.settings.media.delete', ['slot' => 'more', 'file' => $mp['name']]) }}" onsubmit="return confirm('Hapus foto ini?')" class="absolute top-1.5 right-1.5">
+                                            @csrf
+                                            @method('DELETE')
+                                            <button class="rounded-md bg-red-600/90 px-2 py-0.5 text-[10px] font-semibold text-white shadow-xs hover:bg-red-700">
+                                                Hapus
+                                            </button>
+                                        </form>
+                                    </div>
+                                @endforeach
+                            </div>
+                        @endif
+
+                        @if (count($morePhotos) < $maxMoreLimit)
+                            <form method="POST" action="{{ route('owner.settings.media') }}" enctype="multipart/form-data" class="mt-3 flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-3">
+                                @csrf
+                                <input type="hidden" name="slot" value="more">
+                                <input
+                                    type="file"
+                                    name="files[]"
+                                    accept="image/jpeg,image/png,image/webp"
+                                    multiple
+                                    required
+                                    class="min-w-0 flex-1 text-xs text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-brand-700 hover:file:bg-brand-100"
+                                >
+                                <button class="shrink-0 rounded-lg bg-brand px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700">
+                                    Unggah Foto Tambahan
+                                </button>
+                            </form>
+                        @endif
+                    </div>
+                </div>
+            </div>
+
+            {{-- TAB 3: PROPERTI --}}
             <div x-show="tab === 'properti'" x-cloak class="rounded-xl border border-slate-200 bg-white p-5 text-sm">
                 <div class="mb-4 border-b border-slate-100 pb-3">
                     <h2 class="font-semibold text-navy">Informasi Dasar Properti</h2>
@@ -85,7 +219,7 @@
                 </div>
             </div>
 
-            {{-- TAB 3: PENAGIHAN --}}
+            {{-- TAB 4: PENAGIHAN --}}
             <div x-show="tab === 'penagihan'" x-cloak class="space-y-4 rounded-xl border border-slate-200 bg-white p-5 text-sm">
                 <div class="border-b border-slate-100 pb-3">
                     <h2 class="font-semibold text-navy">Konfigurasi Penagihan</h2>
@@ -111,7 +245,7 @@
                 <p class="text-xs text-slate-500">Nomor rekening transfer untuk penghuni diatur pada konfigurasi pembayaran awal.</p>
             </div>
 
-            {{-- TAB 4: PESAN WHATSAPP --}}
+            {{-- TAB 5: PESAN WHATSAPP --}}
             <div x-show="tab === 'pesan'" x-cloak class="space-y-4">
                 <div class="flex flex-col items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-5 sm:flex-row sm:items-center">
                     <div>
@@ -133,7 +267,7 @@
                 </div>
             </div>
 
-            {{-- TAB 5: KEPUTUSAN OWNER --}}
+            {{-- TAB 6: KEPUTUSAN OWNER --}}
             <div x-show="tab === 'keputusan'" x-cloak class="rounded-xl border border-amber-200 bg-amber-50/70 p-5 text-sm text-amber-900">
                 <div class="mb-2 font-semibold">Perlu dikonfirmasi pemilik sebelum aturan dikunci</div>
                 <ul class="list-disc space-y-1.5 pl-5 text-xs leading-relaxed text-amber-800">
