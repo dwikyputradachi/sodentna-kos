@@ -137,7 +137,6 @@
                 <div class="space-y-3">
                     <img src="{{ asset('images/logo-horizontal-white.png') }}" alt="Kos Sodentna" class="h-7 w-auto object-contain">
                     <p class="max-w-sm text-sm leading-relaxed text-slate-300">
-                        Hunian terawat dengan suasana tenang dan pengelolaan langsung oleh pemilik.
                     </p>
                     <p class="max-w-sm text-xs text-slate-400">
                         {{ \App\Support\Site\DemoSite::ADDRESS }}

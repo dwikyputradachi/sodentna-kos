@@ -193,8 +193,8 @@
         {{-- 4. ALUR PENGAJUAN SEWA (6 LANGKAH RINGKAS TANPA CARD) --}}
         <section class="space-y-6 py-12">
             <div>
-                <h2 class="text-xl font-bold tracking-tight text-navy">Dari Cari Kamar Sampai Siap Tinggal</h2>
-                <p class="mt-1 text-sm text-slate-500">Proses pengajuan sewa jelas tanpa biaya tersembunyi. Kamar baru dikunci setelah pengajuan dikonfirmasi pemilik.</p>
+                <h2 class="text-xl font-bold tracking-tight text-navy">Alur Sewa Kamar Kos</h2>
+                <p class="mt-1 text-sm text-slate-500">Proses pengajuan sewa.</p>
             </div>
 
             @php

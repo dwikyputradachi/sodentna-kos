@@ -39,12 +39,11 @@
                 </div>
 
                 <h1 class="text-3xl leading-tight font-bold tracking-tight text-navy sm:text-4xl">
-                    Ngekos Tenang, Bersih &amp; Estetik Tanpa Pusing Tagihan Tambahan.
+                    Tentang Kos Ini
                 </h1>
 
                 <p class="max-w-3xl text-base leading-relaxed text-slate-600 sm:text-lg">
-                    “Kost Sodentna bukan sekadar tempat tidur, tapi ruang istirahat yang tenang dengan desain modern industrial, pencahayaan alami maksimal, dan kamar mandi dalam untuk privasi penuh. Cocok untuk mahasiswa maupun pekerja di Sekupang yang butuh hunian rapi dan siap huni.”
-                </p>
+Kost Sodentna bukan sekadar tempat tinggal, tapi ruang nyaman dengan desain modern industrial, pencahayaan alami maksimal, kamar minimalis yang bersih, serta kamar mandi dalam untuk privasi penuh. Cocok untuk mahasiswa dan profesional yang ingin tinggal tenang, rapi, dan estetik.                </p>
             </div>
 
             {{-- Galeri 3 Slot (4:3 Terkunci) + Lightbox Fullscreen + Tombol "+X Foto Lainnya" --}}
@@ -183,7 +182,7 @@
                 <div class="flex items-center gap-3.5">
                     <div class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-navy text-base font-bold text-white">HS</div>
                     <div>
-                        <div class="text-base font-bold text-navy">Bu Hesty</div>
+                        <div class="text-base font-bold text-navy">Owner</div>
                         <div class="text-sm text-slate-500">Pemilik &amp; Pengelola Kos Sodentna · Fast Response</div>
                     </div>
                 </div>
@@ -206,8 +205,8 @@
                     <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 0 1 1.04 0l2.125 5.111a.563.563 0 0 0 .475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 0 0-.182.557l1.285 5.385a.562.562 0 0 1-.84.61l-4.725-2.885a.562.562 0 0 0-.586 0L6.982 20.54a.562.562 0 0 1-.84-.61l1.285-5.386a.562.562 0 0 0-.182-.557l-4.204-3.602a.562.562 0 0 1 .321-.988l5.518-.442a.563.563 0 0 0 .475-.345L11.48 3.5Z"/></svg>
                 </span>
                 <div>
-                    <h2 class="text-xl font-bold text-navy">Kenapa Penghuni Betah di Kos Sodentna?</h2>
-                    <p class="text-sm text-slate-500">Transparan dari awal masuk sampai selesai sewa—tanpa biaya tersembunyi.</p>
+                    <h2 class="text-xl font-bold text-navy">Keunggulan Tinggal di Kos Sodentna</h2>
+                    <p class="text-sm text-slate-500">Kenyamanan maksimal dengan rincian biaya yang jujur dan terukur dari awal.</p>
                 </div>
             </div>
 
