@@ -12,8 +12,8 @@ use App\Models\Room;
 use App\Models\Tenant;
 use App\Models\User;
 use App\Support\CurrentProperty;
-use App\Support\Whatsapp\Credentials;
 use App\Support\Owner\Billing;
+use App\Support\Whatsapp\Credentials;
 use DomainException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -57,7 +57,6 @@ class TenantController extends Controller
             $tab === 'alumni' ? fn ($x) => -($x['r']->end_date?->timestamp ?? 0) : fn ($x) => $x['r']->room->code, SORT_NATURAL
         )->values();
 
-        // Next unpaid invoice per rental, so the list can show H-2 / due / overdue and the WhatsApp button.
         $invoices = \App\Models\Invoice::where('status', 'unpaid')->whereIn('rental_id', $rows->map(fn ($x) => $x['r']->id)->all())
             ->orderBy('due_date')->get()->groupBy('rental_id')->map->first();
 
@@ -70,31 +69,65 @@ class TenantController extends Controller
 
         return view('owner.tenant-create', [
             'rooms' => Room::with(['type', 'floor'])->where('status', 'available')->get()->sortBy('code', SORT_NATURAL)->values()
-                ->map(fn ($r) => ['id' => $r->id, 'label' => $r->code . ' · ' . $r->floor->name, 'cap' => $r->type->capacity,
-                    'rate_one' => (int) $r->type->rate_one, 'rate_two' => (int) ($r->type->rate_two ?? $r->type->rate_one), 'deposit' => (int) $r->type->deposit_amount])->all(),
+                ->map(fn ($r) => [
+                    'id' => $r->id,
+                    'label' => $r->code . ' · ' . $r->floor->name,
+                    'cap' => $r->type->capacity,
+                    'rate_one' => (int) $r->type->rate_one,
+                    'rate_two' => (int) ($r->type->rate_two ?? $r->type->rate_one),
+                    'deposit' => (int) $r->type->deposit_amount,
+                ])->all(),
         ]);
     }
 
     public function store(Request $r, CreateTenantManually $action)
     {
         $pid = $this->pid();
-        $r->merge(['phone' => preg_replace('/[\s\-\.]/', '', (string) $r->input('phone')), 'emergency_phone' => preg_replace('/[\s\-\.]/', '', (string) $r->input('emergency_phone')),
-            'create_account' => $r->boolean('create_account') ? 1 : 0]);
+        $r->merge([
+            'phone' => preg_replace('/[\s\-\.]/', '', (string) $r->input('phone')),
+            'emergency_phone' => preg_replace('/[\s\-\.]/', '', (string) $r->input('emergency_phone')),
+            'create_account' => $r->boolean('create_account') ? 1 : 0,
+        ]);
         $phone = 'regex:/^(\+?62|0)8[0-9]{8,12}$/';
 
         $d = $r->validate([
-            'name' => ['required', 'string', 'max:100'], 'name_2' => ['nullable', 'string', 'max:100'], 'phone' => ['required', $phone],
-            'room_id' => ['required', Rule::exists('rooms', 'id')->where('property_id', $pid)], 'occupants' => ['required', 'integer', 'in:1,2'],
-            'start_date' => ['required', 'date'], 'next_due_date' => ['nullable', 'date'], 'rate' => ['required', 'integer', 'min:0', 'max:100000000'], 'deposit_amount' => ['required', 'integer', 'min:0', 'max:100000000'],
-            'id_number' => ['nullable', 'string', 'max:30'], 'birth_place' => ['nullable', 'string', 'max:80'], 'birth_date' => ['nullable', 'date', 'before:today'],
-            'address' => ['nullable', 'string', 'max:500'], 'job' => ['nullable', 'string', 'max:80'], 'institution' => ['nullable', 'string', 'max:120'],
-            'emergency_name' => ['nullable', 'string', 'max:100'], 'emergency_relation' => ['nullable', 'string', 'max:50'],
-            'emergency_phone' => ['nullable', $phone], 'emergency_address' => ['nullable', 'string', 'max:500'], 'create_account' => ['boolean'],
+            'name' => ['required', 'string', 'max:100'],
+            'name_2' => ['nullable', 'string', 'max:100'],
+            'phone' => ['required', $phone],
+            'room_id' => ['required', Rule::exists('rooms', 'id')->where('property_id', $pid)],
+            'occupants' => ['required', 'integer', 'in:1,2'],
+            'start_date' => ['required', 'date'],
+            'next_due_date' => ['nullable', 'date'],
+            'rate' => ['required', 'integer', 'min:0', 'max:100000000'],
+            'deposit_amount' => ['required', 'integer', 'min:0', 'max:100000000'],
+            'id_number' => ['nullable', 'string', 'max:30'],
+            'birth_place' => ['nullable', 'string', 'max:80'],
+            'birth_date' => ['nullable', 'date', 'before:today'],
+            'address' => ['nullable', 'string', 'max:500'],
+            'job' => ['nullable', 'string', 'max:80'],
+            'institution' => ['nullable', 'string', 'max:120'],
+            'emergency_name' => ['nullable', 'string', 'max:100'],
+            'emergency_relation' => ['nullable', 'string', 'max:50'],
+            'emergency_phone' => ['nullable', $phone],
+            'emergency_address' => ['nullable', 'string', 'max:500'],
+            'create_account' => ['boolean'],
+            'id_doc' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'legacy_form_doc' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
         ]);
+
+        if ($r->hasFile('id_doc')) {
+            $d['id_doc_path'] = $r->file('id_doc')->store('tenants/id-docs', 'local');
+        }
+        if ($r->hasFile('legacy_form_doc')) {
+            $d['legacy_form_path'] = $r->file('legacy_form_doc')->store('tenants/legacy-forms', 'local');
+        }
 
         try {
             [$tenant, , $plain] = $action->handle($d, $r->user());
         } catch (DomainException $e) {
+            if (! empty($d['id_doc_path'])) Storage::disk('local')->delete($d['id_doc_path']);
+            if (! empty($d['legacy_form_path'])) Storage::disk('local')->delete($d['legacy_form_path']);
+
             return back()->withInput()->withErrors(['room_id' => $e->getMessage()]);
         }
 
@@ -106,16 +139,106 @@ class TenantController extends Controller
     {
         $tenant->load(['user', 'rentals.room.floor']);
         $current = $tenant->rentals->first(fn ($x) => in_array($x->status, ['reserved', ...self::CURRENT], true));
-
         $rentalIds = $tenant->rentals->pluck('id');
 
         return view('owner.tenant-show', [
-            't' => $tenant, 'current' => $current, 'credentials' => session('credentials'),
+            't' => $tenant,
+            'current' => $current,
+            'credentials' => session('credentials'),
             'invoices' => \App\Models\Invoice::with('payment.receipt')->whereIn('rental_id', $rentalIds)->orderByDesc('due_date')->get(),
             'records' => \App\Models\MaintenanceRecord::with('room')->whereIn('rental_id', $rentalIds)->orderByDesc('reported_on')->orderByDesc('id')->get(),
             'checkout' => \App\Models\Checkout::whereIn('rental_id', $rentalIds)->where('status', 'draft')->first(),
             'application' => \App\Models\RentalApplication::where('tenant_id', $tenant->id)->where('status', 'approved')->latest('id')->first(),
         ]);
+    }
+
+    public function edit(Tenant $tenant)
+    {
+        $this->pid();
+        $tenant->load(['rentals.room.floor']);
+        $current = $tenant->rentals->first(fn ($x) => in_array($x->status, ['reserved', ...self::CURRENT], true));
+
+        return view('owner.tenant-edit', [
+            't' => $tenant,
+            'current' => $current,
+        ]);
+    }
+
+    public function update(Request $r, Tenant $tenant)
+    {
+        $this->pid();
+        $r->merge([
+            'phone' => preg_replace('/[\s\-\.]/', '', (string) $r->input('phone')),
+            'emergency_phone' => preg_replace('/[\s\-\.]/', '', (string) $r->input('emergency_phone')),
+        ]);
+        $phone = 'regex:/^(\+?62|0)8[0-9]{8,12}$/';
+
+        $d = $r->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'name_2' => ['nullable', 'string', 'max:100'],
+            'phone' => ['required', $phone],
+            'id_number' => ['nullable', 'string', 'max:30'],
+            'birth_place' => ['nullable', 'string', 'max:80'],
+            'birth_date' => ['nullable', 'date', 'before:today'],
+            'address' => ['nullable', 'string', 'max:500'],
+            'job' => ['nullable', 'string', 'max:80'],
+            'institution' => ['nullable', 'string', 'max:120'],
+            'emergency_name' => ['nullable', 'string', 'max:100'],
+            'emergency_relation' => ['nullable', 'string', 'max:50'],
+            'emergency_phone' => ['nullable', $phone],
+            'emergency_address' => ['nullable', 'string', 'max:500'],
+            'id_doc' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'legacy_form_doc' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+        ]);
+
+        $normalizedPhone = Billing::phone($d['phone']);
+
+        if ($tenant->user && $tenant->user->phone !== $normalizedPhone) {
+            $conflict = User::where('phone', $normalizedPhone)->where('id', '!=', $tenant->user->id)->exists();
+            if ($conflict) {
+                return back()->withInput()->withErrors(['phone' => 'Nomor WhatsApp ini sudah digunakan akun lain.']);
+            }
+            $tenant->user->update(['name' => $d['name'], 'phone' => $normalizedPhone]);
+        } elseif ($tenant->user) {
+            $tenant->user->update(['name' => $d['name']]);
+        }
+
+        $tenant->update([
+            'name' => $d['name'],
+            'phone' => $normalizedPhone,
+            'id_number' => $d['id_number'] ?? null,
+            'birth_place' => $d['birth_place'] ?? null,
+            'birth_date' => $d['birth_date'] ?? null,
+            'address' => $d['address'] ?? null,
+            'job' => $d['job'] ?? null,
+            'institution' => $d['institution'] ?? null,
+            'emergency_name' => $d['emergency_name'] ?? null,
+            'emergency_relation' => $d['emergency_relation'] ?? null,
+            'emergency_phone' => ! empty($d['emergency_phone']) ? Billing::phone($d['emergency_phone']) : null,
+            'emergency_address' => $d['emergency_address'] ?? null,
+        ]);
+
+        $current = Rental::where('tenant_id', $tenant->id)->whereIn('status', ['reserved', ...self::CURRENT])->latest('id')->first();
+        if ($current && $current->occupants === 2) {
+            $current->update(['co_occupant_name' => $d['name_2'] ?? null]);
+        }
+
+        $dirtyFiles = false;
+        if ($r->hasFile('id_doc')) {
+            if ($tenant->id_doc_path) Storage::disk('local')->delete($tenant->id_doc_path);
+            $tenant->id_doc_path = $r->file('id_doc')->store('tenants/id-docs', 'local');
+            $dirtyFiles = true;
+        }
+        if ($r->hasFile('legacy_form_doc')) {
+            if ($tenant->legacy_form_path) Storage::disk('local')->delete($tenant->legacy_form_path);
+            $tenant->legacy_form_path = $r->file('legacy_form_doc')->store('tenants/legacy-forms', 'local');
+            $dirtyFiles = true;
+        }
+        if ($dirtyFiles) {
+            $tenant->save();
+        }
+
+        return redirect()->route('owner.tenants.show', $tenant)->with('ok', 'Data dan berkas penghuni berhasil diperbarui.');
     }
 
     public function endRental(Request $r, Tenant $tenant, EndRental $action)
@@ -157,9 +280,15 @@ class TenantController extends Controller
 
     public function idDocument(Tenant $tenant)
     {
-        abort_unless($tenant->id_doc_path && Storage::exists($tenant->id_doc_path), 404);
+        abort_unless($tenant->id_doc_path && Storage::disk('local')->exists($tenant->id_doc_path), 404);
 
-        return Storage::response($tenant->id_doc_path);
+        return response()->file(Storage::disk('local')->path($tenant->id_doc_path));
     }
 
+    public function legacyFormDocument(Tenant $tenant)
+    {
+        abort_unless($tenant->legacy_form_path && Storage::disk('local')->exists($tenant->legacy_form_path), 404);
+
+        return response()->file(Storage::disk('local')->path($tenant->legacy_form_path));
+    }
 }

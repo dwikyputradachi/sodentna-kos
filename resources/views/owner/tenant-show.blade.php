@@ -37,6 +37,9 @@
                     <a href="https://wa.me/{{ Billing::phone($t->phone) }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-navy transition hover:border-brand hover:bg-slate-50">
                         <span>Chat WhatsApp</span>
                     </a>
+                    <a href="{{ route('owner.tenants.edit', $t) }}" class="inline-flex items-center gap-1.5 rounded-lg bg-navy px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-navy-700">
+                        <span>Edit Data &amp; Berkas</span>
+                    </a>
                 </x-owner.header>
             </div>
         </div>
@@ -76,6 +79,17 @@
                                 <a href="{{ route('owner.tenants.id', $t) }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 text-xs font-semibold text-brand-700 hover:underline">
                                     <span>Buka berkas KTP/identitas →</span>
                                 </a>
+                                @if ($t->legacy_form_path)
+                                    <li class="flex items-center justify-between px-5 py-3.5">
+                                        <div>
+                                            <div class="font-medium text-navy">Arsip Formulir Lama</div>
+                                            <div class="mt-0.5 text-xs text-slate-400">Scan berkas fisik bertanda tangan</div>
+                                        </div>
+                                        <a href="{{ route('owner.tenants.legacy_form', $t) }}" target="_blank" rel="noopener noreferrer" class="text-xs font-semibold text-brand-700 hover:underline">
+                                            Buka Berkas →
+                                        </a>
+                                    </li>
+                                @endif
                             </dd>
                         </div>
                     @endif

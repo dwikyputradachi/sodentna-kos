@@ -1,10 +1,10 @@
 @php
-    $in = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-base text-slate-800 placeholder:text-slate-400 transition sm:text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20';
-    $lbl = 'mb-1.5 block text-xs font-semibold text-slate-700';
+    $in = 'mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-800 placeholder:text-slate-400 transition sm:text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20';
+    $lbl = 'block text-xs font-semibold text-slate-700';
 @endphp
 
 <x-owner.layout title="Tambah Penghuni" active="tenants">
-    <div class="mx-auto max-w-4xl space-y-6">
+    <div class="mx-auto max-w-3xl space-y-6">
         {{-- Breadcrumb & Header --}}
         <div>
             <a href="{{ route('owner.tenants') }}" class="inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:text-brand">
@@ -13,7 +13,7 @@
             </a>
 
             <div class="mt-2">
-                <x-owner.header title="Tambah Penghuni" subtitle="Input data penghuni lama (pindahan catatan Excel) atau penghuni yang datang langsung. Kamar akan otomatis berstatus Terisi." />
+                <x-owner.header title="Tambah Penghuni" subtitle="Input data penghuni lama (pindahan catatan Excel / berkas manual) atau penghuni yang datang langsung. Kamar akan otomatis berstatus Terisi." />
             </div>
         </div>
 
@@ -31,6 +31,7 @@
         <form
             method="POST"
             action="{{ route('owner.tenants.store') }}"
+            enctype="multipart/form-data"
             class="space-y-5"
             x-data="{
                 rooms: @js($rooms),
@@ -38,6 +39,8 @@
                 occ: {{ (int) old('occupants', 1) }},
                 rate: '{{ old('rate') }}',
                 deposit: '{{ old('deposit_amount') }}',
+                idFileName: '',
+                formFileName: '',
                 get r() { return this.rooms.find(x => String(x.id) === String(this.room)) },
                 sync() {
                     const r = this.r;
@@ -65,7 +68,7 @@
 
                     <div>
                         <span class="{{ $lbl }}">Jumlah penghuni <span class="text-red-500">*</span></span>
-                        <div class="grid grid-cols-2 gap-2.5">
+                        <div class="mt-1.5 grid grid-cols-2 gap-2.5">
                             <label
                                 :class="occ === 1 ? 'border-brand bg-brand-50/50 text-navy font-semibold' : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'"
                                 class="flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs transition"
@@ -93,26 +96,24 @@
                     <label class="block">
                         <span class="{{ $lbl }}">Jatuh tempo berikutnya <span class="font-normal text-slate-400">(opsional)</span></span>
                         <input type="date" name="next_due_date" value="{{ old('next_due_date') }}" class="{{ $in }}">
-                        <span class="mt-1 block text-xs text-slate-400">Kosongkan = otomatis bulan depan. Isi tanggal lampau jika penghuni menunggak agar tagihan langsung muncul.</span>
+                        <span class="mt-1 block text-xs text-slate-400">Kosongkan = otomatis bulan depan. Isi tanggal lampau jika penghuni menunggak.</span>
                     </label>
 
                     <label class="block">
                         <span class="{{ $lbl }}">Tarif sewa per bulan (Rp) <span class="text-red-500">*</span></span>
                         <input type="number" min="0" name="rate" x-model="rate" required placeholder="0" class="{{ $in }} tabular-nums">
-                        <span class="mt-1 block text-xs text-slate-400">Ubah nominal jika penghuni lama memakai tarif khusus.</span>
                     </label>
 
                     <label class="block">
                         <span class="{{ $lbl }}">Nominal deposit (Rp) <span class="text-red-500">*</span></span>
                         <input type="number" min="0" name="deposit_amount" x-model="deposit" required placeholder="0" class="{{ $in }} tabular-nums">
-                        <span class="mt-1 block text-xs text-slate-400">Isi 0 jika penghuni lama tidak menitipkan deposit.</span>
                     </label>
                 </div>
             </x-owner.card>
 
-            {{-- 2. IDENTITAS PENGHUNI --}}
-            <x-owner.card title="2. Data penghuni" note="Cukup isi nama dan WhatsApp terlebih dahulu; biodata lengkap bisa ditambahkan sekarang atau nanti.">
-                <div class="grid gap-5 p-5 sm:grid-cols-2">
+            {{-- 2. IDENTITAS & BERKAS PENGHUNI --}}
+            <x-owner.card title="2. Data diri & berkas penghuni" note="Isi nama dan WhatsApp terlebih dahulu; biodata serta foto KTP/formulir lama bisa dilengkapi sekarang atau lewat menu Edit.">
+                <div class="space-y-4 p-5">
                     <label class="block">
                         <span class="{{ $lbl }}">Nama lengkap penghuni 1 <span class="text-red-500">*</span></span>
                         <input name="name" value="{{ old('name') }}" required placeholder="Sesuai KTP" class="{{ $in }}">
@@ -120,7 +121,7 @@
 
                     <label class="block" x-show="occ === 2" x-cloak>
                         <span class="{{ $lbl }}">Nama lengkap penghuni 2</span>
-                        <input name="name_2" value="{{ old('name_2') }}" placeholder="Nama teman sekamar / pasangan" class="{{ $in }}">
+                        <input name="name_2" value="{{ old('name_2') }}" placeholder="Nama teman sekamar" class="{{ $in }}">
                     </label>
 
                     <label class="block">
@@ -129,16 +130,16 @@
                     </label>
                 </div>
 
-                {{-- Data Tambahan Opsional --}}
-                <details class="border-t border-slate-100 bg-slate-50/40 px-5 py-4 text-sm">
+                {{-- Biodata, Kontak Darurat & Unggah Berkas Lama --}}
+                <details open class="border-t border-slate-100 bg-slate-50/40 px-5 py-4 text-sm">
                     <summary class="cursor-pointer font-semibold text-navy hover:text-brand-700">
-                        + Lengkapi biodata &amp; kontak darurat <span class="font-normal text-slate-400">(opsional, bisa diisi nanti)</span>
+                        Biodata, Kontak Darurat &amp; Unggah Berkas Lama <span class="font-normal text-slate-400">(opsional, bisa dilengkapi nanti)</span>
                     </summary>
 
                     <div class="mt-4 space-y-5 border-t border-slate-200/70 pt-4">
-                        <div class="grid gap-4 sm:grid-cols-2">
+                        <div class="space-y-4">
                             @foreach ([
-                                ['id_number', 'No. KTP / identitas', 'text', '16 digit NIK'],
+                                ['id_number', 'No. KTP / identitas (NIK)', 'text', '16 digit NIK'],
                                 ['birth_place', 'Tempat lahir', 'text', 'Kota kelahiran'],
                                 ['birth_date', 'Tanggal lahir', 'date', ''],
                                 ['job', 'Pekerjaan / status', 'text', 'Mis. Karyawan / Mahasiswa'],
@@ -152,20 +153,43 @@
                             @endforeach
                         </div>
 
-                        <div class="border-t border-slate-200/70 pt-4">
-                            <div class="mb-3 text-xs font-semibold tracking-wide text-slate-500 uppercase">Kontak Darurat</div>
-                            <div class="grid gap-4 sm:grid-cols-2">
-                                @foreach ([
-                                    ['emergency_name', 'Nama kontak darurat', 'text', 'Mis. Nama orang tua / saudara'],
-                                    ['emergency_relation', 'Hubungan', 'text', 'Mis. Ibu / Kakak'],
-                                    ['emergency_phone', 'Telepon / WhatsApp darurat', 'tel', '08xxxxxxxxxx'],
-                                    ['emergency_address', 'Alamat kontak darurat', 'text', 'Alamat singkat'],
-                                ] as [$n, $l, $ty, $ph])
-                                    <label class="block">
-                                        <span class="{{ $lbl }}">{{ $l }}</span>
-                                        <input type="{{ $ty }}" name="{{ $n }}" value="{{ old($n) }}" placeholder="{{ $ph }}" class="{{ $in }}">
-                                    </label>
-                                @endforeach
+                        <div class="space-y-4 border-t border-slate-200/70 pt-4">
+                            <div class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Kontak Darurat</div>
+                            @foreach ([
+                                ['emergency_name', 'Nama kontak darurat', 'text', 'Mis. Nama orang tua / saudara'],
+                                ['emergency_relation', 'Hubungan', 'text', 'Mis. Ibu / Kakak'],
+                                ['emergency_phone', 'Telepon / WhatsApp darurat', 'tel', '08xxxxxxxxxx'],
+                                ['emergency_address', 'Alamat kontak darurat', 'text', 'Alamat singkat'],
+                            ] as [$n, $l, $ty, $ph])
+                                <label class="block">
+                                    <span class="{{ $lbl }}">{{ $l }}</span>
+                                    <input type="{{ $ty }}" name="{{ $n }}" value="{{ old($n) }}" placeholder="{{ $ph }}" class="{{ $in }}">
+                                </label>
+                            @endforeach
+                        </div>
+
+                        {{-- Unggah Foto KTP & Scan Formulir Lama --}}
+                        <div class="space-y-4 border-t border-slate-200/70 pt-4">
+                            <div class="text-xs font-semibold tracking-wide text-slate-500 uppercase">Arsip Berkas Fisik</div>
+
+                            <div>
+                                <span class="{{ $lbl }}">Foto KTP / Kartu Identitas</span>
+                                <label class="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-brand/50 bg-brand-50/40 p-4 text-center transition hover:border-brand hover:bg-brand-50/80">
+                                    <input type="file" name="id_doc" accept="image/jpeg,image/png,application/pdf" class="sr-only" @change="idFileName = $event.target.files[0] ? $event.target.files[0].name : ''">
+                                    <span class="rounded-lg bg-brand px-3.5 py-1.5 text-xs font-semibold text-white" x-text="idFileName ? 'Ganti Foto KTP' : 'Pilih Foto KTP / Identitas'"></span>
+                                    <span class="mt-1.5 text-xs font-medium" :class="idFileName ? 'text-emerald-700' : 'text-slate-600'" x-text="idFileName ? 'File terpilih: ' + idFileName : 'Belum ada file dipilih'"></span>
+                                    <span class="mt-0.5 text-[11px] text-slate-400">JPG, PNG, atau PDF (maks. 5 MB)</span>
+                                </label>
+                            </div>
+
+                            <div>
+                                <span class="{{ $lbl }}">Foto / Scan Formulir Kertas Lama (Bertanda Tangan)</span>
+                                <label class="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-white p-4 text-center transition hover:border-brand hover:bg-brand-50/30">
+                                    <input type="file" name="legacy_form_doc" accept="image/jpeg,image/png,application/pdf" class="sr-only" @change="formFileName = $event.target.files[0] ? $event.target.files[0].name : ''">
+                                    <span class="rounded-lg border border-slate-300 bg-slate-50 px-3.5 py-1.5 text-xs font-semibold text-navy" x-text="formFileName ? 'Ganti Scan Formulir' : 'Pilih Foto / Scan Formulir Lama'"></span>
+                                    <span class="mt-1.5 text-xs font-medium" :class="formFileName ? 'text-emerald-700' : 'text-slate-600'" x-text="formFileName ? 'File terpilih: ' + formFileName : 'Belum ada file dipilih'"></span>
+                                    <span class="mt-0.5 text-[11px] text-slate-400">JPG, PNG, atau PDF (maks. 5 MB)</span>
+                                </label>
                             </div>
                         </div>
                     </div>

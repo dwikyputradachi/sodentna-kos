@@ -1,40 +1,64 @@
 @php
-$in = 'w-full rounded-md border border-slate-300 px-3 py-2.5 text-base sm:text-sm focus:border-brand focus:outline-none focus:ring-1 focus:ring-brand';
-$lbl = 'mb-1 block text-sm font-medium';
+    $in = 'mt-1.5 block w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-800 placeholder:text-slate-400 shadow-2xs transition sm:text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20';
+    $lbl = 'block text-sm font-semibold text-navy';
 @endphp
+
 <x-site.layout title="Pengajuan Sewa" active="apply">
-    <div class="mx-auto max-w-3xl space-y-5 pb-4">
-        <div><h1 class="text-2xl font-semibold text-navy">Pengajuan Sewa</h1><p class="mt-1 text-sm text-slate-500">Pilih jenis sewa, lalu isi data. Kamar belum dipesan sampai pengajuan disetujui pengelola.</p></div>
+    <div class="mx-auto max-w-2xl space-y-6 pb-8">
+        <div>
+            <h1 class="text-xl font-semibold tracking-tight text-navy sm:text-2xl">Formulir Pengajuan Sewa</h1>
+            <p class="mt-1 text-sm text-slate-500">Isi formulir dari atas ke bawah dengan lengkap. Kamar baru dikunci setelah pengajuan disetujui pengelola.</p>
+        </div>
 
         @if (session('done'))
             @php $d = session('done'); @endphp
-            <div class="space-y-3 rounded-lg border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-800"
+            <div class="space-y-3 rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-sm text-emerald-800"
                  x-data x-init="try { const k = 'sodentna_apps'; const l = JSON.parse(localStorage.getItem(k) || '[]').filter(i => i.code !== @js($d['code'])); l.unshift({ code: @js($d['code']), last4: @js($d['last4']), plan: @js($d['plan']), at: new Date().toISOString() }); localStorage.setItem(k, JSON.stringify(l.slice(0, 10))) } catch (e) {}">
-                <div class="font-semibold">{{ $d['existing'] ? 'Pengajuan Anda sudah tercatat sebelumnya.' : 'Pengajuan terkirim.' }}</div>
+                <div class="font-semibold">{{ $d['existing'] ? 'Pengajuan Anda sudah tercatat sebelumnya.' : 'Pengajuan berhasil terkirim.' }}</div>
                 <div class="flex flex-wrap items-center gap-2">
-                    <span class="text-2xl font-semibold tracking-wide">{{ $d['code'] }}</span><x-copy :text="$d['code']" />
+                    <span class="font-mono text-2xl font-bold tracking-wide text-navy">{{ $d['code'] }}</span>
+                    <x-copy :text="$d['code']" />
                 </div>
-                <p>Simpan kode ini. Kode juga tersimpan di perangkat ini pada halaman Status Pengajuan.</p>
-                <div class="flex flex-wrap gap-2">
-                    <a href="https://wa.me/{{ $d['phone'] }}?text={{ rawurlencode('Kode pengajuan sewa Kos Sodentna saya: ' . $d['code']) }}" target="_blank" rel="noopener" class="rounded-md bg-brand px-3 py-2 font-medium text-white">Simpan ke WhatsApp saya</a>
-                    <a href="{{ route('site.status') }}" class="rounded-md border border-emerald-300 px-3 py-2 font-medium">Cek status</a>
+                <p>Simpan kode ini untuk mengecek status persetujuan. Kode juga tersimpan otomatis di perangkat ini pada halaman <strong>Status Pengajuan</strong>.</p>
+                <div class="flex flex-wrap gap-2 pt-1">
+                    <a href="https://wa.me/{{ $d['phone'] }}?text={{ rawurlencode('Kode pengajuan sewa Kos Sodentna saya: ' . $d['code']) }}" target="_blank" rel="noopener" class="rounded-lg bg-brand px-4 py-2 font-semibold text-white transition hover:bg-brand-700">Simpan ke WhatsApp Saya</a>
+                    <a href="{{ route('site.status') }}" class="rounded-lg border border-emerald-300 bg-white px-4 py-2 font-semibold text-emerald-800 transition hover:bg-emerald-100/50">Cek Status Pengajuan</a>
                 </div>
             </div>
         @elseif (! $any)
-            <div class="rounded-md bg-amber-50 p-3 text-sm text-amber-800">Pengajuan belum dibuka. Silakan hubungi pengelola.</div>
+            <div class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Pengajuan sewa belum dibuka saat ini. Silakan hubungi pengelola via WhatsApp.</div>
         @else
-            @if ($errors->any())<div class="rounded-md bg-red-50 p-3 text-sm text-red-700"><ul class="list-disc pl-5">@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul></div>@endif
+            @if ($errors->any())
+                <div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+                    <div class="mb-1 font-semibold">Mohon periksa kembali isian berikut:</div>
+                    <ul class="list-disc space-y-0.5 pl-5">
+                        @foreach ($errors->all() as $e)
+                            <li>{{ $e }}</li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endif
 
-            <form method="POST" action="{{ route('site.apply.store') }}" enctype="multipart/form-data" class="space-y-5"
+            <form method="POST" action="{{ route('site.apply.store') }}" enctype="multipart/form-data" class="space-y-6"
                   x-data="{
-                    plan: '{{ old('plan', $sel) }}', plans: @js($plans), rules: @js($rulesByPlan), couples: @js($couples), rooms: @js($rooms), room: '{{ old('room_id', $selRoom) }}', job: '{{ old('job_choice', 'Mahasiswa') }}', start: '{{ old('start_date') }}', end: '{{ old('end_date') }}',
+                    plan: '{{ old('plan', $sel) }}',
+                    plans: @js($plans),
+                    rules: @js($rulesByPlan),
+                    couples: @js($couples),
+                    rooms: @js($rooms),
+                    room: '{{ old('room_id', $selRoom) }}',
+                    job: '{{ old('job_choice', 'Mahasiswa') }}',
+                    start: '{{ old('start_date') }}',
+                    end: '{{ old('end_date') }}',
+                    file1Name: '',
+                    file2Name: '',
                     rp(n) { return 'Rp ' + Number(n || 0).toLocaleString('id-ID') },
                     get daily() { return this.plan === 'daily' },
                     get nights() { if (!this.start || !this.end) return 0; return Math.max(0, Math.round((new Date(this.end) - new Date(this.start)) / 86400000)) },
                     get r() { return this.rooms[this.room] },
                     eligible(r) { return this.plan === 'two' ? (r.cap >= 2 && !!r.rate_two) : (this.daily ? (r.allows_daily && !!r.daily_rate) : true) },
                     roomOk(id) { const r = this.rooms[id]; return r.available && this.eligible(r) },
-                    roomLabel(id) { const r = this.rooms[id]; if (!r.available) return r.statusLabel; if (this.eligible(r)) return 'Tersedia'; return this.plan === 'two' ? 'Untuk 1 orang' : 'Tanpa sewa harian' },
+                    roomLabel(id) { const r = this.rooms[id]; if (!r.available) return r.statusLabel; if (this.eligible(r)) return 'Tersedia'; return this.plan === 'two' ? 'Untuk 1 orang' : 'Tanpa harian' },
                     pickRoom(id) { if (this.roomOk(id)) this.room = String(id) },
                     rate() { const r = this.r; if (!r) return this.plans[this.plan].price; return this.plan === 'two' ? r.rate_two : (this.daily ? r.daily_rate : r.rate_one) },
                     get total() { if (this.daily) return this.nights * this.rate(); const r = this.r; return r ? this.rate() + r.deposit : this.plans[this.plan].total },
@@ -43,56 +67,70 @@ $lbl = 'mb-1 block text-sm font-medium';
                 @csrf
                 <input type="hidden" name="plan" :value="plan">
 
-                {{-- Plan cards: horizontal swipe on phones, 3 columns on larger screens --}}
-                <div class="-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0">
-                    @foreach ($plans as $k => $pl)
-                        <button type="button" @click="pick('{{ $k }}')" @disabled(! $pl['available'])
-                                :class="plan === '{{ $k }}' ? 'border-brand bg-brand-50 ring-1 ring-brand' : 'border-slate-200 bg-white'"
-                                class="min-w-[15rem] shrink-0 snap-center space-y-2 rounded-xl border p-4 text-left disabled:cursor-not-allowed disabled:opacity-50 sm:min-w-0">
-                            <div class="flex items-center justify-between gap-2">
-                                <span class="flex items-center gap-2 font-semibold text-navy">
-                                    <span class="flex h-4 w-4 items-center justify-center rounded-full border" :class="plan === '{{ $k }}' ? 'border-brand' : 'border-slate-300'"><span x-show="plan === '{{ $k }}'" class="h-2 w-2 rounded-full bg-brand"></span></span>
-                                    {{ $pl['label'] }}
-                                </span>
+                {{-- Langkah 1: Pilih Paket Sewa --}}
+                <section class="space-y-3">
+                    <div class="flex items-center gap-2">
+                        <span class="flex h-6 w-6 items-center justify-center rounded-full bg-navy text-xs font-bold text-white">1</span>
+                        <h2 class="text-base font-semibold text-navy">Pilih Jenis Sewa</h2>
+                    </div>
+
+                    <div class="grid gap-3 sm:grid-cols-3">
+                        @foreach ($plans as $k => $pl)
+                            <button type="button" @click="pick('{{ $k }}')" @disabled(! $pl['available'])
+                                    :class="plan === '{{ $k }}' ? 'border-brand bg-brand-50/70 ring-2 ring-brand' : 'border-slate-200 bg-white hover:border-slate-300'"
+                                    class="space-y-2 rounded-xl border p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-50">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="flex items-center gap-2 font-semibold text-navy">
+                                        <span class="flex h-4 w-4 items-center justify-center rounded-full border" :class="plan === '{{ $k }}' ? 'border-brand' : 'border-slate-300'">
+                                            <span x-show="plan === '{{ $k }}'" class="h-2 w-2 rounded-full bg-brand"></span>
+                                        </span>
+                                        {{ $pl['label'] }}
+                                    </span>
+                                </div>
                                 @if ($pl['available'])
-                                    <span class="rounded-md bg-navy px-2 py-0.5 text-xs font-medium text-white" :class="plan === '{{ $k }}' && 'bg-brand'">Rp {{ number_format($pl['price'], 0, ',', '.') }}/{{ $pl['mode'] === 'daily' ? 'mlm' : 'bln' }}</span>
+                                    <div class="text-sm font-bold text-navy">
+                                        Rp {{ number_format($pl['price'], 0, ',', '.') }}<span class="text-xs font-normal text-slate-500">/{{ $pl['mode'] === 'daily' ? 'malam' : 'bulan' }}</span>
+                                    </div>
+                                    @if ($pl['mode'] === 'monthly')
+                                        <div class="border-t border-slate-200/80 pt-2 text-xs text-slate-600">
+                                            <div>+ Deposit Rp {{ number_format($pl['deposit'], 0, ',', '.') }}</div>
+                                            <div class="mt-0.5 font-semibold text-navy">Total awal: Rp {{ number_format($pl['total'], 0, ',', '.') }}</div>
+                                        </div>
+                                    @else
+                                        <div class="border-t border-slate-200/80 pt-2 text-xs text-slate-600">
+                                            <div>Maksimal 1 orang</div>
+                                            <div class="mt-0.5 font-semibold text-navy">Total: tarif × malam</div>
+                                        </div>
+                                    @endif
                                 @else
-                                    <span class="text-xs text-slate-500">Belum tersedia</span>
+                                    <div class="text-xs text-slate-500">Belum tersedia</div>
                                 @endif
-                            </div>
-                            @if ($pl['available'] && $pl['mode'] === 'monthly')
-                                <dl class="space-y-1 border-t border-slate-200 pt-2 text-sm text-slate-600">
-                                    <div class="flex justify-between"><dt>Sewa bulan pertama</dt><dd>Rp {{ number_format($pl['price'], 0, ',', '.') }}</dd></div>
-                                    <div class="flex justify-between"><dt>Deposit dana titipan</dt><dd>Rp {{ number_format($pl['deposit'], 0, ',', '.') }}</dd></div>
-                                    <div class="flex justify-between border-t border-slate-200 pt-1 font-semibold text-navy"><dt>Total awal ({{ strtolower($pl['label']) }})</dt><dd>Rp {{ number_format($pl['total'], 0, ',', '.') }}</dd></div>
-                                </dl>
-                            @elseif ($pl['available'])
-                                <dl class="space-y-1 border-t border-slate-200 pt-2 text-sm text-slate-600">
-                                    <div class="flex justify-between"><dt>Tarif per malam</dt><dd>Rp {{ number_format($pl['price'], 0, ',', '.') }}</dd></div>
-                                    <div class="flex justify-between"><dt>Maksimal</dt><dd>1 orang</dd></div>
-                                    <div class="flex justify-between border-t border-slate-200 pt-1 font-semibold text-navy"><dt>Total</dt><dd>tarif × malam</dd></div>
-                                </dl>
-                            @endif
-                        </button>
-                    @endforeach
-                </div>
+                            </button>
+                        @endforeach
+                    </div>
 
-                <div x-show="plan === 'two' && couples" x-cloak class="rounded-md bg-amber-50 p-3 text-sm text-amber-800">Kamar untuk 2 orang tidak diperuntukkan bagi pasangan suami istri.</div>
-                <div x-show="daily" x-cloak class="rounded-md bg-amber-50 p-3 text-sm text-amber-800">Sewa harian maksimal 1 orang. Ketentuan pembayaran sewa harian dikonfirmasi oleh pengelola.</div>
+                    <div x-show="plan === 'two' && couples" x-cloak class="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
+                        Kamar untuk 2 orang tidak diperuntukkan bagi pasangan suami istri.
+                    </div>
+                    <div x-show="daily" x-cloak class="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
+                        Sewa harian maksimal 1 orang. Ketentuan pembayaran sewa harian akan dikonfirmasi oleh pengelola.
+                    </div>
+                </section>
 
-                <x-owner.card title="Pilih kamar" note="Pilih sendiri kamar yang Anda inginkan. Kamar baru dipesan setelah pengajuan disetujui pengelola.">
-                    <div class="space-y-4 p-4">
+                {{-- Langkah 2: Pilih Kamar --}}
+                <x-owner.card title="2. Pilih Kamar" note="Klik nomor kamar yang tersedia di bawah ini.">
+                    <div class="space-y-4 p-4 sm:p-5">
                         <input type="hidden" name="room_id" :value="room">
                         @forelse ($floors as $f)
                             <div>
-                                <div class="mb-2 text-xs font-medium text-slate-500">{{ $f['name'] }}</div>
-                                <div class="grid grid-cols-3 gap-2 sm:grid-cols-5">
+                                <div class="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase">{{ $f['name'] }}</div>
+                                <div class="grid grid-cols-3 gap-2.5 sm:grid-cols-5">
                                     @foreach ($f['rooms'] as $rm)
                                         <button type="button" @click="pickRoom({{ $rm['id'] }})" :disabled="!roomOk({{ $rm['id'] }})"
-                                                :class="room == '{{ $rm['id'] }}' ? 'border-brand bg-brand-50 ring-2 ring-brand' : (roomOk({{ $rm['id'] }}) ? 'border-emerald-200 bg-emerald-50/40 hover:border-brand' : 'border-slate-200 bg-slate-50 text-slate-400')"
-                                                class="rounded-lg border p-2 text-center disabled:cursor-not-allowed">
-                                            <div class="font-semibold">{{ $rm['code'] }}</div>
-                                            <div class="text-[11px]" x-text="roomLabel({{ $rm['id'] }})"></div>
+                                                :class="room == '{{ $rm['id'] }}' ? 'border-brand bg-brand-50 ring-2 ring-brand text-navy' : (roomOk({{ $rm['id'] }}) ? 'border-emerald-200 bg-emerald-50/40 text-navy hover:border-brand' : 'border-slate-200 bg-slate-50 text-slate-400')"
+                                                class="rounded-xl border p-2.5 text-center transition disabled:cursor-not-allowed">
+                                            <div class="text-sm font-bold">{{ $rm['code'] }}</div>
+                                            <div class="mt-0.5 text-[11px] font-medium" x-text="roomLabel({{ $rm['id'] }})"></div>
                                         </button>
                                     @endforeach
                                 </div>
@@ -100,84 +138,222 @@ $lbl = 'mb-1 block text-sm font-medium';
                         @empty
                             <p class="text-sm text-slate-500">Belum ada data kamar.</p>
                         @endforelse
-                        <p x-show="r" x-cloak class="text-sm font-medium text-navy" x-text="r ? 'Dipilih: Kamar ' + r.code + ' · ' + r.type + ' · ' + rp(rate()) + (daily ? ' / malam' : ' / bulan') : ''"></p>
-                        <p class="text-xs text-slate-500">Kamar yang Anda inginkan penuh? <a href="{{ route('site.waitlist') }}" class="font-medium text-brand-700 underline">Gabung daftar tunggu</a>.</p>
+
+                        <div x-show="r" x-cloak class="rounded-lg border border-brand/30 bg-brand-50/60 px-3.5 py-2.5 text-sm font-semibold text-navy" x-text="r ? 'Kamar terpilih: ' + r.code + ' (' + r.type + ') — ' + rp(rate()) + (daily ? ' / malam' : ' / bulan') : ''"></div>
+                        <p class="text-xs text-slate-500">Kamar yang Anda inginkan penuh? <a href="{{ route('site.waitlist') }}" class="font-semibold text-brand-700 underline">Gabung daftar tunggu</a>.</p>
                     </div>
                 </x-owner.card>
 
-                <x-owner.card title="Data penghuni">
-                    <div class="grid gap-4 p-4 sm:grid-cols-2">
-                        <label class="text-sm"><span class="{{ $lbl }}" x-text="plan === 'two' ? 'Nama lengkap 1' : 'Nama lengkap'"></span><input name="name" value="{{ old('name') }}" autocomplete="name" required class="{{ $in }}"></label>
-                        <template x-if="plan === 'two'"><label class="text-sm"><span class="{{ $lbl }}">Nama lengkap 2</span><input name="name_2" value="{{ old('name_2') }}" required class="{{ $in }}"></label></template>
-                        <template x-if="!daily">
-                            <div class="contents">
-                                <label class="text-sm"><span class="{{ $lbl }}">Tempat lahir</span><input name="birth_place" value="{{ old('birth_place') }}" required class="{{ $in }}"></label>
-                                <label class="text-sm"><span class="{{ $lbl }}">Tanggal lahir</span><input type="date" name="birth_date" value="{{ old('birth_date') }}" required class="{{ $in }}"></label>
+                {{-- Langkah 3: Data Penghuni (1 Kolom Lurus) --}}
+                <x-owner.card title="3. Data Diri Penghuni" note="Isi seluruh kolom di bawah ini sesuai KTP / kartu identitas.">
+                    <div class="space-y-4 p-4 sm:p-5">
+                        <div>
+                            <label class="{{ $lbl }}" x-text="plan === 'two' ? 'Nama Lengkap Penghuni 1' : 'Nama Lengkap'"></label>
+                            <input name="name" value="{{ old('name') }}" placeholder="Contoh: Budi Santoso" autocomplete="name" required class="{{ $in }}">
+                        </div>
+
+                        <template x-if="plan === 'two'">
+                            <div>
+                                <label class="{{ $lbl }}">Nama Lengkap Penghuni 2</label>
+                                <input name="name_2" value="{{ old('name_2') }}" placeholder="Contoh: Andi Pratama" required class="{{ $in }}">
                             </div>
                         </template>
-                        <label class="text-sm"><span class="{{ $lbl }}">No. KTP / identitas</span><input name="id_number" value="{{ old('id_number') }}" inputmode="text" required class="{{ $in }}"></label>
-                        <label class="text-sm"><span class="{{ $lbl }}">No. telepon / WhatsApp</span><input name="phone" value="{{ old('phone') }}" type="tel" inputmode="tel" placeholder="0812xxxxxxxx" required class="{{ $in }}"></label>
-                        <label class="text-sm sm:col-span-2"><span class="{{ $lbl }}">Alamat asal</span><textarea name="address" rows="2" required class="{{ $in }}">{{ old('address') }}</textarea></label>
+
                         <template x-if="!daily">
-                            <div class="contents">
-                                <label class="text-sm"><span class="{{ $lbl }}">Agama <span class="font-normal text-slate-400">(opsional)</span></span><input name="religion" value="{{ old('religion') }}" class="{{ $in }}"></label>
-                                <div class="text-sm sm:col-span-2">
-                                    <span class="{{ $lbl }}">Pekerjaan / status</span>
-                                    <div class="flex flex-wrap gap-4 py-1">
-                                        @foreach (['Mahasiswa', 'Karyawan', 'Lainnya'] as $j)<label class="flex items-center gap-2"><input type="radio" name="job_choice" value="{{ $j }}" x-model="job"> {{ $j }}</label>@endforeach
-                                    </div>
-                                    <input x-show="job === 'Lainnya'" name="job_other" value="{{ old('job_other') }}" placeholder="Sebutkan" :required="job === 'Lainnya'" class="{{ $in }} mt-1">
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="{{ $lbl }}">Tempat Lahir</label>
+                                    <input name="birth_place" value="{{ old('birth_place') }}" placeholder="Contoh: Batam" required class="{{ $in }}">
                                 </div>
-                                <label class="text-sm sm:col-span-2"><span class="{{ $lbl }}">Nama instansi / kampus / perusahaan</span><input name="institution" value="{{ old('institution') }}" required class="{{ $in }}"></label>
+                                <div>
+                                    <label class="{{ $lbl }}">Tanggal Lahir</label>
+                                    <input type="date" name="birth_date" value="{{ old('birth_date') }}" required class="{{ $in }}">
+                                </div>
                             </div>
                         </template>
-                        <label class="text-sm sm:col-span-2"><span class="{{ $lbl }}" x-text="plan === 'two' ? 'Foto identitas penghuni 1' : 'Foto identitas'"></span>
-                            <input type="file" name="id_doc" accept="image/jpeg,image/png,application/pdf" required class="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-brand-700">
-                            <span class="text-xs text-slate-400">JPG, PNG, atau PDF, maksimal 5 MB. Disimpan privat dan hanya dilihat pengelola.</span></label>
-                        <template x-if="plan === 'two'"><label class="text-sm sm:col-span-2"><span class="{{ $lbl }}">Foto identitas penghuni 2 <span class="font-normal text-slate-400">(opsional)</span></span>
-                            <input type="file" name="id_doc_2" accept="image/jpeg,image/png,application/pdf" class="block w-full text-sm file:mr-3 file:rounded-md file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-brand-700"></label></template>
+
+                        <div>
+                            <label class="{{ $lbl }}">Nomor KTP / Identitas (NIK / NIM / Paspor)</label>
+                            <input name="id_number" value="{{ old('id_number') }}" placeholder="Masukkan nomor identitas" inputmode="text" required class="{{ $in }}">
+                        </div>
+
+                        <div>
+                            <label class="{{ $lbl }}">Nomor Telepon / WhatsApp Aktif</label>
+                            <input name="phone" value="{{ old('phone') }}" type="tel" inputmode="tel" placeholder="Contoh: 081234567890" required class="{{ $in }}">
+                            <p class="mt-1 text-xs text-slate-500">Akun masuk dan kuitansi pembayaran akan dikirim ke nomor WhatsApp ini.</p>
+                        </div>
+
+                        <div>
+                            <label class="{{ $lbl }}">Alamat Asal (Sesuai KTP)</label>
+                            <textarea name="address" rows="2" placeholder="Masukkan alamat lengkap tempat tinggal asal" required class="{{ $in }}">{{ old('address') }}</textarea>
+                        </div>
+
+                        <template x-if="!daily">
+                            <div class="space-y-4">
+                                <div>
+                                    <label class="{{ $lbl }}">Agama <span class="font-normal text-slate-400">(Opsional)</span></label>
+                                    <input name="religion" value="{{ old('religion') }}" placeholder="Contoh: Islam / Kristen / Katolik / Hindu / Buddha" class="{{ $in }}">
+                                </div>
+
+                                <div>
+                                    <span class="{{ $lbl }}">Pekerjaan / Status Saat Ini</span>
+                                    <div class="mt-2 flex flex-wrap gap-3">
+                                        @foreach (['Mahasiswa', 'Karyawan', 'Lainnya'] as $j)
+                                            <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-2 text-sm font-medium text-slate-700 transition has-[:checked]:border-brand has-[:checked]:bg-brand-50 has-[:checked]:text-navy">
+                                                <input type="radio" name="job_choice" value="{{ $j }}" x-model="job" class="accent-brand">
+                                                <span>{{ $j }}</span>
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                    <input x-show="job === 'Lainnya'" x-cloak name="job_other" value="{{ old('job_other') }}" placeholder="Sebutkan pekerjaan atau kegiatan Anda" :required="job === 'Lainnya'" class="{{ $in }} mt-2">
+                                </div>
+
+                                <div>
+                                    <label class="{{ $lbl }}">Nama Kampus / Perusahaan / Instansi</label>
+                                    <input name="institution" value="{{ old('institution') }}" placeholder="Contoh: Politeknik Negeri Batam / PT ..." required class="{{ $in }}">
+                                </div>
+                            </div>
+                        </template>
+
+                        {{-- Upload Foto KTP Penghuni 1 (Highlighted & Bahasa Indonesia) --}}
+                        <div class="pt-1">
+                            <span class="{{ $lbl }}" x-text="plan === 'two' ? 'Unggah Foto KTP / Identitas Penghuni 1 (Wajib)' : 'Unggah Foto KTP / Kartu Identitas (Wajib)'"></span>
+                            <label class="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-brand/60 bg-brand-50/40 p-5 text-center transition hover:border-brand hover:bg-brand-50/80">
+                                <input
+                                    type="file"
+                                    name="id_doc"
+                                    accept="image/jpeg,image/png,application/pdf"
+                                    required
+                                    class="sr-only"
+                                    @change="file1Name = $event.target.files[0] ? $event.target.files[0].name : ''"
+                                >
+                                <div class="flex h-11 w-11 items-center justify-center rounded-full bg-brand/15 text-brand-700">
+                                    <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M6.827 6.175A2.31 2.31 0 0 1 5.186 7.23c-.38.054-.757.112-1.134.175C2.999 7.58 2.25 8.507 2.25 9.574V18a2.25 2.25 0 0 0 2.25 2.25h15A2.25 2.25 0 0 0 21.75 18V9.574c0-1.067-.75-1.994-1.802-2.169a47.865 47.865 0 0 0-1.134-.175 2.31 2.31 0 0 1-1.64-1.055l-.822-1.316a2.192 2.192 0 0 0-1.736-1.039 48.774 48.774 0 0 0-5.232 0 2.192 2.192 0 0 0-1.736 1.039l-.821 1.316Z" />
+                                        <path stroke-linecap="round" stroke-linejoin="round" d="M16.5 12.75a4.5 4.5 0 1 1-9 0 4.5 4.5 0 0 1 9 0ZM18.75 10.5h.008v.008h-.008V10.5Z" />
+                                    </svg>
+                                </div>
+                                <span class="mt-2.5 inline-flex items-center gap-1.5 rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white shadow-2xs">
+                                    <span x-text="file1Name ? 'Ganti Foto / File' : 'Pilih Foto KTP / Identitas'"></span>
+                                </span>
+                                <span class="mt-2 text-xs font-medium" :class="file1Name ? 'text-emerald-700' : 'text-slate-600'" x-text="file1Name ? 'File terpilih: ' + file1Name : 'Belum ada file dipilih'"></span>
+                                <span class="mt-1 text-[11px] text-slate-500">Format JPG, PNG, atau PDF (maksimal 5 MB). Disimpan aman dan hanya dapat dilihat oleh pengelola.</span>
+                            </label>
+                        </div>
+
+                        {{-- Upload Foto KTP Penghuni 2 --}}
+                        <template x-if="plan === 'two'">
+                            <div class="pt-1">
+                                <span class="{{ $lbl }}">Unggah Foto KTP / Identitas Penghuni 2 <span class="font-normal text-slate-400">(Opsional)</span></span>
+                                <label class="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/70 p-4 text-center transition hover:border-brand hover:bg-brand-50/40">
+                                    <input
+                                        type="file"
+                                        name="id_doc_2"
+                                        accept="image/jpeg,image/png,application/pdf"
+                                        class="sr-only"
+                                        @change="file2Name = $event.target.files[0] ? $event.target.files[0].name : ''"
+                                    >
+                                    <span class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-navy shadow-2xs">
+                                        <span x-text="file2Name ? 'Ganti Foto / File' : 'Pilih Foto Identitas Penghuni 2'"></span>
+                                    </span>
+                                    <span class="mt-1.5 text-xs font-medium" :class="file2Name ? 'text-emerald-700' : 'text-slate-500'" x-text="file2Name ? 'File terpilih: ' + file2Name : 'Belum ada file dipilih'"></span>
+                                </label>
+                            </div>
+                        </template>
                     </div>
                 </x-owner.card>
 
-                <x-owner.card title="Kontak darurat">
-                    <div class="grid gap-4 p-4 sm:grid-cols-2">
-                        <label class="text-sm"><span class="{{ $lbl }}">Nama</span><input name="emergency_name" value="{{ old('emergency_name') }}" required class="{{ $in }}"></label>
-                        <label class="text-sm"><span class="{{ $lbl }}">Hubungan</span><input name="emergency_relation" value="{{ old('emergency_relation') }}" required class="{{ $in }}"></label>
-                        <label class="text-sm"><span class="{{ $lbl }}">No. telepon darurat</span><input name="emergency_phone" value="{{ old('emergency_phone') }}" type="tel" inputmode="tel" required class="{{ $in }}"></label>
-                        <label class="text-sm"><span class="{{ $lbl }}">Alamat kontak darurat <span x-show="daily" class="font-normal text-slate-400">(opsional)</span></span><input name="emergency_address" value="{{ old('emergency_address') }}" :required="!daily" class="{{ $in }}"></label>
+                {{-- Langkah 4: Kontak Darurat (1 Kolom Lurus) --}}
+                <x-owner.card title="4. Kontak Darurat (Keluarga / Wali)" note="Orang yang dapat dihubungi pengelola dalam keadaan mendesak.">
+                    <div class="space-y-4 p-4 sm:p-5">
+                        <div>
+                            <label class="{{ $lbl }}">Nama Lengkap Kontak Darurat</label>
+                            <input name="emergency_name" value="{{ old('emergency_name') }}" placeholder="Contoh: Ibu Siti Aminah" required class="{{ $in }}">
+                        </div>
+                        <div>
+                            <label class="{{ $lbl }}">Hubungan dengan Penghuni</label>
+                            <input name="emergency_relation" value="{{ old('emergency_relation') }}" placeholder="Contoh: Ibu Kandung / Ayah / Kakak" required class="{{ $in }}">
+                        </div>
+                        <div>
+                            <label class="{{ $lbl }}">Nomor Telepon / WhatsApp Darurat</label>
+                            <input name="emergency_phone" value="{{ old('emergency_phone') }}" type="tel" inputmode="tel" placeholder="Contoh: 0812xxxxxxxx" required class="{{ $in }}">
+                        </div>
+                        <div>
+                            <label class="{{ $lbl }}">Alamat Kontak Darurat <span x-show="daily" class="font-normal text-slate-400">(Opsional)</span></label>
+                            <input name="emergency_address" value="{{ old('emergency_address') }}" placeholder="Masukkan alamat tempat tinggal kontak darurat" :required="!daily" class="{{ $in }}">
+                        </div>
                     </div>
                 </x-owner.card>
 
-                <x-owner.card title="Sewa">
-                    <div class="grid gap-4 p-4 sm:grid-cols-2">
-                        <label class="text-sm"><span class="{{ $lbl }}" x-text="daily ? 'Tanggal masuk' : 'Tanggal masuk'"></span><input type="date" name="start_date" x-model="start" required class="{{ $in }}"></label>
-                        <template x-if="daily"><label class="text-sm"><span class="{{ $lbl }}">Tanggal keluar</span><input type="date" name="end_date" x-model="end" required class="{{ $in }}"></label></template>
-                        <label class="text-sm"><span class="{{ $lbl }}">Metode pembayaran</span>
-                            <select name="payment_method" class="{{ $in }}"><option value="transfer" @selected(old('payment_method') === 'transfer')>Transfer</option><option value="cash" @selected(old('payment_method') === 'cash')>Tunai</option></select></label>
+                {{-- Langkah 5: Rencana Masuk & Pembayaran (1 Kolom Lurus) --}}
+                <x-owner.card title="5. Jadwal Masuk & Metode Pembayaran">
+                    <div class="space-y-4 p-4 sm:p-5">
+                        <div>
+                            <label class="{{ $lbl }}">Tanggal Mulai Masuk Kos</label>
+                            <input type="date" name="start_date" x-model="start" required class="{{ $in }}">
+                        </div>
+
+                        <template x-if="daily">
+                            <div>
+                                <label class="{{ $lbl }}">Tanggal Keluar Kos</label>
+                                <input type="date" name="end_date" x-model="end" required class="{{ $in }}">
+                            </div>
+                        </template>
+
+                        <div>
+                            <label class="{{ $lbl }}">Rencana Metode Pembayaran</label>
+                            <select name="payment_method" class="{{ $in }}">
+                                <option value="transfer" @selected(old('payment_method') === 'transfer')>Transfer Bank</option>
+                                <option value="cash" @selected(old('payment_method') === 'cash')>Tunai (Cash)</option>
+                            </select>
+                        </div>
+
+                        <p x-show="daily" x-cloak class="rounded-lg bg-slate-50 p-3 text-sm font-medium text-navy" x-text="nights > 0 ? 'Durasi menginap: ' + nights + ' malam × ' + rp(rate()) + ' = ' + rp(total) : 'Pilih tanggal masuk dan keluar untuk menghitung total biaya.'"></p>
                     </div>
-                    <p x-show="daily" x-cloak class="px-4 pb-4 text-sm text-slate-600" x-text="nights > 0 ? nights + ' malam × ' + rp(rate()) + ' = ' + rp(total) : 'Isi tanggal masuk dan keluar untuk melihat total.'"></p>
                 </x-owner.card>
 
-                <x-owner.card title="D. Peraturan kos">
-                    <div class="max-h-72 overflow-y-auto p-4 text-sm leading-relaxed">
-                        <ol class="list-decimal space-y-2 pl-5"><template x-for="r in rules[plan]" :key="r"><li x-text="r"></li></template></ol>
-                        <p class="mt-3 text-xs text-slate-500">Keadaan darurat / pengaduan: {{ $emergency }}</p>
+                {{-- Langkah 6: Peraturan & Tanda Tangan --}}
+                <x-owner.card title="6. Peraturan Kos & Pernyataan Persetujuan">
+                    <div class="space-y-4 p-4 sm:p-5 text-sm">
+                        <div class="max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-4 leading-relaxed text-slate-700">
+                            <ol class="list-decimal space-y-2 pl-5">
+                                <template x-for="r in rules[plan]" :key="r">
+                                    <li x-text="r"></li>
+                                </template>
+                            </ol>
+                            <p class="mt-3 border-t border-slate-200 pt-2.5 text-xs text-slate-500">Kontak keadaan darurat / pengaduan: {{ $emergency }}</p>
+                        </div>
+
+                        <p class="leading-relaxed text-slate-700">{{ $pledge }}</p>
+
+                        <template x-if="plan === 'two' && couples">
+                            <label class="flex cursor-pointer items-start gap-2.5 rounded-lg border border-slate-200 p-3">
+                                <input type="checkbox" name="couple_ack" value="1" required class="mt-0.5 h-4 w-4 accent-brand">
+                                <span>Kami memahami bahwa kamar untuk 2 orang tidak diperuntukkan bagi pasangan suami istri.</span>
+                            </label>
+                        </template>
+
+                        <label class="flex cursor-pointer items-start gap-2.5 rounded-lg border border-brand/30 bg-brand-50/40 p-3.5 font-medium text-navy">
+                            <input type="checkbox" name="consent" value="1" required class="mt-0.5 h-4 w-4 accent-brand">
+                            <span>Saya telah membaca seluruh peraturan kos di atas dan menyetujuinya, termasuk menerima pengingat tagihan serta kuitansi resmi melalui WhatsApp.</span>
+                        </label>
+
+                        <div class="pt-1">
+                            <x-signature-pad name="signature" label="Tanda Tangan Calon Penghuni (Goreskan di kotak bawah)" />
+                            <p class="mt-1.5 text-xs text-slate-500">Batam, {{ now('Asia/Jakarta')->translatedFormat('j F Y') }}. Tanda tangan ini akan tersimpan resmi pada dokumen pendaftaran Anda.</p>
+                        </div>
                     </div>
                 </x-owner.card>
 
-                <x-owner.card title="E. Pernyataan penghuni">
-                    <div class="space-y-3 p-4 text-sm">
-                        <p class="text-slate-700">{{ $pledge }}</p>
-                        <template x-if="plan === 'two' && couples"><label class="flex gap-2"><input type="checkbox" name="couple_ack" value="1" required class="mt-1"> <span>Kami memahami kamar untuk 2 orang tidak diperuntukkan bagi pasangan suami istri.</span></label></template>
-                        <label class="flex gap-2"><input type="checkbox" name="consent" value="1" required class="mt-1"> <span>Saya telah membaca seluruh peraturan di atas dan menyetujuinya, termasuk menerima pengingat tagihan dan kuitansi lewat WhatsApp.</span></label>
-                        <x-signature-pad name="signature" label="Tanda tangan penghuni" />
-                        <p class="text-xs text-slate-400">Batam, {{ now('Asia/Jakarta')->translatedFormat('j F Y') }}. Tanda tangan Anda tersimpan bersama formulir ini dan dapat dicetak oleh pengelola.</p>
+                {{-- Bilah Kirim Bawah --}}
+                <div class="sticky bottom-0 -mx-4 flex items-center justify-between gap-3 border-t border-slate-200 bg-white/95 px-4 py-3.5 backdrop-blur-xs sm:mx-0 sm:rounded-xl sm:border sm:shadow-sm">
+                    <div>
+                        <div class="text-xs font-medium text-slate-500" x-text="!room ? 'Pilih kamar terlebih dahulu' : (daily ? 'Perkiraan total biaya' : 'Total pembayaran awal')"></div>
+                        <div class="text-base font-bold text-navy sm:text-lg" x-text="total ? rp(total) : '—'"></div>
                     </div>
-                </x-owner.card>
-
-                <div class="sticky bottom-0 -mx-4 flex items-center justify-between gap-3 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur sm:mx-0 sm:rounded-lg sm:border">
-                    <div><div class="text-xs text-slate-500" x-text="!room ? 'Pilih kamar dulu' : (daily ? 'Perkiraan total' : 'Total awal')"></div><div class="font-semibold text-navy" x-text="total ? rp(total) : '—'"></div></div>
-                    <button :disabled="!room" class="rounded-md bg-brand px-6 py-3 text-sm font-medium text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40">Kirim pengajuan</button>
+                    <button :disabled="!room" class="rounded-lg bg-brand px-6 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40">
+                        Kirim Pengajuan
+                    </button>
                 </div>
             </form>
         @endif

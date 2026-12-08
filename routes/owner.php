@@ -30,13 +30,16 @@ Route::middleware(['web', 'auth', EnsureRole::class . ':owner,admin'])->prefix('
     Route::get('kamar-lantai/kamar/{room}', [R::class, 'show'])->name('rooms.show');
     Route::put('kamar-lantai/kamar/{room}', [R::class, 'updateRoom'])->name('rooms.update');
     Route::post('kamar-lantai/kamar/{room}/status', [R::class, 'status'])->name('rooms.status');
-    Route::get('penghuni', [T::class, 'index'])->name('tenants');
+   Route::get('penghuni', [T::class, 'index'])->name('tenants');
     Route::get('penghuni/tambah', [T::class, 'create'])->name('tenants.create');
     Route::post('penghuni', [T::class, 'store'])->name('tenants.store');
     Route::get('penghuni/{tenant}', [T::class, 'show'])->name('tenants.show');
+    Route::get('penghuni/{tenant}/edit', [T::class, 'edit'])->name('tenants.edit');
+    Route::put('penghuni/{tenant}', [T::class, 'update'])->name('tenants.update');
     Route::post('penghuni/{tenant}/akhiri-sewa', [T::class, 'endRental'])->name('tenants.end');
     Route::post('penghuni/{tenant}/akun', [T::class, 'invitation'])->name('tenants.invitation');
     Route::get('penghuni/{tenant}/identitas', [T::class, 'idDocument'])->name('tenants.id');
+    Route::get('penghuni/{tenant}/formulir-lama', [T::class, 'legacyFormDocument'])->name('tenants.legacy_form');
     Route::get('tagihan-pembayaran', [B::class, 'index'])->name('billing');
     Route::post('tagihan/{invoice}/bayar', [B::class, 'pay'])->name('billing.pay');
     Route::post('tagihan/{invoice}/batalkan', [B::class, 'void'])->name('billing.void');
