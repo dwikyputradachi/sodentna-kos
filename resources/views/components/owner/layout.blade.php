@@ -1,17 +1,84 @@
 @props(['title' => 'Dashboard', 'active' => 'dashboard'])
 @php
 $nav = [
-    ['dashboard', 'Dashboard'], ['rooms', 'Kamar & Lantai'], ['tenants', 'Penghuni'], ['applications', 'Pengajuan Sewa'],
-    ['billing', 'Tagihan & Pembayaran'], ['finance', 'Keuangan'], ['deposits', 'Deposit'], ['reports', 'Laporan'],
-    ['maintenance', 'Pemeliharaan'], ['inventory', 'Persediaan Barang'], ['documents', 'Dokumen & Kuitansi'], ['settings', 'Pengaturan'],
+    ['dashboard', 'Dashboard'],
+    ['rooms', 'Kamar & Lantai'],
+    ['tenants', 'Penghuni'],
+    ['applications', 'Pengajuan Sewa'],
+    ['billing', 'Tagihan & Pembayaran'],
+    ['finance', 'Keuangan'],
+    ['deposits', 'Deposit'],
+    ['reports', 'Laporan'],
+    ['maintenance', 'Pemeliharaan'],
+    ['inventory', 'Persediaan Barang'],
+    ['documents', 'Dokumen & Kuitansi'],
+    ['settings', 'Pengaturan'],
 ];
+
+$badges = [];
+try {
+    $uid = auth()->id() ?? 0;
+    $today = \App\Support\Owner\DemoData::today();
+    $seenKey = "owner_seen_alerts_{$uid}";
+    $seen = cache()->get($seenKey, [
+        'applications' => [],
+        'billing' => [],
+        'maintenance' => [],
+    ]);
+
+    // 1. Pengajuan sewa baru yang belum ditinjau
+    $currentApps = \App\Models\RentalApplication::whereNotIn('status', ['approved', 'rejected', 'cancelled'])
+        ->pluck('id')
+        ->map(fn ($id) => (string) $id)
+        ->all();
+
+    // 2. Tagihan belum lunas yang memasuki dekat tenggat (H-2) atau jatuh tempo
+    $urgentInvoices = \App\Models\Invoice::where('status', 'unpaid')
+        ->whereDate('due_date', '<=', $today->copy()->addDays(2)->toDateString())
+        ->get(['id', 'due_date'])
+        ->map(function ($inv) use ($today) {
+            $state = $inv->due_date->lt($today)
+                ? 'overdue'
+                : ($inv->due_date->isSameDay($today) ? 'due' : 'near');
+            return "{$inv->id}:{$state}";
+        })
+        ->all();
+
+    // 3. Laporan pemeliharaan / kerusakan baru yang masih aktif
+    $currentMaint = \App\Models\MaintenanceRecord::whereNotIn('status', ['completed', 'cancelled'])
+        ->pluck('id')
+        ->map(fn ($id) => (string) $id)
+        ->all();
+
+    $activeMap = [
+        'applications' => $currentApps,
+        'billing' => $urgentInvoices,
+        'maintenance' => $currentMaint,
+    ];
+
+    // Jika Bu Hesty sedang membuka salah satu halaman di atas, tandai item saat ini sebagai "sudah dibaca"
+    if (isset($activeMap[$active])) {
+        $seen[$active] = $activeMap[$active];
+        cache()->forever($seenKey, $seen);
+    }
+
+    // Hitung hanya item yang belum pernah dilihat
+    foreach ($activeMap as $k => $items) {
+        $unread = array_diff($items, $seen[$k] ?? []);
+        $badges[$k] = count($unread);
+    }
+} catch (\Throwable) {
+    // Aman jika ada tabel yang belum dimigrasi
+}
+
+$totalAlerts = array_sum($badges);
 @endphp
 <!DOCTYPE html>
 <html lang="id">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{{ $title }} · Sodentna</title>
+    <title>{{ $totalAlerts > 0 ? "($totalAlerts) " : '' }}{{ $title }} · Sodentna</title>
     <link rel="icon" type="image/png" href="{{ asset('images/favicon.png') }}">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -35,8 +102,16 @@ $nav = [
             </div>
             <nav class="space-y-0.5 p-3 text-sm">
                 @foreach ($nav as [$key, $label])
+                    @php $badgeCount = $badges[$key] ?? 0; @endphp
                     <a href="{{ route('owner.' . $key) }}"
-                       class="block rounded-md border-l-2 px-3 py-2 transition {{ $active === $key ? 'border-brand bg-white/10 font-medium text-white' : 'border-transparent hover:bg-white/5 hover:text-white' }}">{{ $label }}</a>
+                       class="flex items-center justify-between gap-2 rounded-md border-l-2 px-3 py-2 transition {{ $active === $key ? 'border-brand bg-white/10 font-medium text-white' : 'border-transparent hover:bg-white/5 hover:text-white' }}">
+                        <span>{{ $label }}</span>
+                        @if ($badgeCount > 0)
+                            <span class="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-400 px-1.5 text-[11px] font-bold text-navy tabular-nums">
+                                {{ $badgeCount }}
+                            </span>
+                        @endif
+                    </a>
                 @endforeach
             </nav>
         </aside>
@@ -44,7 +119,14 @@ $nav = [
 
         <div class="min-w-0 flex-1">
             <header class="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 lg:px-8">
-                <button @click="open=true" class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 lg:hidden" aria-label="Buka menu">Menu</button>
+                <button @click="open=true" class="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 lg:hidden" aria-label="Buka menu">
+                    <span>Menu</span>
+                    @if ($totalAlerts > 0)
+                        <span class="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-400 px-1.5 text-[11px] font-bold text-navy tabular-nums">
+                            {{ $totalAlerts }}
+                        </span>
+                    @endif
+                </button>
                 <div class="text-sm text-slate-500">{{ \App\Support\Owner\Fmt::date(\App\Support\Owner\DemoData::today(), 'l, j F Y') }}</div>
                 <div class="flex items-center gap-3 text-sm">
                     <span class="font-medium text-navy">{{ auth()->user()->name ?? 'Pemilik' }}</span>
