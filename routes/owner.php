@@ -22,13 +22,17 @@ use Illuminate\Support\Facades\Route;
 
 Route::middleware(['web', 'auth', EnsureRole::class . ':owner,admin'])->prefix('owner')->name('owner.')->group(function () {
     Route::get('/', [D::class, 'index'])->name('dashboard');
-    Route::get('kamar-lantai', [R::class, 'index'])->name('rooms');
+  Route::get('kamar-lantai', [R::class, 'index'])->name('rooms');
     Route::post('kamar-lantai/lantai', [R::class, 'storeFloor'])->name('floors.store');
+    Route::put('kamar-lantai/lantai/{floor}', [R::class, 'updateFloor'])->name('floors.update');
+    Route::delete('kamar-lantai/lantai/{floor}', [R::class, 'destroyFloor'])->name('floors.destroy');
     Route::post('kamar-lantai/tipe', [R::class, 'storeType'])->name('types.store');
     Route::put('kamar-lantai/tipe/{type}', [R::class, 'updateType'])->name('types.update');
+    Route::delete('kamar-lantai/tipe/{type}', [R::class, 'destroyType'])->name('types.destroy');
     Route::post('kamar-lantai/kamar', [R::class, 'storeRoom'])->name('rooms.store');
     Route::get('kamar-lantai/kamar/{room}', [R::class, 'show'])->name('rooms.show');
     Route::put('kamar-lantai/kamar/{room}', [R::class, 'updateRoom'])->name('rooms.update');
+    Route::delete('kamar-lantai/kamar/{room}', [R::class, 'destroyRoom'])->name('rooms.destroy');
     Route::post('kamar-lantai/kamar/{room}/status', [R::class, 'status'])->name('rooms.status');
    Route::get('penghuni', [T::class, 'index'])->name('tenants');
     Route::get('penghuni/tambah', [T::class, 'create'])->name('tenants.create');
@@ -73,7 +77,9 @@ Route::middleware(['web', 'auth', EnsureRole::class . ':owner,admin'])->prefix('
     Route::post('pemeliharaan/{record}/foto', [MT::class, 'addPhoto'])->name('maintenance.photos');
     Route::get('pemeliharaan/{record}/foto/{index}', [MT::class, 'photoFile'])->whereNumber('index')->name('maintenance.photo');
     Route::post('pemeliharaan/{record}/barang', [MT::class, 'useItem'])->name('maintenance.use');
+    Route::delete('pemeliharaan/{record}', [MT::class, 'destroy'])->name('maintenance.destroy');
     Route::get('dokumen-kuitansi', [DC::class, 'index'])->name('documents');
+    Route::delete('dokumen-kuitansi/{payment}', [DC::class, 'destroy'])->name('documents.destroy');
     Route::get('pengajuan-sewa', [A::class, 'index'])->name('applications');
     Route::get('pengajuan-sewa/{application}', [A::class, 'show'])->name('applications.show');
     Route::post('pengajuan-sewa/{application}/setujui', [A::class, 'approve'])->name('applications.approve');
@@ -83,11 +89,13 @@ Route::middleware(['web', 'auth', EnsureRole::class . ':owner,admin'])->prefix('
     Route::get('pengajuan-sewa/{application}/identitas', [A::class, 'idDocument'])->name('applications.id');
     Route::get('pengajuan-sewa/{application}/identitas-2', [A::class, 'idDocument2'])->name('applications.id2');
     Route::get('pengajuan-sewa/{application}/formulir', [FM::class, 'application'])->name('applications.form');
+    Route::delete('pengajuan-sewa/{application}', [A::class, 'destroy'])->name('applications.destroy');
     Route::get('penghuni/{tenant}/formulir', [FM::class, 'tenant'])->name('tenants.form');
     Route::get('formulir', [FM::class, 'settings'])->name('form.settings');
     Route::post('formulir', [FM::class, 'save'])->name('form.save');
     Route::get('daftar-tunggu', [W::class, 'index'])->name('waitlist');
     Route::post('daftar-tunggu/{entry}/status', [W::class, 'status'])->name('waitlist.status');
+    Route::delete('daftar-tunggu/{entry}', [W::class, 'destroy'])->name('waitlist.destroy');
     Route::get('pengiriman-whatsapp', [WA::class, 'show'])->name('whatsapp');
     Route::put('pengiriman-whatsapp', [WA::class, 'update'])->name('whatsapp.update');
     Route::post('pengiriman-whatsapp/uji', [WA::class, 'test'])->name('whatsapp.test');

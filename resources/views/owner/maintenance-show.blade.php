@@ -2,6 +2,7 @@
     use App\Support\Owner\Fmt;
 
     $in = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 transition focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20';
+    $canDelete = ($rec->cost ?? 0) === 0 && $used->isEmpty() && $expenses->where('status', '!=', 'void')->isEmpty();
 @endphp
 
 <x-owner.layout :title="$rec->code()" active="maintenance">
@@ -251,6 +252,24 @@
                 </div>
             </x-owner.card>
         </div>
+
+        {{-- 3. HAPUS TIKET PEMELIHARAAN --}}
+        <x-owner.card title="Hapus tiket pemeliharaan" note="Menghapus tiket beserta foto lampirannya dari riwayat kamar.">
+            <div class="flex flex-wrap items-center justify-between gap-4 p-5 text-sm">
+                @if ($canDelete)
+                    <p class="text-xs text-slate-600">Tiket <strong>{{ $rec->code() }}</strong> tidak memiliki transaksi biaya aktif atau pemakaian stok barang dan aman dihapus permanen.</p>
+                    <form method="POST" action="{{ route('owner.maintenance.destroy', $rec) }}" onsubmit="return confirm('Hapus tiket pemeliharaan {{ $rec->code() }} secara permanen?')">
+                        @csrf
+                        @method('DELETE')
+                        <button class="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100">
+                            Hapus Tiket {{ $rec->code() }}
+                        </button>
+                    </form>
+                @else
+                    <p class="text-xs text-slate-500">Tiket ini tidak dapat dihapus karena memiliki catatan biaya aktif di Keuangan atau riwayat pemakaian stok persediaan.</p>
+                @endif
+            </div>
+        </x-owner.card>
     </div>
 
     <script>

@@ -68,7 +68,6 @@ class ApplicationController extends Controller
             return back()->withErrors(['room_id' => $e->getMessage()]);
         }
 
-        // Jika nomor WA ini sudah pernah punya akun, tetap buatkan kata sandi baru agar langsung terkirim
         $isReset = false;
         if (! $plain) {
             $plain = app(IssuePassword::class)->handle($user);
@@ -107,7 +106,6 @@ class ApplicationController extends Controller
         return back()->with($n ? 'ok' : 'err', $n ? 'Pengajuan ditolak.' : 'Pengajuan ini sudah diproses.');
     }
 
-    /** New random password for the applicant's account (also works as a reset). Shown once. */
     public function invitation(App $application, AutoMessenger $messenger)
     {
         $pid = $this->pid();
@@ -161,5 +159,28 @@ class ApplicationController extends Controller
         abort_unless($application->id_doc_2_path && Storage::exists($application->id_doc_2_path), 404);
 
         return Storage::response($application->id_doc_2_path);
+    }
+
+    public function destroy(App $application)
+    {
+        $this->pid();
+
+        if (Rental::where('application_id', $application->id)->whereIn('status', ['reserved', 'active'])->exists()) {
+            return back()->withErrors(['app' => 'Pengajuan ini sedang memiliki sewa aktif/dipesan. Akhiri sewa terlebih dahulu sebelum menghapus riwayat pengajuan.']);
+        }
+
+        DB::transaction(function () use ($application) {
+            Rental::where('application_id', $application->id)->update(['application_id' => null]);
+
+            foreach ([$application->id_doc_path, $application->id_doc_2_path] as $path) {
+                if ($path && Storage::exists($path)) {
+                    Storage::delete($path);
+                }
+            }
+
+            $application->delete();
+        });
+
+        return redirect()->route('owner.applications')->with('ok', 'Riwayat pengajuan ' . $application->code . ' berhasil dihapus.');
     }
 }

@@ -23,4 +23,17 @@ class DocumentController extends Controller
 
         return view('owner.documents', ['payments' => $query->limit(200)->get(), 'q' => $q]);
     }
+
+    public function destroy(Payment $payment)
+    {
+        CurrentProperty::id() ?? abort(403, 'Akun Anda belum terhubung ke properti.');
+
+        if (! $payment->voided_at) {
+            return back()->withErrors(['doc' => 'Kuitansi dari pembayaran yang masih sah tidak dapat dihapus. Batalkan pembayaran di menu Tagihan terlebih dahulu jika itu data percobaan.']);
+        }
+
+        $payment->receipt?->delete();
+
+        return back()->with('ok', 'Arsip kuitansi berhasil dihapus.');
+    }
 }

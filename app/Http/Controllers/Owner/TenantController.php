@@ -67,16 +67,22 @@ class TenantController extends Controller
     {
         $this->pid();
 
+        $mapRoom = fn ($r) => [
+            'id' => $r->id,
+            'label' => $r->code . ' · ' . $r->floor->name . ($r->status !== 'available' ? ' (' . $r->statusLabel() . ')' : ''),
+            'available' => $r->status === 'available',
+            'cap' => $r->type->capacity,
+            'rate_one' => (int) $r->type->rate_one,
+            'rate_two' => (int) ($r->type->rate_two ?? $r->type->rate_one),
+            'daily_rate' => (int) ($r->type->daily_rate ?? 150000),
+            'deposit' => (int) $r->type->deposit_amount,
+        ];
+
+        $allRooms = Room::with(['type', 'floor'])->get()->sortBy('code', SORT_NATURAL)->values();
+
         return view('owner.tenant-create', [
-            'rooms' => Room::with(['type', 'floor'])->where('status', 'available')->get()->sortBy('code', SORT_NATURAL)->values()
-                ->map(fn ($r) => [
-                    'id' => $r->id,
-                    'label' => $r->code . ' · ' . $r->floor->name,
-                    'cap' => $r->type->capacity,
-                    'rate_one' => (int) $r->type->rate_one,
-                    'rate_two' => (int) ($r->type->rate_two ?? $r->type->rate_one),
-                    'deposit' => (int) $r->type->deposit_amount,
-                ])->all(),
+            'rooms' => $allRooms->where('status', 'available')->values()->map($mapRoom)->all(),
+            'allRooms' => $allRooms->map($mapRoom)->all(),
         ]);
     }
 
@@ -87,6 +93,7 @@ class TenantController extends Controller
             'phone' => preg_replace('/[\s\-\.]/', '', (string) $r->input('phone')),
             'emergency_phone' => preg_replace('/[\s\-\.]/', '', (string) $r->input('emergency_phone')),
             'create_account' => $r->boolean('create_account') ? 1 : 0,
+            'is_alumni' => $r->boolean('is_alumni') ? 1 : 0,
         ]);
         $phone = 'regex:/^(\+?62|0)8[0-9]{8,12}$/';
 
@@ -103,6 +110,7 @@ class TenantController extends Controller
             'id_number' => ['nullable', 'string', 'max:30'],
             'birth_place' => ['nullable', 'string', 'max:80'],
             'birth_date' => ['nullable', 'date', 'before:today'],
+            'religion' => ['nullable', 'string', 'max:30'],
             'address' => ['nullable', 'string', 'max:500'],
             'job' => ['nullable', 'string', 'max:80'],
             'institution' => ['nullable', 'string', 'max:120'],
@@ -110,8 +118,9 @@ class TenantController extends Controller
             'emergency_relation' => ['nullable', 'string', 'max:50'],
             'emergency_phone' => ['nullable', $phone],
             'emergency_address' => ['nullable', 'string', 'max:500'],
-            'create_account' => ['boolean'],
-            'id_doc' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'is_alumni' => ['boolean'],
+            'mode' => ['nullable', 'in:monthly,daily'],
+            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],            'id_doc' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'legacy_form_doc' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
         ]);
 
@@ -180,6 +189,7 @@ class TenantController extends Controller
             'id_number' => ['nullable', 'string', 'max:30'],
             'birth_place' => ['nullable', 'string', 'max:80'],
             'birth_date' => ['nullable', 'date', 'before:today'],
+            'religion' => ['nullable', 'string', 'max:30'],
             'address' => ['nullable', 'string', 'max:500'],
             'job' => ['nullable', 'string', 'max:80'],
             'institution' => ['nullable', 'string', 'max:120'],
@@ -209,6 +219,7 @@ class TenantController extends Controller
             'id_number' => $d['id_number'] ?? null,
             'birth_place' => $d['birth_place'] ?? null,
             'birth_date' => $d['birth_date'] ?? null,
+            'religion' => $d['religion'] ?? null,
             'address' => $d['address'] ?? null,
             'job' => $d['job'] ?? null,
             'institution' => $d['institution'] ?? null,

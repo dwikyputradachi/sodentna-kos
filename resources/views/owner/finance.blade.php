@@ -211,116 +211,153 @@
     </div>
 
     {{-- Tabel Mutasi Kas --}}
-    <x-owner.card title="Mutasi Kas">
-        <div class="overflow-x-auto">
-            <table class="w-full min-w-[760px] text-sm">
-                <thead class="border-b border-slate-200 bg-slate-50/80 text-xs uppercase tracking-wider text-slate-500">
-                    <tr>
-                        <th class="px-4 py-3 text-left font-semibold">Tanggal</th>
-                        <th class="px-4 py-3 text-left font-semibold">Keterangan</th>
-                        <th class="px-4 py-3 text-left font-semibold">Metode</th>
-                        <th class="px-4 py-3 text-right font-semibold">Masuk</th>
-                        <th class="px-4 py-3 text-right font-semibold">Keluar</th>
-                        <th class="px-4 py-3 text-right font-semibold">Saldo</th>
-                        <th class="px-4 py-3 text-right font-semibold"></th>
-                    </tr>
-                </thead>
+    <div x-data="{ voidModal: false, voidUrl: '', voidTitle: '', voidNote: '' }">
+        <x-owner.card title="Mutasi Kas">
+            <div class="overflow-x-auto">
+                <table class="w-full min-w-[760px] text-sm">
+                    <thead class="border-b border-slate-200 bg-slate-50/80 text-xs uppercase tracking-wider text-slate-500">
+                        <tr>
+                            <th class="px-4 py-3 text-left font-semibold">Tanggal</th>
+                            <th class="px-4 py-3 text-left font-semibold">Keterangan</th>
+                            <th class="px-4 py-3 text-left font-semibold">Metode</th>
+                            <th class="px-4 py-3 text-right font-semibold">Masuk</th>
+                            <th class="px-4 py-3 text-right font-semibold">Keluar</th>
+                            <th class="px-4 py-3 text-right font-semibold">Saldo</th>
+                            <th class="px-4 py-3 text-right font-semibold"></th>
+                        </tr>
+                    </thead>
 
-                <tbody class="divide-y divide-slate-100">
-                    <tr class="bg-slate-50/50 text-slate-600">
-                        <td class="whitespace-nowrap px-4 py-2.5 text-xs">{{ Fmt::date($p['from']) }}</td>
-                        <td class="px-4 py-2.5 font-medium" colspan="4">Saldo awal periode</td>
-                        <td class="whitespace-nowrap px-4 py-2.5 text-right font-semibold text-slate-800">{{ Fmt::rp($st['opening']) }}</td>
-                        <td></td>
-                    </tr>
+                    <tbody class="divide-y divide-slate-100">
+                        <tr class="bg-slate-50/50 text-slate-600">
+                            <td class="whitespace-nowrap px-4 py-2.5 text-xs">{{ Fmt::date($p['from']) }}</td>
+                            <td class="px-4 py-2.5 font-medium" colspan="4">Saldo awal periode</td>
+                            <td class="whitespace-nowrap px-4 py-2.5 text-right font-semibold text-slate-800">{{ Fmt::rp($st['opening']) }}</td>
+                            <td></td>
+                        </tr>
 
-                    @forelse ($rows as $e)
-                        <tr class="align-top transition hover:bg-slate-50/60 {{ $e['void'] ? 'bg-slate-50/40 text-slate-400' : '' }}">
-                            <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-500">{{ Fmt::date($e['date'], 'j M Y') }}</td>
+                        @forelse ($rows as $e)
+                            <tr class="align-top transition hover:bg-slate-50/60 {{ $e['void'] ? 'bg-slate-50/40 text-slate-400' : '' }}">
+                                <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-500">{{ Fmt::date($e['date'], 'j M Y') }}</td>
 
-                            <td class="px-4 py-3">
-                                <div class="font-medium {{ $e['void'] ? 'line-through' : 'text-slate-800' }}">{{ $e['desc'] }}</div>
-                                <div class="mt-0.5 flex flex-wrap items-center gap-2 text-xs">
-                                    @if ($e['void'])
-                                        <span class="rounded bg-red-50 px-1.5 py-0.5 text-red-600">Dibatalkan: {{ $e['void_reason'] }}</span>
-                                    @else
-                                        <span class="text-slate-400">{{ $e['category'] }}</span>
-                                        @if ($e['ref'])
-                                            <span class="text-slate-300">•</span>
-                                            @if ($e['url'])
-                                                <a href="{{ $e['url'] }}" target="_blank" class="font-medium text-brand-700 hover:underline">{{ $e['ref'] }}</a>
-                                            @else
-                                                <span class="text-slate-500">{{ $e['ref'] }}</span>
+                                <td class="px-4 py-3">
+                                    <div class="font-medium {{ $e['void'] ? 'line-through' : 'text-slate-800' }}">{{ $e['desc'] }}</div>
+                                    <div class="mt-0.5 flex flex-wrap items-center gap-2 text-xs">
+                                        @if ($e['void'])
+                                            <span class="rounded bg-red-50 px-1.5 py-0.5 text-red-600">Dibatalkan: {{ $e['void_reason'] }}</span>
+                                        @else
+                                            <span class="text-slate-400">{{ $e['category'] }}</span>
+                                            @if ($e['ref'])
+                                                <span class="text-slate-300">•</span>
+                                                @if ($e['url'])
+                                                    <a href="{{ $e['url'] }}" target="_blank" class="font-medium text-brand-700 hover:underline">{{ $e['ref'] }}</a>
+                                                @else
+                                                    <span class="text-slate-500">{{ $e['ref'] }}</span>
+                                                @endif
                                             @endif
                                         @endif
-                                    @endif
-                                </div>
-                            </td>
-
-                            <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">
-                                @if ($e['method'] === 'cash')
-                                    <span class="rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-700">Tunai</span>
-                                @elseif ($e['method'])
-                                    <span class="rounded-md bg-blue-50 px-2 py-0.5 font-medium text-blue-700">Transfer</span>
-                                @else
-                                    —
-                                @endif
-                            </td>
-
-                            <td class="whitespace-nowrap px-4 py-3 text-right font-medium {{ $e['void'] ? '' : 'text-emerald-600' }}">
-                                {{ $e['in'] ? '+ ' . Fmt::rp($e['in']) : '—' }}
-                            </td>
-
-                            <td class="whitespace-nowrap px-4 py-3 text-right font-medium {{ $e['void'] ? '' : 'text-red-600' }}">
-                                {{ $e['out'] ? '− ' . Fmt::rp($e['out']) : '—' }}
-                            </td>
-
-                            <td class="whitespace-nowrap px-4 py-3 text-right font-semibold {{ $e['void'] ? '' : 'text-slate-800' }}">
-                                {{ $e['void'] ? '—' : Fmt::rp($e['balance']) }}
-                            </td>
-
-                            <td class="whitespace-nowrap px-4 py-3 text-right">
-                                @if (! $e['void'] && $e['payment_id'])
-                                    <details class="relative inline-block text-left">
-                                        <summary class="cursor-pointer list-none text-xs text-slate-400 hover:text-red-600">Batalkan</summary>
-                                        <form method="POST" action="{{ route('owner.payments.void', $e['payment_id']) }}" onsubmit="return confirm('Batalkan pembayaran ini? Tagihan kembali belum lunas.')" class="absolute right-0 z-10 mt-1.5 w-60 rounded-lg border border-slate-200 bg-white p-2.5 shadow-lg">
-                                            @csrf
-                                            <input name="reason" required maxlength="200" placeholder="Alasan" class="{{ $in }} mb-2 text-xs">
-                                            <button class="w-full rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-red-700">Batalkan</button>
-                                        </form>
-                                    </details>
-                                @elseif (! $e['void'] && $e['expense_id'])
-                                    <div class="flex items-center justify-end gap-2.5">
-                                        @if ($e['has_photo'] ?? false)
-                                            <a href="{{ route('owner.expenses.file', $e['expense_id']) }}" target="_blank" class="text-xs font-medium text-brand-700 hover:underline">Foto Struk</a>
-                                        @endif
-                                        <details class="relative inline-block text-left">
-                                            <summary class="cursor-pointer list-none text-xs text-slate-400 hover:text-red-600">Batalkan</summary>
-                                            <form method="POST" action="{{ route('owner.expenses.void', $e['expense_id']) }}" onsubmit="return confirm('Batalkan pengeluaran ini?')" class="absolute right-0 z-10 mt-1.5 w-60 rounded-lg border border-slate-200 bg-white p-2.5 shadow-lg">
-                                                @csrf
-                                                <input name="reason" required maxlength="200" placeholder="Alasan" class="{{ $in }} mb-2 text-xs">
-                                                <button class="w-full rounded-md bg-red-600 px-2.5 py-1.5 text-xs font-medium text-white hover:bg-red-700">Batalkan</button>
-                                            </form>
-                                        </details>
                                     </div>
-                                @endif
-                            </td>
-                        </tr>
-                    @empty
-                        <tr>
-                            <td colspan="7" class="px-4 py-8 text-center text-sm text-slate-500">Belum ada transaksi pada periode ini.</td>
-                        </tr>
-                    @endforelse
+                                </td>
 
-                    <tr class="border-t-2 border-slate-200 bg-slate-50 font-semibold">
-                        <td class="px-4 py-3 text-slate-700" colspan="3">Total periode</td>
-                        <td class="whitespace-nowrap px-4 py-3 text-right text-emerald-600">+ {{ Fmt::rp($t['in']) }}</td>
-                        <td class="whitespace-nowrap px-4 py-3 text-right text-red-600">− {{ Fmt::rp($t['out']) }}</td>
-                        <td class="whitespace-nowrap px-4 py-3 text-right text-base text-navy">{{ Fmt::rp($st['closing']) }}</td>
-                        <td></td>
-                    </tr>
-                </tbody>
-            </table>
+                                <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">
+                                    @if ($e['method'] === 'cash')
+                                        <span class="rounded-md bg-slate-100 px-2 py-0.5 font-medium text-slate-700">Tunai</span>
+                                    @elseif ($e['method'])
+                                        <span class="rounded-md bg-blue-50 px-2 py-0.5 font-medium text-blue-700">Transfer</span>
+                                    @else
+                                        —
+                                    @endif
+                                </td>
+
+                                <td class="whitespace-nowrap px-4 py-3 text-right font-medium {{ $e['void'] ? '' : 'text-emerald-600' }}">
+                                    {{ $e['in'] ? '+ ' . Fmt::rp($e['in']) : '—' }}
+                                </td>
+
+                                <td class="whitespace-nowrap px-4 py-3 text-right font-medium {{ $e['void'] ? '' : 'text-red-600' }}">
+                                    {{ $e['out'] ? '− ' . Fmt::rp($e['out']) : '—' }}
+                                </td>
+
+                                <td class="whitespace-nowrap px-4 py-3 text-right font-semibold {{ $e['void'] ? '' : 'text-slate-800' }}">
+                                    {{ $e['void'] ? '—' : Fmt::rp($e['balance']) }}
+                                </td>
+
+                                <td class="whitespace-nowrap px-4 py-3 text-right">
+                                    @if (! $e['void'] && $e['payment_id'])
+                                        <button
+                                            type="button"
+                                            @click="voidModal = true; voidUrl = '{{ route('owner.payments.void', $e['payment_id']) }}'; voidTitle = 'Batalkan Pembayaran'; voidNote = 'Tagihan terkait akan kembali berstatus belum lunas.'"
+                                            class="text-xs font-medium text-slate-400 transition hover:text-red-600"
+                                        >
+                                            Batalkan
+                                        </button>
+                                    @elseif (! $e['void'] && $e['expense_id'])
+                                        <div class="flex items-center justify-end gap-2.5">
+                                            @if ($e['has_photo'] ?? false)
+                                                <a href="{{ route('owner.expenses.file', $e['expense_id']) }}" target="_blank" class="text-xs font-medium text-brand-700 hover:underline">Foto Struk</a>
+                                            @endif
+                                            <button
+                                                type="button"
+                                                @click="voidModal = true; voidUrl = '{{ route('owner.expenses.void', $e['expense_id']) }}'; voidTitle = 'Batalkan Pengeluaran'; voidNote = 'Transaksi pengeluaran ini akan ditandai batal dan saldo kas disesuaikan kembali.'"
+                                                class="text-xs font-medium text-slate-400 transition hover:text-red-600"
+                                            >
+                                                Batalkan
+                                            </button>
+                                        </div>
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr>
+                                <td colspan="7" class="px-4 py-8 text-center text-sm text-slate-500">Belum ada transaksi pada periode ini.</td>
+                            </tr>
+                        @endforelse
+
+                        <tr class="border-t-2 border-slate-200 bg-slate-50 font-semibold">
+                            <td class="px-4 py-3 text-slate-700" colspan="3">Total periode</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right text-emerald-600">+ {{ Fmt::rp($t['in']) }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right text-red-600">− {{ Fmt::rp($t['out']) }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right text-base text-navy">{{ Fmt::rp($st['closing']) }}</td>
+                            <td></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </x-owner.card>
+
+        {{-- Modal Konfirmasi Pembatalan --}}
+        <div
+            x-show="voidModal"
+            x-cloak
+            @keydown.escape.window="voidModal = false"
+            class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-2xs"
+        >
+            <div @click.outside="voidModal = false" class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-xl">
+                <div class="flex items-start justify-between gap-3">
+                    <div>
+                        <h3 class="text-base font-bold text-navy" x-text="voidTitle"></h3>
+                        <p class="mt-1 text-xs text-slate-500" x-text="voidNote"></p>
+                    </div>
+                    <button type="button" @click="voidModal = false" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-navy">
+                        <svg class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12"/></svg>
+                    </button>
+                </div>
+
+                <form method="POST" :action="voidUrl" class="mt-4 space-y-4">
+                    @csrf
+                    <label class="block">
+                        <span class="mb-1.5 block text-xs font-semibold text-slate-700">Alasan pembatalan <span class="text-red-500">*</span></span>
+                        <input name="reason" required maxlength="200" placeholder="Mis. Salah nominal atau transaksi percobaan" class="{{ $in }}">
+                    </label>
+
+                    <div class="flex items-center justify-end gap-2 pt-1">
+                        <button type="button" @click="voidModal = false" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+                            Tutup
+                        </button>
+                        <button class="rounded-lg bg-red-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-red-700">
+                            Ya, Batalkan
+                        </button>
+                    </div>
+                </form>
+            </div>
         </div>
-    </x-owner.card>
+    </div>
 </x-owner.layout>

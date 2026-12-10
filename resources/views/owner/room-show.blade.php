@@ -72,47 +72,54 @@
                 </form>
             </x-owner.card>
 
-            {{-- Data Kamar --}}
-            <x-owner.card title="Data & spesifikasi kamar" note="Tarif sewa dan deposit mengikuti tipe kamar yang dipilih.">
-                <form method="POST" action="{{ route('owner.rooms.update', $room) }}" class="space-y-4 p-5 text-sm">
-                    @csrf
-                    @method('PUT')
+            {{-- Data Kamar (Bisa Edit Kode, Lantai, Tipe & Catatan) --}}
+            <div id="edit-kamar" class="scroll-mt-6">
+                <x-owner.card title="Edit data & spesifikasi kamar" note="Tarif sewa dan deposit mengikuti tipe kamar yang dipilih.">
+                    <form method="POST" action="{{ route('owner.rooms.update', $room) }}" class="space-y-4 p-5 text-sm">
+                        @csrf
+                        @method('PUT')
 
-                    <div class="grid gap-4 sm:grid-cols-2">
+                        <div class="grid gap-4 sm:grid-cols-3">
+                            <label class="block">
+                                <span class="{{ $lbl }}">Nomor / kode kamar</span>
+                                <input name="code" value="{{ old('code', $room->code) }}" required class="{{ $in }} font-semibold">
+                            </label>
+
+                            <label class="block">
+                                <span class="{{ $lbl }}">Lantai</span>
+                                <select name="floor_id" class="{{ $in }}">
+                                    @foreach ($floors as $f)
+                                        <option value="{{ $f->id }}" @selected($room->floor_id === $f->id)>{{ $f->name }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+
+                            <label class="block">
+                                <span class="{{ $lbl }}">Tipe kamar</span>
+                                <select name="room_type_id" class="{{ $in }}">
+                                    @foreach ($types as $t)
+                                        <option value="{{ $t->id }}" @selected($room->room_type_id === $t->id)>{{ $t->name }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                        </div>
+
                         <label class="block">
-                            <span class="{{ $lbl }}">Lantai</span>
-                            <select name="floor_id" class="{{ $in }}">
-                                @foreach ($floors as $f)
-                                    <option value="{{ $f->id }}" @selected($room->floor_id === $f->id)>{{ $f->name }}</option>
-                                @endforeach
-                            </select>
+                            <span class="{{ $lbl }}">Catatan kamar <span class="font-normal text-slate-400">(opsional)</span></span>
+                            <input name="notes" value="{{ old('notes', $room->notes) }}" placeholder="Mis. Jendela menghadap timur, AC baru" class="{{ $in }}">
                         </label>
 
-                        <label class="block">
-                            <span class="{{ $lbl }}">Tipe kamar</span>
-                            <select name="room_type_id" class="{{ $in }}">
-                                @foreach ($types as $t)
-                                    <option value="{{ $t->id }}" @selected($room->room_type_id === $t->id)>{{ $t->name }}</option>
-                                @endforeach
-                            </select>
-                        </label>
-                    </div>
+                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-brand-50/60 px-3.5 py-2.5 text-xs text-slate-600">
+                            <span>Tarif: <strong class="font-semibold text-navy">{{ $room->type->priceLabel() }}</strong></span>
+                            <span>Deposit: <strong class="font-semibold text-navy">{{ Fmt::rp($room->type->deposit_amount) }}</strong></span>
+                        </div>
 
-                    <label class="block">
-                        <span class="{{ $lbl }}">Catatan kamar <span class="font-normal text-slate-400">(opsional)</span></span>
-                        <input name="notes" value="{{ old('notes', $room->notes) }}" placeholder="Mis. Jendela menghadap timur, AC baru" class="{{ $in }}">
-                    </label>
-
-                    <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-brand-50/60 px-3.5 py-2.5 text-xs text-slate-600">
-                        <span>Tarif: <strong class="font-semibold text-navy">{{ $room->type->priceLabel() }}</strong></span>
-                        <span>Deposit: <strong class="font-semibold text-navy">{{ Fmt::rp($room->type->deposit_amount) }}</strong></span>
-                    </div>
-
-                    <div>
-                        <button class="rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white transition hover:bg-brand-700">Simpan Perubahan</button>
-                    </div>
-                </form>
-            </x-owner.card>
+                        <div>
+                            <button class="rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white transition hover:bg-brand-700">Simpan Perubahan</button>
+                        </div>
+                    </form>
+                </x-owner.card>
+            </div>
         </div>
 
         {{-- 2. RIWAYAT PENGHUNI KAMAR --}}
@@ -247,6 +254,24 @@
                         @endforelse
                     </tbody>
                 </table>
+            </div>
+        </x-owner.card>
+
+        {{-- 5. HAPUS KAMAR --}}
+        <x-owner.card title="Hapus kamar" note="Kamar hanya dapat dihapus jika berstatus Tersedia dan belum memiliki riwayat sewa, pengajuan, atau perbaikan.">
+            <div class="flex flex-wrap items-center justify-between gap-4 p-5 text-sm">
+                @if ($canDelete)
+                    <p class="text-xs text-slate-600">Kamar <strong>{{ $room->code }}</strong> belum memiliki riwayat transaksi dan aman dihapus permanen.</p>
+                    <form method="POST" action="{{ route('owner.rooms.destroy', $room) }}" onsubmit="return confirm('Hapus kamar {{ $room->code }} secara permanen?')">
+                        @csrf
+                        @method('DELETE')
+                        <button class="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100">
+                            Hapus Kamar {{ $room->code }}
+                        </button>
+                    </form>
+                @else
+                    <p class="text-xs text-slate-500">Kamar ini tidak dapat dihapus karena sedang ditempati/dipesan atau memiliki riwayat catatan di sistem.</p>
+                @endif
             </div>
         </x-owner.card>
     </div>

@@ -131,12 +131,43 @@
         {{-- Denah Kamar Per Lantai --}}
         <div class="space-y-5">
             @forelse ($floors as $fl)
-                <x-owner.card :title="$fl->name" :note="$fl->rooms->count() . ' kamar terdaftar'">
+                <div x-data="{ editFloor: false }" class="rounded-xl border border-slate-200 bg-white shadow-2xs">
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-5 py-3.5">
+                        <div>
+                            <h2 class="text-sm font-semibold text-navy">{{ $fl->name }}</h2>
+                            <p class="text-xs text-slate-500">{{ $fl->rooms->count() }} kamar terdaftar</p>
+                        </div>
+
+                        <div class="flex items-center gap-2">
+                            <button type="button" @click="editFloor = !editFloor" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:border-brand hover:text-navy">
+                                Ubah Nama
+                            </button>
+                            @if ($fl->rooms->isEmpty())
+                                <form method="POST" action="{{ route('owner.floors.destroy', $fl) }}" onsubmit="return confirm('Hapus lantai {{ $fl->name }}?')">
+                                    @csrf
+                                    @method('DELETE')
+                                    <button class="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 transition hover:bg-red-100">
+                                        Hapus
+                                    </button>
+                                </form>
+                            @endif
+                        </div>
+                    </div>
+
+                    {{-- Form Edit Nama Lantai --}}
+                    <form x-show="editFloor" x-cloak method="POST" action="{{ route('owner.floors.update', $fl) }}" class="flex flex-wrap items-center gap-2 border-b border-slate-100 bg-slate-50/70 px-5 py-3">
+                        @csrf
+                        @method('PUT')
+                        <input name="name" value="{{ $fl->name }}" required class="w-56 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-800 focus:border-brand focus:outline-none">
+                        <button class="rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-700">Simpan</button>
+                        <button type="button" @click="editFloor = false" class="px-2 py-1 text-xs text-slate-500 hover:text-navy">Batal</button>
+                    </form>
+
                     @if ($fl->rooms->isEmpty())
                         <p class="p-6 text-center text-sm text-slate-500">Belum ada kamar di lantai ini.</p>
                     @else
                         <div class="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6">
-                            @foreach ($fl->rooms as $r)
+                            @foreach ($fl->rooms->sortBy('code', SORT_NATURAL) as $r)
                                 @php
                                     $cardTone = match($r->status) {
                                         'available' => 'border-emerald-200 bg-emerald-50/40 hover:border-emerald-400',
@@ -145,22 +176,64 @@
                                         default => 'border-slate-200 bg-white hover:border-brand',
                                     };
                                 @endphp
-                                <a href="{{ route('owner.rooms.show', $r) }}" class="group flex flex-col justify-between rounded-xl border p-3.5 transition hover:-translate-y-0.5 hover:shadow-2xs {{ $cardTone }}">
-                                    <div>
-                                        <div class="flex items-center justify-between">
-                                            <span class="text-lg font-bold tracking-tight text-navy group-hover:text-brand-700">{{ $r->code }}</span>
-                                            <span class="text-xs text-slate-300 transition group-hover:text-brand">→</span>
+                                <div
+                                    x-data="{ menu: false }"
+                                    :class="menu ? 'z-40' : 'z-0'"
+                                    class="group relative flex flex-col justify-between rounded-xl border p-3.5 transition hover:-translate-y-0.5 hover:shadow-2xs {{ $cardTone }}"
+                                >
+                                    {{-- Area klik utama menuju Detail Kamar --}}
+                                    <a href="{{ route('owner.rooms.show', $r) }}" class="absolute inset-0 z-0 rounded-xl" aria-label="Detail Kamar {{ $r->code }}"></a>
+
+                                    <div class="relative z-20 flex items-start justify-between gap-1 pointer-events-none">
+                                        <div class="min-w-0">
+                                            <div class="text-lg font-bold tracking-tight text-navy group-hover:text-brand-700">{{ $r->code }}</div>
+                                            <div class="mt-0.5 truncate text-xs text-slate-500">{{ $r->type->name }}</div>
                                         </div>
-                                        <div class="mt-0.5 truncate text-xs text-slate-500">{{ $r->type->name }}</div>
+
+                                        {{-- Tombol Titik Tiga (Action Menu) --}}
+                                        <div class="relative pointer-events-auto" @click.outside="menu = false">
+                                            <button
+                                                type="button"
+                                                @click.stop="menu = !menu"
+                                                class="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 transition hover:bg-black/5 hover:text-navy"
+                                                aria-label="Aksi kamar {{ $r->code }}"
+                                            >
+                                                <svg class="h-4 w-4" fill="currentColor" viewBox="0 0 20 20">
+                                                    <path d="M10 3a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM10 8.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3ZM11.5 15.5a1.5 1.5 0 1 0-3 0 1.5 1.5 0 0 0 3 0Z" />
+                                                </svg>
+                                            </button>
+
+                                            <div
+                                                x-show="menu"
+                                                x-cloak
+                                                x-transition.origin.top.right
+                                                class="absolute right-0 top-8 z-50 w-32 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-xs shadow-xl"
+                                            >
+                                                <a href="{{ route('owner.rooms.show', $r) }}" class="block px-3.5 py-2 font-medium text-slate-700 transition hover:bg-slate-50 hover:text-navy">
+                                                    Detail
+                                                </a>
+                                                <a href="{{ route('owner.rooms.show', $r) }}#edit-kamar" class="block px-3.5 py-2 font-medium text-slate-700 transition hover:bg-slate-50 hover:text-brand-700">
+                                                    Edit
+                                                </a>
+                                                <form method="POST" action="{{ route('owner.rooms.destroy', $r) }}" onsubmit="return confirm('Hapus kamar {{ $r->code }} secara permanen?')">
+                                                    @csrf
+                                                    @method('DELETE')
+                                                    <button class="block w-full px-3.5 py-2 text-left font-medium text-red-600 transition hover:bg-red-50">
+                                                        Hapus
+                                                    </button>
+                                                </form>
+                                            </div>
+                                        </div>
                                     </div>
-                                    <div class="mt-3 pt-1">
+
+                                    <div class="relative z-10 mt-3 pt-1 pointer-events-none">
                                         <x-owner.badge :label="$r->statusLabel()" />
                                     </div>
-                                </a>
+                                </div>
                             @endforeach
                         </div>
                     @endif
-                </x-owner.card>
+                </div>
             @empty
                 <x-owner.card>
                     <div class="p-10 text-center">
@@ -172,7 +245,7 @@
         </div>
 
         {{-- Daftar Tipe Kamar & Tarif --}}
-        <x-owner.card title="Tipe Kamar & Tarif Sewa" note="Klik pada salah satu tipe kamar untuk mengubah harga sewa atau deposit.">
+        <x-owner.card title="Tipe Kamar & Tarif Sewa" note="Klik pada salah satu tipe kamar untuk mengubah harga sewa, deposit, atau menghapus tipe yang tidak terpakai.">
             <div class="divide-y divide-slate-100">
                 @forelse ($types as $ty)
                     <details class="group p-4 text-sm transition open:bg-slate-50/50">
@@ -181,14 +254,28 @@
                                 <span class="font-semibold text-navy">{{ $ty->name }}</span>
                                 <span class="ml-1.5 text-xs text-slate-500">
                                     · {{ $ty->priceLabel() }} · Deposit <strong class="font-semibold text-slate-700">{{ Fmt::rp($ty->deposit_amount) }}</strong>
+                                    · {{ $ty->rooms_count }} kamar
                                 </span>
                             </div>
                             <span class="rounded-md bg-brand-50 px-2.5 py-1 text-xs font-semibold text-brand-700 transition group-hover:bg-brand-100">
-                                Ubah Tarif
+                                Ubah / Hapus
                             </span>
                         </summary>
                         <div class="mt-4 rounded-xl border border-slate-200 bg-white">
                             @include('owner._type-form', ['action' => route('owner.types.update', $ty), 't' => $ty])
+
+                            @if ($ty->rooms_count === 0)
+                                <div class="flex items-center justify-between border-t border-slate-100 bg-red-50/40 px-5 py-3">
+                                    <span class="text-xs text-slate-500">Tipe kamar ini belum digunakan oleh kamar mana pun.</span>
+                                    <form method="POST" action="{{ route('owner.types.destroy', $ty) }}" onsubmit="return confirm('Hapus tipe kamar {{ $ty->name }}?')">
+                                        @csrf
+                                        @method('DELETE')
+                                        <button class="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-xs font-semibold text-red-700 transition hover:bg-red-50">
+                                            Hapus Tipe Kamar
+                                        </button>
+                                    </form>
+                                </div>
+                            @endif
                         </div>
                     </details>
                 @empty

@@ -62,25 +62,34 @@
                         <input name="id_number" value="{{ old('id_number', $t->id_number) }}" placeholder="16 digit NIK" class="{{ $in }}">
                     </label>
 
-                    <label class="block">
-                        <span class="{{ $lbl }}">Tempat lahir</span>
-                        <input name="birth_place" value="{{ old('birth_place', $t->birth_place) }}" placeholder="Kota kelahiran" class="{{ $in }}">
-                    </label>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <label class="block">
+                            <span class="{{ $lbl }}">Tempat lahir</span>
+                            <input name="birth_place" value="{{ old('birth_place', $t->birth_place) }}" placeholder="Kota kelahiran" class="{{ $in }}">
+                        </label>
+
+                        <label class="block">
+                            <span class="{{ $lbl }}">Tanggal lahir</span>
+                            <input type="date" name="birth_date" value="{{ old('birth_date', optional($t->birth_date)->toDateString()) }}" class="{{ $in }}">
+                        </label>
+                    </div>
 
                     <label class="block">
-                        <span class="{{ $lbl }}">Tanggal lahir</span>
-                        <input type="date" name="birth_date" value="{{ old('birth_date', optional($t->birth_date)->toDateString()) }}" class="{{ $in }}">
+                        <span class="{{ $lbl }}">Agama</span>
+                        <input name="religion" value="{{ old('religion', $t->religion) }}" placeholder="Mis. Islam / Kristen / Katolik / Hindu / Buddha" class="{{ $in }}">
                     </label>
 
-                    <label class="block">
-                        <span class="{{ $lbl }}">Pekerjaan / status</span>
-                        <input name="job" value="{{ old('job', $t->job) }}" placeholder="Mis. Karyawan / Mahasiswa" class="{{ $in }}">
-                    </label>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <label class="block">
+                            <span class="{{ $lbl }}">Pekerjaan / status</span>
+                            <input name="job" value="{{ old('job', $t->job) }}" placeholder="Mis. Karyawan / Mahasiswa" class="{{ $in }}">
+                        </label>
 
-                    <label class="block">
-                        <span class="{{ $lbl }}">Instansi / kampus / perusahaan</span>
-                        <input name="institution" value="{{ old('institution', $t->institution) }}" placeholder="Nama tempat kerja atau kuliah" class="{{ $in }}">
-                    </label>
+                        <label class="block">
+                            <span class="{{ $lbl }}">Instansi / kampus / perusahaan</span>
+                            <input name="institution" value="{{ old('institution', $t->institution) }}" placeholder="Nama tempat kerja atau kuliah" class="{{ $in }}">
+                        </label>
+                    </div>
 
                     <label class="block">
                         <span class="{{ $lbl }}">Alamat asal (sesuai KTP)</span>
@@ -92,15 +101,17 @@
             {{-- 2. KONTAK DARURAT --}}
             <x-owner.card title="2. Kontak darurat">
                 <div class="space-y-4 p-5">
-                    <label class="block">
-                        <span class="{{ $lbl }}">Nama kontak darurat</span>
-                        <input name="emergency_name" value="{{ old('emergency_name', $t->emergency_name) }}" placeholder="Mis. Nama orang tua / saudara" class="{{ $in }}">
-                    </label>
+                    <div class="grid gap-4 sm:grid-cols-2">
+                        <label class="block">
+                            <span class="{{ $lbl }}">Nama kontak darurat</span>
+                            <input name="emergency_name" value="{{ old('emergency_name', $t->emergency_name) }}" placeholder="Mis. Nama orang tua / saudara" class="{{ $in }}">
+                        </label>
 
-                    <label class="block">
-                        <span class="{{ $lbl }}">Hubungan</span>
-                        <input name="emergency_relation" value="{{ old('emergency_relation', $t->emergency_relation) }}" placeholder="Mis. Ibu / Kakak" class="{{ $in }}">
-                    </label>
+                        <label class="block">
+                            <span class="{{ $lbl }}">Hubungan</span>
+                            <input name="emergency_relation" value="{{ old('emergency_relation', $t->emergency_relation) }}" placeholder="Mis. Ibu / Kakak" class="{{ $in }}">
+                        </label>
+                    </div>
 
                     <label class="block">
                         <span class="{{ $lbl }}">Telepon / WhatsApp darurat</span>
@@ -165,4 +176,4 @@
             </div>
         </form>
     </div>
-</x-owner.layout>   
+</x-owner.layout>

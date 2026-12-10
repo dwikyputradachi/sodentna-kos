@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Models\Concerns\BelongsToProperty;
 use App\Support\Owner\Fmt;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class RoomType extends Model
 {
@@ -15,6 +16,11 @@ class RoomType extends Model
     protected function casts(): array
     {
         return ['allows_daily' => 'boolean'];
+    }
+
+    public function rooms(): HasMany
+    {
+        return $this->hasMany(Room::class);
     }
 
     /** Monthly rate for the given number of occupants (never above capacity). */

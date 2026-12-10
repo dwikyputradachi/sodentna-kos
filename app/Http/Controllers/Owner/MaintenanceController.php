@@ -16,6 +16,7 @@ use App\Support\CurrentProperty;
 use Carbon\Carbon;
 use DomainException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -94,12 +95,12 @@ class MaintenanceController extends Controller
         return back()->with('ok', 'Tiket diperbarui.');
     }
 
-    public function transition(Request $r, Rec$record, string $to, MaintenanceWorkflow$flow, Stock $stock, SetMaintenanceCost$setCost)
+    public function transition(Request $r, Rec $record, string $to, MaintenanceWorkflow $flow, Stock $stock, SetMaintenanceCost $setCost)
     {
-        $pid =$this->pid();
+        $pid = $this->pid();
 
         if ($to === 'start') {
-            $d =$r->validate([
+            $d = $r->validate([
                 'rid' => ['nullable', 'string', 'max:40'],
                 'source' => ['nullable', 'in:stock,manual'],
                 'item_id' => ['nullable', Rule::exists('inventory_items', 'id')->where('property_id', $pid)],
@@ -118,14 +119,20 @@ class MaintenanceController extends Controller
                     $stock->out(
                         InventoryItem::findOrFail($d['item_id']),
                         (int) ($d['qty'] ?? 1),
-                        'Dipakai untuk ' . $record->code(),$record->room_id,
-                        $record->id,$d['rid'] ?? null,
+                        'Dipakai untuk ' . $record->code(),
+                        $record->room_id,
+                        $record->id,
+                        $d['rid'] ?? null,
                         $r->user()
                     );
                 } catch (DomainException $e) {
                     return back()->withErrors(['qty' => $e->getMessage()]);
                 }
-            } elseif (($d['source'] ?? '') === 'manual') {$qty = (int) ($d['manual_qty'] ?? 1);$unit = trim((string) ($d['manual_unit'] ?? 'unit')) ?: 'unit';$price = (int) ($d['manual_price'] ?? 0);$total = $qty * $price;
+            } elseif (($d['source'] ?? '') === 'manual') {
+                $qty = (int) ($d['manual_qty'] ?? 1);
+                $unit = trim((string) ($d['manual_unit'] ?? 'unit')) ?: 'unit';
+                $price = (int) ($d['manual_price'] ?? 0);
+                $total = $qty * $price;
 
                 $detail = "{$d['manual_name']} ({$qty} {$unit} × Rp " . number_format($price, 0, ',', '.') . ")";
                 $record->update([
@@ -133,16 +140,16 @@ class MaintenanceController extends Controller
                 ]);
 
                 if ($total > 0) {
-                    $setCost->handle($record, $total, 'cash', Carbon::today('Asia/Jakarta')->toDateString(),$r->user());
+                    $setCost->handle($record, $total, 'cash', Carbon::today('Asia/Jakarta')->toDateString(), $r->user());
                 }
             }
         }
 
         try {
             match ($to) {
-                'start' => $flow->start($record,$r->user()),
-                'complete' => $flow->complete($record,$r->user()),
-                'cancel' => $flow->cancel($record,$r->user()),
+                'start' => $flow->start($record, $r->user()),
+                'complete' => $flow->complete($record, $r->user()),
+                'cancel' => $flow->cancel($record, $r->user()),
             };
         } catch (DomainException $e) {
             return back()->with('err', $e->getMessage());
@@ -199,5 +206,32 @@ class MaintenanceController extends Controller
         }
 
         return back()->with('ok', 'Pemakaian barang dicatat dan stok berkurang.');
+    }
+
+    public function destroy(Rec $record)
+    {
+        $this->pid();
+
+        if (Expense::where('maintenance_record_id', $record->id)->whereNull('voided_at')->exists()) {
+            return back()->withErrors(['maintenance' => 'Tiket ini masih memiliki catatan biaya aktif di Keuangan. Kosongkan biaya tiket (atur ke Rp 0) atau batalkan pengeluarannya terlebih dahulu sebelum menghapus.']);
+        }
+
+        if (InventoryMovement::where('maintenance_record_id', $record->id)->exists()) {
+            return back()->withErrors(['maintenance' => 'Tiket ini memiliki riwayat pemakaian stok barang persediaan sehingga tidak dapat dihapus permanen.']);
+        }
+
+        DB::transaction(function () use ($record) {
+            Expense::where('maintenance_record_id', $record->id)->update(['maintenance_record_id' => null]);
+
+            foreach (($record->photos ?? []) as $path) {
+                if ($path && Storage::exists($path)) {
+                    Storage::delete($path);
+                }
+            }
+
+            $record->delete();
+        });
+
+        return redirect()->route('owner.maintenance')->with('ok', 'Riwayat pemeliharaan ' . $record->code() . ' berhasil dihapus.');
     }
 }

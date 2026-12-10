@@ -29,6 +29,8 @@
         ['Kontak darurat', $a->emergency_name . ' (' . $a->emergency_relation . ') · ' . $a->emergency_phone],
         ['Alamat kontak darurat', $a->emergency_address ?: '—'],
     ];
+
+    $hasActiveRental = $rental && in_array($rental->status, ['reserved', 'active'], true);
 @endphp
 
 <x-owner.layout :title="'Pengajuan ' . $a->code" active="applications">
@@ -249,5 +251,23 @@
                 </div>
             </x-owner.card>
         @endif
+
+        {{-- 3. HAPUS RIWAYAT PENGAJUAN --}}
+        <x-owner.card title="Hapus riwayat pengajuan" note="Menghapus data pengajuan beserta berkas identitas yang diunggah pada pengajuan ini secara permanen.">
+            <div class="flex flex-wrap items-center justify-between gap-4 p-5 text-sm">
+                @if (! $hasActiveRental)
+                    <p class="text-xs text-slate-600">Data pengajuan <strong>{{ $a->code }}</strong> dapat dihapus permanen karena tidak sedang memiliki sewa aktif.</p>
+                    <form method="POST" action="{{ route('owner.applications.destroy', $a) }}" onsubmit="return confirm('Hapus riwayat pengajuan {{ $a->code }} ({{ $a->name }}) secara permanen?')">
+                        @csrf
+                        @method('DELETE')
+                        <button class="rounded-lg border border-red-200 bg-red-50 px-4 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-100">
+                            Hapus Riwayat Pengajuan
+                        </button>
+                    </form>
+                @else
+                    <p class="text-xs text-slate-500">Pengajuan ini tidak dapat dihapus karena status sewanya masih Dipesan atau Aktif.</p>
+                @endif
+            </div>
+        </x-owner.card>
     </div>
 </x-owner.layout>
