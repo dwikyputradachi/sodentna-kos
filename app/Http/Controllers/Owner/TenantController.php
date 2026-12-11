@@ -60,7 +60,96 @@ class TenantController extends Controller
         $invoices = \App\Models\Invoice::where('status', 'unpaid')->whereIn('rental_id', $rows->map(fn ($x) => $x['r']->id)->all())
             ->orderBy('due_date')->get()->groupBy('rental_id')->map->first();
 
-        return view('owner.tenants', ['rows' => $rows, 'tab' => $tab, 'q' => $q, 'counts' => array_map('count', $groups), 'invoices' => $invoices]);
+        $rooms = Room::with('floor')->get()->sortBy('code', SORT_NATURAL)->values();
+
+        return view('owner.tenants', [
+            'rows' => $rows,
+            'tab' => $tab,
+            'q' => $q,
+            'counts' => array_map('count', $groups),
+            'invoices' => $invoices,
+            'rooms' => $rooms,
+        ]);
+    }
+
+    public function storeAlumni(Request $r)
+    {
+        $pid = $this->pid();
+        $r->merge(['phone' => preg_replace('/[\s\-\.]/', '', (string) $r->input('phone'))]);
+
+        $d = $r->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'phone' => ['required', 'regex:/^(\+?62|0)8[0-9]{8,12}$/'],
+            'room_id' => ['required', Rule::exists('rooms', 'id')->where('property_id', $pid)],
+            'start_date' => ['required', 'date'],
+            'end_date' => ['required', 'date', 'after_or_equal:start_date'],
+        ]);
+
+        $phone = Billing::phone($d['phone']);
+        $room = Room::with('type')->findOrFail($d['room_id']);
+
+        $tenant = Tenant::firstOrCreate(
+            ['property_id' => $pid, 'phone' => $phone],
+            ['name' => $d['name'], 'status' => 'inactive']
+        );
+
+        Rental::create([
+            'property_id' => $pid,
+            'tenant_id' => $tenant->id,
+            'room_id' => $room->id,
+            'mode' => 'monthly',
+            'occupants' => 1,
+            'start_date' => $d['start_date'],
+            'end_date' => $d['end_date'],
+            'rate' => (int) ($room->type->rate_one ?? 0),
+            'deposit_amount' => 0,
+            'status' => 'ended',
+        ]);
+
+        return redirect()->route('owner.tenants', ['tab' => 'alumni'])->with('ok', 'Riwayat alumni berhasil ditambahkan.');
+    }
+
+    public function updateAlumni(Request $r, Rental $rental)
+    {
+        $pid = $this->pid();
+        abort_unless($rental->property_id === $pid && $rental->status === 'ended', 403);
+        $r->merge(['phone' => preg_replace('/[\s\-\.]/', '', (string) $r->input('phone'))]);
+
+        $d = $r->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'phone' => ['required', 'regex:/^(\+?62|0)8[0-9]{8,12}$/'],
+            'room_id' => ['required', Rule::exists('rooms', 'id')->where('property_id', $pid)],
+            'start_date' => ['required', 'date'],
+            'end_date' => ['required', 'date', 'after_or_equal:start_date'],
+        ]);
+
+        $rental->tenant->update([
+            'name' => $d['name'],
+            'phone' => Billing::phone($d['phone']),
+        ]);
+
+        $rental->update([
+            'room_id' => $d['room_id'],
+            'start_date' => $d['start_date'],
+            'end_date' => $d['end_date'],
+        ]);
+
+        return redirect()->route('owner.tenants', ['tab' => 'alumni'])->with('ok', 'Riwayat alumni berhasil diperbarui.');
+    }
+
+    public function destroyAlumni(Rental $rental)
+    {
+        $pid = $this->pid();
+        abort_unless($rental->property_id === $pid && $rental->status === 'ended', 403);
+
+        $tenant = $rental->tenant;
+        $rental->delete();
+
+        if ($tenant && $tenant->rentals()->count() === 0 && ! $tenant->user_id) {
+            $tenant->delete();
+        }
+
+        return redirect()->route('owner.tenants', ['tab' => 'alumni'])->with('ok', 'Riwayat alumni berhasil dihapus.');
     }
 
     public function create()
@@ -118,9 +207,11 @@ class TenantController extends Controller
             'emergency_relation' => ['nullable', 'string', 'max:50'],
             'emergency_phone' => ['nullable', $phone],
             'emergency_address' => ['nullable', 'string', 'max:500'],
+            'create_account' => ['boolean'],
             'is_alumni' => ['boolean'],
             'mode' => ['nullable', 'in:monthly,daily'],
-            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],            'id_doc' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+            'end_date' => ['nullable', 'date', 'after_or_equal:start_date'],
+            'id_doc' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
             'legacy_form_doc' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
         ]);
 
@@ -140,7 +231,11 @@ class TenantController extends Controller
             return back()->withInput()->withErrors(['room_id' => $e->getMessage()]);
         }
 
-        return redirect()->route('owner.tenants.show', $tenant)->with('ok', 'Penghuni dicatat dan kamar kini Terisi.')
+        $msg = $r->boolean('is_alumni')
+            ? 'Riwayat penghuni alumni berhasil dicatat.'
+            : 'Penghuni dicatat dan kamar kini Terisi.';
+
+        return redirect()->route('owner.tenants.show', $tenant)->with('ok', $msg)
             ->with('credentials', $plain ? Credentials::make(User::findOrFail($tenant->user_id), $plain, Property::findOrFail($this->pid())->name, false) : null);
     }
 

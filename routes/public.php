@@ -19,6 +19,7 @@ Route::middleware('web')->name('site.')->group(function () {
     Route::post('status-pengajuan', [A::class, 'check'])->middleware('throttle:10,10')->name('status.check');
     Route::get('daftar-tunggu', [W::class, 'show'])->name('waitlist');
     Route::post('daftar-tunggu', [W::class, 'store'])->middleware('throttle:6,10')->name('waitlist.store');
+    Route::view('panduan', 'site.guide')->name('guide');
 });
 
 Route::middleware('web')->group(function () {

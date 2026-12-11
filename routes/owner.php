@@ -91,6 +91,9 @@ Route::middleware(['web', 'auth', EnsureRole::class . ':owner,admin'])->prefix('
     Route::get('pengajuan-sewa/{application}/formulir', [FM::class, 'application'])->name('applications.form');
     Route::delete('pengajuan-sewa/{application}', [A::class, 'destroy'])->name('applications.destroy');
     Route::get('penghuni/{tenant}/formulir', [FM::class, 'tenant'])->name('tenants.form');
+    Route::post('penghuni/alumni', [T::class, 'storeAlumni'])->name('tenants.alumni.store');
+    Route::put('penghuni/alumni/{rental}', [T::class, 'updateAlumni'])->name('tenants.alumni.update');
+    Route::delete('penghuni/alumni/{rental}', [T::class, 'destroyAlumni'])->name('tenants.alumni.destroy');
     Route::get('formulir', [FM::class, 'settings'])->name('form.settings');
     Route::post('formulir', [FM::class, 'save'])->name('form.save');
     Route::get('daftar-tunggu', [W::class, 'index'])->name('waitlist');

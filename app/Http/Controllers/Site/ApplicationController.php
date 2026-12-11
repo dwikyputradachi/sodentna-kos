@@ -123,7 +123,43 @@ class ApplicationController extends Controller
             ];
         }
 
-        $d = $r->validate($rules);
+        $messages = [
+            'room_id.required' => 'Nomor kamar belum dipilih. Silakan klik salah satu kamar yang tersedia.',
+            'room_id.exists' => 'Kamar yang dipilih tidak ditemukan.',
+            'start_date.required' => 'Tanggal mulai masuk kos wajib diisi.',
+            'start_date.after_or_equal' => 'Tanggal mulai masuk kos tidak boleh sebelum hari ini.',
+            'end_date.required' => 'Tanggal keluar (selesai sewa harian) wajib diisi.',
+            'end_date.after' => 'Tanggal keluar harus setelah tanggal mulai masuk.',
+            'payment_method.required' => 'Metode pembayaran belum dipilih (Transfer atau Tunai).',
+            'name.required' => 'Nama lengkap penghuni wajib diisi sesuai KTP.',
+            'name_2.required' => 'Nama lengkap penghuni ke-2 wajib diisi untuk paket 2 orang.',
+            'id_number.required' => 'Nomor KTP / identitas (NIK) wajib diisi.',
+            'id_number.regex' => 'Nomor KTP / identitas harus berupa 6–30 karakter huruf/angka tanpa spasi atau simbol (contoh: 2171012345670001).',
+            'phone.required' => 'Nomor WhatsApp aktif wajib diisi.',
+            'phone.regex' => 'Nomor WhatsApp tidak dikenali. Gunakan nomor HP Indonesia berawalan 08 atau +62 dengan panjang 10–14 digit (contoh: 081234567890).',
+            'address.required' => 'Alamat asal sesuai KTP wajib diisi.',
+            'birth_place.required' => 'Tempat lahir wajib diisi.',
+            'birth_date.required' => 'Tanggal lahir wajib diisi.',
+            'birth_date.before' => 'Tanggal lahir tidak valid (harus sebelum hari ini).',
+            'job_choice.required' => 'Status pekerjaan wajib dipilih (Mahasiswa, Karyawan, atau Lainnya).',
+            'job_other.required_if' => 'Tuliskan keterangan pekerjaan pada kolom yang tersedia.',
+            'institution.required' => 'Nama kampus, sekolah, atau perusahaan wajib diisi.',
+            'emergency_name.required' => 'Nama kontak darurat (orang tua / wali) wajib diisi.',
+            'emergency_relation.required' => 'Hubungan dengan kontak darurat wajib diisi (contoh: Ibu, Ayah, Kakak).',
+            'emergency_phone.required' => 'Nomor HP / WhatsApp kontak darurat wajib diisi.',
+            'emergency_phone.regex' => 'Nomor HP / WhatsApp kontak darurat tidak dikenali. Gunakan nomor HP Indonesia berawalan 08 atau +62 dengan panjang 10–14 digit (contoh: 081234567890).',
+            'emergency_address.required' => 'Alamat kontak darurat wajib diisi.',
+            'id_doc.required' => 'Foto KTP / kartu identitas wajib diunggah.',
+            'id_doc.mimes' => 'File KTP harus berformat JPG, JPEG, PNG, atau PDF.',
+            'id_doc.max' => 'Ukuran file KTP maksimal 5 MB.',
+            'id_doc_2.mimes' => 'File KTP penghuni ke-2 harus berformat JPG, JPEG, PNG, atau PDF.',
+            'id_doc_2.max' => 'Ukuran file KTP penghuni ke-2 maksimal 5 MB.',
+            'consent.accepted' => 'Anda harus mencentang persetujuan tata tertib kos terlebih dahulu.',
+            'couple_ack.accepted' => 'Anda harus mencentang pernyataan bukan pasangan suami-istri / non-muhrim untuk kamar 2 orang.',
+            'signature.required' => 'Tanda tangan digital belum diisi. Silakan tanda tangan pada kotak yang disediakan.',
+        ];
+
+        $d = $r->validate($rules, $messages);
 
         // The applicant chooses the room, so check it again on the server: available and suitable for the plan.
         $room = Room::withoutGlobalScopes()->with(['type' => fn ($q) => $q->withoutGlobalScopes()])->findOrFail($d['room_id']);
@@ -179,7 +215,14 @@ class ApplicationController extends Controller
 
     public function check(Request $r)
     {
-        $d = $r->validate(['code' => ['required', 'string', 'max:20'], 'last4' => ['required', 'digits:4']]);
+        $d = $r->validate(
+            ['code' => ['required', 'string', 'max:20'], 'last4' => ['required', 'digits:4']],
+            [
+                'code.required' => 'Kode pengajuan wajib diisi (contoh: SDN-12345).',
+                'last4.required' => '4 digit terakhir nomor WhatsApp wajib diisi.',
+                'last4.digits' => 'Masukkan tepat 4 digit terakhir nomor WhatsApp yang didaftarkan.',
+            ]
+        );
         $app = App::withoutGlobalScopes()->where('code', Str::upper(trim($d['code'])))->first();
 
         // Same generic answer whether the code or the digits are wrong: no enumeration.

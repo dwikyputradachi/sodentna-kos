@@ -4,22 +4,66 @@
     use App\Support\Owner\Fmt;
 
     $tabs = ['aktif' => 'Aktif', 'dipesan' => 'Dipesan', 'alumni' => 'Alumni'];
+    $in = 'mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-800 placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20';
+    $lbl = 'block text-xs font-semibold text-slate-700';
 @endphp
 
 <x-owner.layout title="Penghuni" active="tenants">
-    <div class="space-y-6">
+    <div
+        class="space-y-6"
+        x-data="{
+            openAddAlumni: false,
+            editAlumni: null
+        }"
+    >
         {{-- Header --}}
         <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
             <x-owner.header title="Penghuni" subtitle="Daftar penghuni aktif, reservasi kamar, dan riwayat alumni." />
 
-            <a href="{{ route('owner.tenants.create') }}" class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand px-4 py-2.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-brand-700">
-                <span>+ Tambah Penghuni</span>
-            </a>
+            <div class="flex flex-wrap items-center gap-2">
+                @if ($tab === 'alumni')
+                    <button
+                        type="button"
+                        @click="openAddAlumni = true"
+                        class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand px-4 py-2.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-brand-700"
+                    >
+                        <span>+ Tambah Alumni</span>
+                    </button>
+                @else
+                    <button
+                        type="button"
+                        @click="openAddAlumni = true"
+                        class="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-navy transition hover:border-brand hover:bg-slate-50"
+                    >
+                        <span>+ Tambah Alumni</span>
+                    </button>
+                    <a href="{{ route('owner.tenants.create') }}" class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand px-4 py-2.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-brand-700">
+                        <span>+ Tambah Penghuni</span>
+                    </a>
+                @endif
+            </div>
         </div>
+
+        {{-- Notifikasi & Error --}}
+        @if (session('ok'))
+            <div class="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+                <svg class="h-4 w-4 shrink-0 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
+                <span>{{ session('ok') }}</span>
+            </div>
+        @endif
+
+        @if ($errors->any())
+            <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+                <ul class="list-disc space-y-0.5 pl-4">
+                    @foreach ($errors->all() as $e)
+                        <li>{{ $e }}</li>
+                    @endforeach
+                </ul>
+            </div>
+        @endif
 
         {{-- Bar Tab & Pencarian --}}
         <div class="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 lg:flex-row lg:items-center">
-            {{-- Tab Status --}}
             <div class="flex flex-wrap gap-1.5 text-xs">
                 @foreach ($tabs as $k => $l)
                     @php $active = $tab === $k; @endphp
@@ -35,7 +79,6 @@
                 @endforeach
             </div>
 
-            {{-- Form Pencarian --}}
             <form method="GET" action="{{ route('owner.tenants') }}" class="flex flex-wrap items-center gap-2 sm:flex-nowrap">
                 <input type="hidden" name="tab" value="{{ $tab }}">
                 <div class="relative w-full sm:w-72">
@@ -67,12 +110,15 @@
                             <th class="px-4 py-3 text-left font-semibold">Penghuni</th>
                             <th class="px-4 py-3 text-left font-semibold">Kamar</th>
                             <th class="px-4 py-3 text-left font-semibold">WhatsApp</th>
-                            <th class="px-4 py-3 text-left font-semibold">{{ $tab === 'alumni' ? 'Periode Terakhir' : 'Mulai Sewa' }}</th>
-                            <th class="px-4 py-3 text-right font-semibold">Tarif</th>
+                            <th class="px-4 py-3 text-left font-semibold">{{ $tab === 'alumni' ? 'Periode Sewa' : 'Mulai Sewa' }}</th>
                             @if ($tab !== 'alumni')
+                                <th class="px-4 py-3 text-right font-semibold">Tarif</th>
                                 <th class="px-4 py-3 text-left font-semibold">Tagihan Bulan Ini</th>
                             @endif
                             <th class="px-4 py-3 text-left font-semibold">Status</th>
+                            @if ($tab === 'alumni')
+                                <th class="px-4 py-3 text-right font-semibold">Aksi</th>
+                            @endif
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -111,13 +157,12 @@
                                         : Fmt::date($rt->start_date) }}
                                 </td>
 
-                                {{-- Tarif --}}
-                                <td class="whitespace-nowrap px-4 py-3.5 text-right font-semibold text-navy tabular-nums">
-                                    {{ Fmt::rp($rt->rate) }}
-                                </td>
-
-                                {{-- Tagihan & Aksi Kirim WA (khusus non-alumni) --}}
+                                {{-- Tarif & Tagihan (Non-Alumni) --}}
                                 @if ($tab !== 'alumni')
+                                    <td class="whitespace-nowrap px-4 py-3.5 text-right font-semibold text-navy tabular-nums">
+                                        {{ Fmt::rp($rt->rate) }}
+                                    </td>
+
                                     @php
                                         $iv = $invoices[$rt->id] ?? null;
                                         $st = $iv ? InvoiceState::of($iv) : null;
@@ -145,6 +190,36 @@
                                 <td class="whitespace-nowrap px-4 py-3.5">
                                     <x-owner.badge :label="$tab === 'alumni' ? 'Alumni' : $rt->statusLabel()" />
                                 </td>
+
+                                {{-- Aksi CRUD Alumni --}}
+                                @if ($tab === 'alumni')
+                                    <td class="whitespace-nowrap px-4 py-3.5 text-right">
+                                        <div class="inline-flex items-center justify-end gap-1.5">
+                                            <button
+                                                type="button"
+                                                @click="editAlumni = {
+                                                    action: '{{ route('owner.tenants.alumni.update', $rt) }}',
+                                                    name: @js($t->name),
+                                                    phone: @js($t->phone),
+                                                    room_id: '{{ $rt->room_id }}',
+                                                    start_date: '{{ $rt->start_date?->toDateString() }}',
+                                                    end_date: '{{ $rt->end_date?->toDateString() }}'
+                                                }"
+                                                class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-navy transition hover:border-brand hover:bg-slate-50"
+                                            >
+                                                Edit
+                                            </button>
+
+                                            <form method="POST" action="{{ route('owner.tenants.alumni.destroy', $rt) }}" onsubmit="return confirm('Hapus riwayat alumni {{ $t->name }} (Kamar {{ $rt->room->code }})?')">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button class="rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-600 transition hover:bg-red-100">
+                                                    Hapus
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                @endif
                             </tr>
                         @empty
                             <tr>
@@ -157,5 +232,113 @@
                 </table>
             </div>
         </x-owner.card>
+
+        {{-- MODAL TAMBAH RIWAYAT ALUMNI --}}
+        <div x-show="openAddAlumni" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+            <div @click.outside="openAddAlumni = false" class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <h3 class="text-base font-bold text-navy">Tambah Riwayat Alumni</h3>
+                    <button type="button" @click="openAddAlumni = false" class="text-slate-400 hover:text-slate-600">✕</button>
+                </div>
+
+                <form method="POST" action="{{ route('owner.tenants.alumni.store') }}" class="mt-4 space-y-4">
+                    @csrf
+                    <label class="block">
+                        <span class="{{ $lbl }}">Nama Penghuni <span class="text-red-500">*</span></span>
+                        <input name="name" required placeholder="Nama lengkap" class="{{ $in }}">
+                    </label>
+
+                    <label class="block">
+                        <span class="{{ $lbl }}">Nomor WhatsApp <span class="text-red-500">*</span></span>
+                        <input type="tel" inputmode="tel" name="phone" required placeholder="08xxxxxxxxxx" class="{{ $in }} tabular-nums">
+                    </label>
+
+                    <label class="block">
+                        <span class="{{ $lbl }}">Nomor Kamar <span class="text-red-500">*</span></span>
+                        <select name="room_id" required class="{{ $in }}">
+                            <option value="">— Pilih nomor kamar —</option>
+                            @foreach ($rooms as $rm)
+                                <option value="{{ $rm->id }}">{{ $rm->code }} · {{ $rm->floor->name }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="block">
+                            <span class="{{ $lbl }}">Tanggal Masuk <span class="text-red-500">*</span></span>
+                            <input type="date" name="start_date" required class="{{ $in }}">
+                        </label>
+
+                        <label class="block">
+                            <span class="{{ $lbl }}">Tanggal Keluar <span class="text-red-500">*</span></span>
+                            <input type="date" name="end_date" required class="{{ $in }}">
+                        </label>
+                    </div>
+
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" @click="openAddAlumni = false" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+                            Batal
+                        </button>
+                        <button class="rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700">
+                            Simpan Alumni
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        {{-- MODAL EDIT RIWAYAT ALUMNI --}}
+        <div x-show="editAlumni !== null" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+            <div @click.outside="editAlumni = null" class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+                <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                    <h3 class="text-base font-bold text-navy">Edit Riwayat Alumni</h3>
+                    <button type="button" @click="editAlumni = null" class="text-slate-400 hover:text-slate-600">✕</button>
+                </div>
+
+                <form method="POST" :action="editAlumni?.action" class="mt-4 space-y-4">
+                    @csrf
+                    @method('PUT')
+                    <label class="block">
+                        <span class="{{ $lbl }}">Nama Penghuni <span class="text-red-500">*</span></span>
+                        <input name="name" x-model="editAlumni.name" required class="{{ $in }}">
+                    </label>
+
+                    <label class="block">
+                        <span class="{{ $lbl }}">Nomor WhatsApp <span class="text-red-500">*</span></span>
+                        <input type="tel" inputmode="tel" name="phone" x-model="editAlumni.phone" required class="{{ $in }} tabular-nums">
+                    </label>
+
+                    <label class="block">
+                        <span class="{{ $lbl }}">Nomor Kamar <span class="text-red-500">*</span></span>
+                        <select name="room_id" x-model="editAlumni.room_id" required class="{{ $in }}">
+                            @foreach ($rooms as $rm)
+                                <option value="{{ $rm->id }}">{{ $rm->code }} · {{ $rm->floor->name }}</option>
+                            @endforeach
+                        </select>
+                    </label>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <label class="block">
+                            <span class="{{ $lbl }}">Tanggal Masuk <span class="text-red-500">*</span></span>
+                            <input type="date" name="start_date" x-model="editAlumni.start_date" required class="{{ $in }}">
+                        </label>
+
+                        <label class="block">
+                            <span class="{{ $lbl }}">Tanggal Keluar <span class="text-red-500">*</span></span>
+                            <input type="date" name="end_date" x-model="editAlumni.end_date" required class="{{ $in }}">
+                        </label>
+                    </div>
+
+                    <div class="flex justify-end gap-2 pt-2">
+                        <button type="button" @click="editAlumni = null" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+                            Batal
+                        </button>
+                        <button class="rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700">
+                            Simpan Perubahan
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
     </div>
 </x-owner.layout>

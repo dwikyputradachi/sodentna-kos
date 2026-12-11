@@ -7,6 +7,7 @@
         ['waitlist', 'Daftar Tunggu'],
         ['apply', 'Pengajuan Sewa'],
         ['status', 'Status Pengajuan'],
+        ['guide', 'Panduan'],
     ];
     $wa = 'https://wa.me/' . \App\Support\Owner\Billing::phone(\App\Support\Site\DemoSite::WA) . '?text=' . rawurlencode('Halo, saya ingin bertanya tentang Kos Sodentna.');
 @endphp
@@ -49,11 +50,11 @@
             </a>
 
             {{-- Navigasi Desktop --}}
-            <nav aria-label="Navigasi utama" class="hidden items-center gap-1 lg:flex">
+            <nav aria-label="Navigasi utama" class="hidden items-center gap-0.5 lg:flex xl:gap-1">
                 @foreach ($nav as [$k, $l])
                     <a
                         href="{{ route('site.' . $k) }}"
-                        class="rounded-lg px-3 py-2 text-sm transition {{ $active === $k ? 'bg-brand-50 font-semibold text-brand-700' : 'font-medium text-slate-600 hover:bg-slate-100/80 hover:text-navy' }}"
+                        class="whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] transition xl:px-3 xl:py-2 xl:text-sm {{ $active === $k ? 'bg-brand-50 font-semibold text-brand-700' : 'font-medium text-slate-600 hover:bg-slate-100/80 hover:text-navy' }}"
                     >
                         {{ $l }}
                     </a>
@@ -165,7 +166,8 @@
             {{-- Bottom Bar --}}
             <div class="mt-8 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-slate-400 sm:flex-row">
                 <p>© {{ date('Y') }} Kos Sodentna · Sekupang, Kota Batam</p>
-                <div class="flex items-center gap-4">
+                <div class="flex flex-wrap items-center gap-4">
+                    <a href="{{ route('site.guide') }}" class="transition hover:text-white">Panduan Sewa</a>
                     <a href="{{ route('site.about') }}" class="transition hover:text-white">Tentang &amp; Peraturan Kos</a>
                     <a href="{{ route('site.rooms') }}" class="transition hover:text-white">Cek Kamar</a>
                 </div>
