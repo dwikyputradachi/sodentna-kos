@@ -3,7 +3,7 @@
     use App\Support\Whatsapp\AutoMessenger;
 
     $kinds = [
-        'reminder' => 'Pengingat H-2',
+        'reminder' => 'Pengingat H-3',
         'due' => 'Jatuh tempo',
         'overdue' => 'Keterlambatan',
         'receipt' => 'Kuitansi',
