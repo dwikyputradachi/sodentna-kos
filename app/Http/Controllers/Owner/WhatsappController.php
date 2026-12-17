@@ -23,6 +23,20 @@ class WhatsappController extends Controller
     {
         $pid = $this->pid();
 
+        // Ambil nama & nomor penghuni (termasuk alumni) untuk dicocokkan dengan log
+        $tenants = \App\Models\Tenant::withoutGlobalScopes()
+            ->where('property_id', $pid)
+            ->whereNotNull('phone')
+            ->get(['name', 'phone']);
+
+        $tenantNames = [];
+        foreach ($tenants as $t) {
+            $normalized = Billing::phone((string) $t->phone);
+            if ($normalized) {
+                $tenantNames[$normalized] = $t->name;
+            }
+        }
+
         $activeCount = Rental::withoutGlobalScopes()
             ->where('property_id', $pid)
             ->whereIn('status', ['active', 'pending_checkout'])
@@ -38,6 +52,7 @@ class WhatsappController extends Controller
             'enabled' => Settings::bool($pid, 'wa_auto'),
             'stages' => AutoMessenger::stages($pid),
             'activeCount' => $activeCount,
+            'tenantNames' => $tenantNames,
             'logs' => MessageLog::orderByDesc('id')->limit(30)->get(),
         ]);
     }

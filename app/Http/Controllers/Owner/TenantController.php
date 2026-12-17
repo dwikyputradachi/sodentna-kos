@@ -138,19 +138,50 @@ class TenantController extends Controller
     }
 
     public function destroyAlumni(Rental $rental)
-    {
-        $pid = $this->pid();
-        abort_unless($rental->property_id === $pid && $rental->status === 'ended', 403);
+{
+    $pid = $this->pid();
+    abort_unless((int) $rental->property_id === $pid, 403);
 
-        $tenant = $rental->tenant;
-        $rental->delete();
+    \Illuminate\Support\Facades\DB::transaction(function () use ($rental) {
+        // 1. Hapus data checkouts & kerusakan terkait jika ada
+        $checkoutIds = \Illuminate\Support\Facades\DB::table('checkouts')
+            ->where('rental_id', $rental->id)
+            ->pluck('id');
 
-        if ($tenant && $tenant->rentals()->count() === 0 && ! $tenant->user_id) {
-            $tenant->delete();
+        if ($checkoutIds->isNotEmpty()) {
+            // Hapus tabel turunan checkout (sesuaikan kalau ada tabel kerusakan)
+            if (\Illuminate\Support\Facades\Schema::hasTable('checkout_damages')) {
+                \Illuminate\Support\Facades\DB::table('checkout_damages')
+                    ->whereIn('checkout_id', $checkoutIds)
+                    ->delete();
+            }
+            \Illuminate\Support\Facades\DB::table('checkouts')
+                ->whereIn('id', $checkoutIds)
+                ->delete();
         }
 
-        return redirect()->route('owner.tenants', ['tab' => 'alumni'])->with('ok', 'Riwayat alumni berhasil dihapus.');
-    }
+        // 2. Hapus pembayaran & tagihan terkait rental ini
+        $invoiceIds = \Illuminate\Support\Facades\DB::table('invoices')
+            ->where('rental_id', $rental->id)
+            ->pluck('id');
+
+        if ($invoiceIds->isNotEmpty()) {
+            if (\Illuminate\Support\Facades\Schema::hasTable('payments')) {
+                \Illuminate\Support\Facades\DB::table('payments')
+                    ->whereIn('invoice_id', $invoiceIds)
+                    ->delete();
+            }
+            \Illuminate\Support\Facades\DB::table('invoices')
+                ->whereIn('id', $invoiceIds)
+                ->delete();
+        }
+
+        // 3. Baru hapus data rental alumni
+        $rental->delete();
+    });
+
+    return back()->with('ok', 'Data alumni berhasil dihapus.');
+}
 
     public function create()
     {
