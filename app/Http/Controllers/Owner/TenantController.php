@@ -18,7 +18,7 @@ use DomainException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
-
+use Illuminate\Support\Facades\DB;
 class TenantController extends Controller
 {
     private const CURRENT = ['active', 'pending_checkout'];
@@ -260,17 +260,28 @@ class TenantController extends Controller
     {
         $this->pid();
         $tenant->load(['rentals.room.floor']);
-        $current = $tenant->rentals->first(fn ($x) => in_array($x->status, ['reserved', ...self::CURRENT], true));
+        $current = $tenant->rentals->first(fn ($x) => in_array($x->status, ['reserved', ...self::CURRENT], true))
+            ?? $tenant->rentals->sortByDesc('id')->first();
+
+        $rooms = Room::with(['type', 'floor'])->get()->sortBy('code', SORT_NATURAL)->values()->map(fn ($r) => [
+            'id' => $r->id,
+            'label' => $r->code . ' · ' . $r->floor->name . ($r->status !== 'available' && $r->id !== $current?->room_id ? ' (' . $r->statusLabel() . ')' : ''),
+            'rate_one' => (int) $r->type->rate_one,
+            'rate_two' => (int) ($r->type->rate_two ?? $r->type->rate_one),
+            'daily_rate' => (int) ($r->type->daily_rate ?? 150000),
+            'deposit' => (int) $r->type->deposit_amount,
+        ])->all();
 
         return view('owner.tenant-edit', [
             't' => $tenant,
             'current' => $current,
+            'rooms' => $rooms,
         ]);
     }
 
     public function update(Request $r, Tenant $tenant)
     {
-        $this->pid();
+        $pid = $this->pid();
         $r->merge([
             'phone' => preg_replace('/[\s\-\.]/', '', (string) $r->input('phone')),
             'emergency_phone' => preg_replace('/[\s\-\.]/', '', (string) $r->input('emergency_phone')),
@@ -281,6 +292,14 @@ class TenantController extends Controller
             'name' => ['required', 'string', 'max:100'],
             'name_2' => ['nullable', 'string', 'max:100'],
             'phone' => ['required', $phone],
+            'room_id' => ['nullable', Rule::exists('rooms', 'id')->where('property_id', $pid)],
+            'mode' => ['nullable', 'in:monthly,daily'],
+            'occupants' => ['nullable', 'integer', 'in:1,2'],
+            'start_date' => ['nullable', 'date'],
+            'end_date' => ['nullable', 'date'],
+            'next_due_date' => ['nullable', 'date'],
+            'rate' => ['nullable', 'integer', 'min:0', 'max:100000000'],
+            'deposit_amount' => ['nullable', 'integer', 'min:0', 'max:100000000'],
             'id_number' => ['nullable', 'string', 'max:30'],
             'birth_place' => ['nullable', 'string', 'max:80'],
             'birth_date' => ['nullable', 'date', 'before:today'],
@@ -301,50 +320,88 @@ class TenantController extends Controller
         if ($tenant->user && $tenant->user->phone !== $normalizedPhone) {
             $conflict = User::where('phone', $normalizedPhone)->where('id', '!=', $tenant->user->id)->exists();
             if ($conflict) {
-                return back()->withInput()->withErrors(['phone' => 'Nomor WhatsApp ini sudah digunakan akun lain.']);
+                return back()->withInput()->with('err', 'Nomor WhatsApp ini sudah digunakan akun lain.');
             }
             $tenant->user->update(['name' => $d['name'], 'phone' => $normalizedPhone]);
         } elseif ($tenant->user) {
             $tenant->user->update(['name' => $d['name']]);
         }
 
-        $tenant->update([
-            'name' => $d['name'],
-            'phone' => $normalizedPhone,
-            'id_number' => $d['id_number'] ?? null,
-            'birth_place' => $d['birth_place'] ?? null,
-            'birth_date' => $d['birth_date'] ?? null,
-            'religion' => $d['religion'] ?? null,
-            'address' => $d['address'] ?? null,
-            'job' => $d['job'] ?? null,
-            'institution' => $d['institution'] ?? null,
-            'emergency_name' => $d['emergency_name'] ?? null,
-            'emergency_relation' => $d['emergency_relation'] ?? null,
-            'emergency_phone' => ! empty($d['emergency_phone']) ? Billing::phone($d['emergency_phone']) : null,
-            'emergency_address' => $d['emergency_address'] ?? null,
-        ]);
+        DB::transaction(function () use ($tenant, $d, $normalizedPhone) {
+            $tenant->update([
+                'name' => $d['name'],
+                'phone' => $normalizedPhone,
+                'id_number' => $d['id_number'] ?? null,
+                'birth_place' => $d['birth_place'] ?? null,
+                'birth_date' => $d['birth_date'] ?? null,
+                'religion' => $d['religion'] ?? null,
+                'address' => $d['address'] ?? null,
+                'job' => $d['job'] ?? null,
+                'institution' => $d['institution'] ?? null,
+                'emergency_name' => $d['emergency_name'] ?? null,
+                'emergency_relation' => $d['emergency_relation'] ?? null,
+                'emergency_phone' => ! empty($d['emergency_phone']) ? Billing::phone($d['emergency_phone']) : null,
+                'emergency_address' => $d['emergency_address'] ?? null,
+            ]);
 
-        $current = Rental::where('tenant_id', $tenant->id)->whereIn('status', ['reserved', ...self::CURRENT])->latest('id')->first();
-        if ($current && $current->occupants === 2) {
-            $current->update(['co_occupant_name' => $d['name_2'] ?? null]);
-        }
+            $current = Rental::where('tenant_id', $tenant->id)
+                ->whereIn('status', ['reserved', ...self::CURRENT])
+                ->latest('id')
+                ->first() ?? Rental::where('tenant_id', $tenant->id)->latest('id')->first();
 
-        $dirtyFiles = false;
+            if ($current && ! empty($d['room_id'])) {
+                $oldRoomId = (int) $current->room_id;
+                $newRoomId = (int) $d['room_id'];
+
+                // Jika pindah kamar & sewa masih aktif, sinkronkan status kamar lama & kamar baru
+                if ($oldRoomId !== $newRoomId && in_array($current->status, ['reserved', ...self::CURRENT], true)) {
+                    $stillUsed = Rental::where('room_id', $oldRoomId)
+                        ->where('id', '!=', $current->id)
+                        ->whereIn('status', ['reserved', ...self::CURRENT])
+                        ->exists();
+                    if (! $stillUsed) {
+                        Room::whereKey($oldRoomId)->update(['status' => 'available']);
+                    }
+                    Room::whereKey($newRoomId)->update([
+                        'status' => $current->status === 'reserved' ? 'reserved' : 'occupied',
+                    ]);
+                }
+
+                $occ = (int) ($d['occupants'] ?? $current->occupants);
+                $current->update([
+                    'room_id' => $newRoomId,
+                    'mode' => $d['mode'] ?? $current->mode,
+                    'occupants' => $occ,
+                    'co_occupant_name' => $occ === 2 ? ($d['name_2'] ?? null) : null,
+                    'start_date' => $d['start_date'] ?? $current->start_date,
+                    'end_date' => $d['end_date'] ?? $current->end_date,
+                    'next_due_date' => $d['next_due_date'] ?? $current->next_due_date,
+                    'rate' => $d['rate'] ?? $current->rate,
+                    'deposit_amount' => $d['deposit_amount'] ?? $current->deposit_amount,
+                ]);
+            }
+        });
+
+        $uploaded = [];
         if ($r->hasFile('id_doc')) {
             if ($tenant->id_doc_path) Storage::disk('local')->delete($tenant->id_doc_path);
             $tenant->id_doc_path = $r->file('id_doc')->store('tenants/id-docs', 'local');
-            $dirtyFiles = true;
+            $uploaded[] = 'Foto KTP';
         }
         if ($r->hasFile('legacy_form_doc')) {
             if ($tenant->legacy_form_path) Storage::disk('local')->delete($tenant->legacy_form_path);
             $tenant->legacy_form_path = $r->file('legacy_form_doc')->store('tenants/legacy-forms', 'local');
-            $dirtyFiles = true;
+            $uploaded[] = 'Formulir Persetujuan';
         }
-        if ($dirtyFiles) {
+        if ($uploaded !== []) {
             $tenant->save();
         }
 
-        return redirect()->route('owner.tenants.show', $tenant)->with('ok', 'Data dan berkas penghuni berhasil diperbarui.');
+        $msg = $uploaded !== []
+            ? 'Data penghuni dan berkas (' . implode(' & ', $uploaded) . ') berhasil diunggah dan disimpan!'
+            : 'Perubahan data kamar, tanggal, dan biodata penghuni berhasil disimpan!';
+
+        return redirect()->route('owner.tenants.show', $tenant)->with('ok', $msg);
     }
 
     public function endRental(Request $r, Tenant $tenant, EndRental $action)

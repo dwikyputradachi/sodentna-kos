@@ -45,5 +45,6 @@ $wa = 'https://wa.me/' . \App\Support\Owner\Billing::phone(\App\Support\Tenant\D
             <a href="{{ $wa }}" target="_blank" rel="noopener" class="rounded-lg bg-brand px-3.5 py-2 font-medium text-white transition hover:bg-brand-700">Hubungi pengelola</a>
         </div>
     </footer>
+    <x-center-popup />
 </body>
 </html>

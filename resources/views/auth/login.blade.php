@@ -142,6 +142,6 @@
     <footer class="mx-auto w-full max-w-sm text-center text-xs text-slate-400">
         <p>© {{ date('Y') }} Kos Sodentna · Jl. Kartini VI No. A4, Batam</p>
     </footer>
-
+<x-center-popup />
 </body>
 </html>

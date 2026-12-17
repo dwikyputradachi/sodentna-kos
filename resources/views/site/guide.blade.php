@@ -14,8 +14,8 @@
             'phase' => 'pengajuan',
             'phase_label' => 'Tahap 1 · Pengajuan Sewa',
             'title' => 'Pilih Jenis Sewa & Nomor Kamar',
-            'desc' => 'Tentukan paket sewa (1 Orang, 2 Orang, atau Harian), lalu klik nomor kamar yang berstatus Tersedia (berwarna hijau). Kamar berstatus Terisi tidak dapat dipilih.',
-            'tip' => 'Tarif bulanan dan nominal deposit otomatis menyesuaikan jenis sewa yang dipilih.',
+            'desc' => 'Pilih paket sewa (1 orang / 2 orang / harian) —> Pilih nomor kamar yang tersedia (warna hijau).',
+            'tip' => 'Kamar yang sudah terisi tidak dapat dipilih.',
             'img' => 'Artboard 2.png',
         ],
         [

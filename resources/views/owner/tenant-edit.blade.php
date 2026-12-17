@@ -13,7 +13,7 @@
             </a>
 
             <div class="mt-2">
-                <x-owner.header :title="'Edit Data & Berkas · ' . $t->name" subtitle="Perbarui biodata penghuni, kontak darurat, serta unggah arsip foto KTP atau formulir pendaftaran lama." />
+                <x-owner.header :title="'Edit Data & Berkas · ' . $t->name" subtitle="Perbarui kamar, tanggal masuk, tarif sewa, biodata penghuni, kontak darurat, serta arsip berkas." />
             </div>
         </div>
 
@@ -32,25 +32,99 @@
             action="{{ route('owner.tenants.update', $t) }}"
             enctype="multipart/form-data"
             class="space-y-5"
-            x-data="{ idFileName: '', formFileName: '' }"
+            x-data="{
+                idFileName: '',
+                formFileName: '',
+                occ: {{ (int) old('occupants', $current?->occupants ?? 1) }},
+                mode: '{{ old('mode', $current?->mode ?? 'monthly') }}'
+            }"
         >
             @csrf
             @method('PUT')
 
-            {{-- 1. DATA DIRI PENGHUNI --}}
-            <x-owner.card title="1. Data diri penghuni">
+            {{-- 1. KAMAR, TANGGAL MASUK & TARIF SEWA --}}
+            @if ($current)
+                <x-owner.card title="1. Kamar, tanggal masuk & tarif sewa" note="Perubahan nomor kamar aktif akan otomatis memperbarui status ketersediaan kamar lama dan kamar baru.">
+                    <div class="grid gap-4 p-5 sm:grid-cols-2">
+                        <label class="block">
+                            <span class="{{ $lbl }}">Nomor kamar <span class="text-red-500">*</span></span>
+                            <select name="room_id" required class="{{ $in }}">
+                                @foreach ($rooms as $rm)
+                                    <option value="{{ $rm['id'] }}" @selected((string) old('room_id', $current->room_id) === (string) $rm['id'])>
+                                        {{ $rm['label'] }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        </label>
+
+                        <div>
+                            <span class="{{ $lbl }}">Tipe sewa</span>
+                            <div class="mt-1.5 grid grid-cols-2 gap-2.5">
+                                <label :class="mode === 'monthly' ? 'border-brand bg-brand-50/50 text-navy font-semibold' : 'border-slate-200 bg-white text-slate-600'" class="flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs">
+                                    <input type="radio" name="mode" value="monthly" x-model="mode" class="accent-brand">
+                                    <span>Bulanan</span>
+                                </label>
+                                <label :class="mode === 'daily' ? 'border-brand bg-brand-50/50 text-navy font-semibold' : 'border-slate-200 bg-white text-slate-600'" class="flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs">
+                                    <input type="radio" name="mode" value="daily" x-model="mode" class="accent-brand">
+                                    <span>Harian</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div>
+                            <span class="{{ $lbl }}">Jumlah penghuni</span>
+                            <div class="mt-1.5 grid grid-cols-2 gap-2.5">
+                                <label :class="occ === 1 ? 'border-brand bg-brand-50/50 text-navy font-semibold' : 'border-slate-200 bg-white text-slate-600'" class="flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs">
+                                    <input type="radio" name="occupants" value="1" x-model.number="occ" class="accent-brand">
+                                    <span>1 Orang</span>
+                                </label>
+                                <label :class="occ === 2 ? 'border-brand bg-brand-50/50 text-navy font-semibold' : 'border-slate-200 bg-white text-slate-600'" class="flex cursor-pointer items-center gap-2 rounded-lg border px-3.5 py-2.5 text-xs">
+                                    <input type="radio" name="occupants" value="2" x-model.number="occ" class="accent-brand">
+                                    <span>2 Orang</span>
+                                </label>
+                            </div>
+                        </div>
+
+                        <label class="block">
+                            <span class="{{ $lbl }}">Tanggal mulai masuk <span class="text-red-500">*</span></span>
+                            <input type="date" name="start_date" value="{{ old('start_date', optional($current->start_date)->toDateString()) }}" required class="{{ $in }}">
+                        </label>
+
+                        <label class="block" x-show="mode === 'monthly'" x-cloak>
+                            <span class="{{ $lbl }}">Jatuh tempo berikutnya</span>
+                            <input type="date" name="next_due_date" value="{{ old('next_due_date', optional($current->next_due_date)->toDateString()) }}" class="{{ $in }}">
+                        </label>
+
+                        <label class="block" x-show="mode === 'daily' || '{{ $current->status }}' === 'ended'" x-cloak>
+                            <span class="{{ $lbl }}">Tanggal keluar / selesai</span>
+                            <input type="date" name="end_date" value="{{ old('end_date', optional($current->end_date)->toDateString()) }}" class="{{ $in }}">
+                        </label>
+
+                        <label class="block">
+                            <span class="{{ $lbl }}">Tarif sewa (Rp) <span class="text-red-500">*</span></span>
+                            <input type="number" min="0" name="rate" value="{{ old('rate', $current->rate) }}" required class="{{ $in }} tabular-nums">
+                        </label>
+
+                        <label class="block">
+                            <span class="{{ $lbl }}">Nominal deposit (Rp) <span class="text-red-500">*</span></span>
+                            <input type="number" min="0" name="deposit_amount" value="{{ old('deposit_amount', $current->deposit_amount) }}" required class="{{ $in }} tabular-nums">
+                        </label>
+                    </div>
+                </x-owner.card>
+            @endif
+
+            {{-- 2. DATA DIRI PENGHUNI --}}
+            <x-owner.card title="{{ $current ? '2. Data diri penghuni' : '1. Data diri penghuni' }}">
                 <div class="space-y-4 p-5">
                     <label class="block">
                         <span class="{{ $lbl }}">Nama lengkap penghuni 1 <span class="text-red-500">*</span></span>
                         <input name="name" value="{{ old('name', $t->name) }}" required class="{{ $in }}">
                     </label>
 
-                    @if ($current && $current->occupants === 2)
-                        <label class="block">
-                            <span class="{{ $lbl }}">Nama lengkap penghuni 2</span>
-                            <input name="name_2" value="{{ old('name_2', $current->co_occupant_name) }}" class="{{ $in }}">
-                        </label>
-                    @endif
+                    <label class="block" x-show="occ === 2" x-cloak>
+                        <span class="{{ $lbl }}">Nama lengkap penghuni 2</span>
+                        <input name="name_2" value="{{ old('name_2', $current?->co_occupant_name) }}" class="{{ $in }}">
+                    </label>
 
                     <label class="block">
                         <span class="{{ $lbl }}">Nomor WhatsApp <span class="text-red-500">*</span></span>
@@ -98,8 +172,8 @@
                 </div>
             </x-owner.card>
 
-            {{-- 2. KONTAK DARURAT --}}
-            <x-owner.card title="2. Kontak darurat">
+            {{-- 3. KONTAK DARURAT --}}
+            <x-owner.card title="{{ $current ? '3. Kontak darurat' : '2. Kontak darurat' }}">
                 <div class="space-y-4 p-5">
                     <div class="grid gap-4 sm:grid-cols-2">
                         <label class="block">
@@ -125,8 +199,8 @@
                 </div>
             </x-owner.card>
 
-            {{-- 3. ARSIP FOTO KTP & FORMULIR LAMA --}}
-            <x-owner.card title="3. Arsip foto identitas & formulir lama" note="Unggah foto berkas manual agar tersimpan digital di profil penghuni.">
+            {{-- 4. ARSIP FOTO KTP & FORMULIR LAMA --}}
+            <x-owner.card title="{{ $current ? '4. Arsip foto identitas & formulir lama' : '3. Arsip foto identitas & formulir lama' }}" note="Unggah foto berkas manual agar tersimpan digital di profil penghuni.">
                 <div class="space-y-5 p-5">
                     <div>
                         <div class="flex items-center justify-between">

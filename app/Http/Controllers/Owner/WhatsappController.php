@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Owner;
 
 use App\Http\Controllers\Controller;
 use App\Models\MessageLog;
+use App\Models\Rental;
 use App\Support\CurrentProperty;
 use App\Support\Owner\Billing;
 use App\Support\Settings;
@@ -22,10 +23,21 @@ class WhatsappController extends Controller
     {
         $pid = $this->pid();
 
+        $activeCount = Rental::withoutGlobalScopes()
+            ->where('property_id', $pid)
+            ->whereIn('status', ['active', 'pending_checkout'])
+            ->with(['tenant' => fn ($q) => $q->withoutGlobalScopes()])
+            ->get()
+            ->pluck('tenant.phone')
+            ->filter()
+            ->unique()
+            ->count();
+
         return view('owner.whatsapp', [
             'configured' => BotSender::configured(),
             'enabled' => Settings::bool($pid, 'wa_auto'),
             'stages' => AutoMessenger::stages($pid),
+            'activeCount' => $activeCount,
             'logs' => MessageLog::orderByDesc('id')->limit(30)->get(),
         ]);
     }
@@ -58,9 +70,84 @@ class WhatsappController extends Controller
         $body = 'Tes dari Sodentna: pengiriman WhatsApp otomatis berfungsi.';
         $res = $bot->send($phone, $body);
 
-        MessageLog::create(['property_id' => $pid, 'kind' => 'test', 'channel' => 'whatsapp_bot', 'status' => $res->ok ? 'sent' : 'failed',
-            'to_phone' => $phone, 'body' => $body, 'error' => $res->error, 'user_id' => $r->user()->id]);
+        MessageLog::create([
+            'property_id' => $pid,
+            'kind' => 'test',
+            'channel' => 'whatsapp_bot',
+            'status' => $res->ok ? 'sent' : 'failed',
+            'to_phone' => $phone,
+            'body' => $body,
+            'error' => $res->error,
+            'user_id' => $r->user()->id,
+        ]);
 
         return back()->with($res->ok ? 'ok' : 'err', $res->ok ? 'Pesan uji terkirim ke ' . $phone . '. Cek WhatsApp di nomor itu.' : 'Pesan uji gagal: ' . $res->error);
+    }
+
+    public function broadcast(Request $r, BotSender $bot)
+    {
+        $pid = $this->pid();
+
+        if (! BotSender::configured()) {
+            return back()->with('err', 'Bot WhatsApp belum dikonfigurasi.');
+        }
+
+        $d = $r->validate([
+            'title' => ['nullable', 'string', 'max:100'],
+            'message' => ['required', 'string', 'max:1500'],
+        ], [
+            'message.required' => 'Isi pengumuman wajib diisi.',
+        ]);
+
+        $phones = Rental::withoutGlobalScopes()
+            ->where('property_id', $pid)
+            ->whereIn('status', ['active', 'pending_checkout'])
+            ->with(['tenant' => fn ($q) => $q->withoutGlobalScopes()])
+            ->get()
+            ->pluck('tenant.phone')
+            ->filter()
+            ->map(fn ($p) => Billing::phone((string) $p))
+            ->unique()
+            ->values();
+
+        if ($phones->isEmpty()) {
+            return back()->with('err', 'Tidak ada nomor WhatsApp penghuni aktif yang ditemukan.');
+        }
+
+        $body = ($d['title'] ? "*{$d['title']}*\n\n" : '') . trim($d['message']);
+        $sent = 0;
+        $failed = 0;
+
+        foreach ($phones as $idx => $phone) {
+            $res = $bot->send($phone, $body);
+
+            MessageLog::create([
+                'property_id' => $pid,
+                'kind' => 'broadcast',
+                'channel' => 'whatsapp_bot',
+                'status' => $res->ok ? 'sent' : 'failed',
+                'to_phone' => $phone,
+                'body' => $body,
+                'error' => $res->error,
+                'user_id' => $r->user()->id,
+            ]);
+
+            if ($res->ok) {
+                $sent++;
+            } else {
+                $failed++;
+            }
+
+            // Jeda singkat antar pesan biar aman dari rate-limit WA
+            if ($idx < $phones->count() - 1) {
+                sleep(2);
+            }
+        }
+
+        $msg = "Pengumuman berhasil dikirim ke {$sent} penghuni aktif." . ($failed > 0 ? " ({$failed} gagal)" : '');
+
+        return back()
+            ->with('popup_title', 'Pengumuman Terkirim')
+            ->with($sent > 0 ? 'ok' : 'err', $msg);
     }
 }

@@ -12,6 +12,7 @@ $nav = [
     ['maintenance', 'Pemeliharaan'],
     ['inventory', 'Persediaan Barang'],
     ['documents', 'Dokumen & Kuitansi'],
+    ['whatsapp', 'Pengumuman WA'],
     ['settings', 'Pengaturan'],
 ];
 
@@ -87,6 +88,7 @@ $totalAlerts = array_sum($badges);
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.8/dist/cdn.min.js"></script>
     <style>[x-cloak]{display:none!important}</style>
 </head>
+
 <body class="bg-slate-50 font-sans text-slate-800 antialiased" x-data="{ open: false }">
     <div class="flex min-h-screen">
         <aside class="fixed inset-y-0 left-0 z-30 w-64 -translate-x-full bg-navy text-slate-300 transition-transform lg:static lg:translate-x-0"
@@ -138,5 +140,6 @@ $totalAlerts = array_sum($badges);
             </main>
         </div>
     </div>
+    <x-center-popup />
 </body>
 </html>

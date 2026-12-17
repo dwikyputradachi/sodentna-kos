@@ -23,8 +23,12 @@ class AutoMessenger
     public const RETRY_AFTER_MIN = 60;
     public const OVERDUE_WINDOW_DAYS = 3;
     public const RECEIPT_LOOKBACK_DAYS = 3;
-    public const STAGES = ['reminder' => 'Pengingat H-2', 'due' => 'Tagihan jatuh tempo', 'overdue' => 'Pengingat keterlambatan', 'receipt' => 'Kuitansi setelah lunas'];
-
+    public const STAGES = [
+        'reminder' => 'Pengingat H-3',
+        'due' => 'Tagihan jatuh tempo',
+        'overdue' => 'Pengingat keterlambatan',
+        'receipt' => 'Kuitansi setelah lunas',
+    ];
     public function __construct(private BotSender $sender)
     {
     }

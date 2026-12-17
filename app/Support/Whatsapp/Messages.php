@@ -29,3 +29,4 @@ class Messages
             . ' sebesar ' . Fmt::rp($i->total_amount) . ' telah kami terima. Kuitansi ' . $r->number . ': ' . $r->url() . ' Terima kasih.';
     }
 }
+

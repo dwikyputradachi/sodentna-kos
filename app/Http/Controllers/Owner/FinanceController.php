@@ -14,6 +14,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Support\Facades\DB;
+use App\Models\Payment;
 
 class FinanceController extends Controller
 {
@@ -95,5 +97,81 @@ class FinanceController extends Controller
         Settings::set($pid, 'opening_date', Carbon::parse($d['opening_date'])->toDateString());
 
         return back()->with('ok', 'Saldo awal kas disimpan.');
+    }
+    public function updateExpense(Request $r, Expense $expense)
+    {
+        $pid = $this->pid();
+        abort_unless($expense->property_id === $pid && ! $expense->voided_at, 403);
+
+        $d = $r->validate([
+            'spent_on' => ['required', 'date', 'before_or_equal:' . Carbon::today('Asia/Jakarta')->toDateString()],
+            'category' => ['required', Rule::in(Expense::CATEGORIES)],
+            'amount' => ['required', 'integer', 'min:1', 'max:1000000000'],
+            'method' => ['required', 'in:cash,transfer'],
+            'description' => ['nullable', 'string', 'max:200'],
+            'room_id' => ['nullable', Rule::exists('rooms', 'id')->where('property_id', $pid)],
+            'photo' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
+        ]);
+
+        $payload = [
+            'spent_on' => $d['spent_on'],
+            'category' => $d['category'],
+            'amount' => $d['amount'],
+            'method' => $d['method'],
+            'description' => $d['description'] ?? null,
+            'room_id' => $d['room_id'] ?? null,
+        ];
+
+        if ($r->hasFile('photo')) {
+            if ($expense->receipt_path) {
+                Storage::delete($expense->receipt_path);
+            }
+            $payload['receipt_path'] = $r->file('photo')->store('struk');
+        }
+
+        $expense->update($payload);
+
+        return back()->with('ok', 'Data pengeluaran berhasil diperbarui.');
+    }
+
+    public function updatePayment(Request $r, Payment $payment)
+    {
+        $pid = $this->pid();
+        abort_unless($payment->property_id === $pid && ! $payment->voided_at, 403);
+
+        $d = $r->validate([
+            'paid_on' => ['required', 'date', 'before_or_equal:' . Carbon::today('Asia/Jakarta')->toDateString()],
+            'rent_amount' => ['required', 'integer', 'min:0', 'max:1000000000'],
+            'deposit_amount' => ['required', 'integer', 'min:0', 'max:1000000000'],
+            'method' => ['required', 'in:cash,transfer'],
+            'note' => ['nullable', 'string', 'max:200'],
+        ]);
+
+        if (($d['rent_amount'] + $d['deposit_amount']) <= 0) {
+            return back()->with('err', 'Total nominal sewa dan deposit harus lebih dari Rp 0.');
+        }
+
+        DB::transaction(function () use ($payment, $d) {
+            $total = (int) $d['rent_amount'] + (int) $d['deposit_amount'];
+
+            $payment->update([
+                'paid_on' => $d['paid_on'],
+                'rent_amount' => $d['rent_amount'],
+                'deposit_amount' => $d['deposit_amount'],
+                'amount' => $total,
+                'method' => $d['method'],
+                'note' => $d['note'] ?? null,
+            ]);
+
+            if ($payment->invoice) {
+                $payment->invoice->update([
+                    'rent_amount' => $d['rent_amount'],
+                    'deposit_amount' => $d['deposit_amount'],
+                    'total_amount' => $total,
+                ]);
+            }
+        });
+
+        return back()->with('ok', 'Data pembayaran berhasil diperbarui dan saldo kas otomatis disesuaikan.');
     }
 }

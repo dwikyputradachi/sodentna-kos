@@ -22,7 +22,7 @@ class InvoiceState
         return match (true) {
             $days < 0 => ['key' => 'overdue', 'label' => 'Terlambat', 'action' => 'overdue'],
             $days === 0 => ['key' => 'due', 'label' => 'Jatuh Tempo', 'action' => 'due'],
-            $days <= 2 => ['key' => 'h2', 'label' => 'H-2', 'action' => 'reminder'],
+            $days <= 3 => ['key' => 'h3', 'label' => 'H-3', 'action' => 'reminder'],
             default => ['key' => 'later', 'label' => 'Belum Jatuh Tempo', 'action' => null],
         };
     }

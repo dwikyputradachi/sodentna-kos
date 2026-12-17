@@ -46,7 +46,12 @@ class LoginController extends Controller
         RateLimiter::clear($key);
         $r->session()->regenerate();
 
-        return redirect()->intended(Auth::user()->isStaff() ? route('owner.dashboard') : route('tenant.home'));
+        $user = Auth::user();
+        $target = $user->isStaff() ? route('owner.dashboard') : route('tenant.home');
+
+        return redirect()->intended($target)
+            ->with('popup_title', 'Berhasil Masuk')
+            ->with('ok', 'Selamat datang kembali, ' . $user->name . '!');
     }
 
     public function destroy(Request $r)
@@ -55,6 +60,8 @@ class LoginController extends Controller
         $r->session()->invalidate();
         $r->session()->regenerateToken();
 
-        return redirect()->route('login');
+        return redirect()->route('login')
+            ->with('popup_title', 'Berhasil Keluar')
+            ->with('ok', 'Anda telah keluar dari portal.');
     }
 }
