@@ -35,8 +35,29 @@
             x-data="{
                 idFileName: '',
                 formFileName: '',
+                dragId: false,
+                dragForm: false,
                 occ: {{ (int) old('occupants', $current?->occupants ?? 1) }},
-                mode: '{{ old('mode', $current?->mode ?? 'monthly') }}'
+                mode: '{{ old('mode', $current?->mode ?? 'monthly') }}',
+                handleDrop(event, inputRef, type) {
+                    const file = event.dataTransfer.files[0];
+                    if (!file) return;
+                    const allowed = ['image/jpeg', 'image/png', 'application/pdf'];
+                    if (!allowed.includes(file.type)) {
+                        alert('Format file harus JPG, PNG, atau PDF.');
+                        return;
+                    }
+                    const dt = new DataTransfer();
+                    dt.items.add(file);
+                    inputRef.files = dt.files;
+                    if (type === 'id') {
+                        this.idFileName = file.name;
+                        this.dragId = false;
+                    } else {
+                        this.formFileName = file.name;
+                        this.dragForm = false;
+                    }
+                }
             }"
         >
             @csrf
@@ -200,7 +221,7 @@
             </x-owner.card>
 
             {{-- 4. ARSIP FOTO KTP & FORMULIR LAMA --}}
-            <x-owner.card title="{{ $current ? '4. Arsip foto identitas & formulir lama' : '3. Arsip foto identitas & formulir lama' }}" note="Unggah foto berkas manual agar tersimpan digital di profil penghuni.">
+            <x-owner.card title="{{ $current ? '4. Arsip foto identitas & formulir lama' : '3. Arsip foto identitas & formulir lama' }}" note="Unggah foto berkas manual atau tarik & lepas file agar tersimpan digital di profil penghuni.">
                 <div class="space-y-5 p-5">
                     <div>
                         <div class="flex items-center justify-between">
@@ -212,10 +233,23 @@
                             @endif
                         </div>
 
-                        <label class="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-brand/50 bg-brand-50/40 p-4 text-center transition hover:border-brand hover:bg-brand-50/80">
-                            <input type="file" name="id_doc" accept="image/jpeg,image/png,application/pdf" class="sr-only" @change="idFileName = $event.target.files[0] ? $event.target.files[0].name : ''">
-                            <span class="rounded-lg bg-brand px-3.5 py-1.5 text-xs font-semibold text-white" x-text="idFileName ? 'Ganti Foto KTP' : ($t->id_doc_path ? 'Unggah Foto KTP Baru (Ganti)' : 'Pilih Foto KTP / Identitas')"></span>
-                            <span class="mt-1.5 text-xs font-medium" :class="idFileName ? 'text-emerald-700' : 'text-slate-600'" x-text="idFileName ? 'File terpilih: ' + idFileName : '{{ $t->id_doc_path ? 'Sudah ada berkas KTP tersimpan' : 'Belum ada file dipilih' }}'"></span>
+                        <label
+                            @dragover.prevent="dragId = true"
+                            @dragleave.prevent="dragId = false"
+                            @drop.prevent="dragId = false; handleDrop($event, $refs.idInput, 'id')"
+                            :class="dragId ? 'border-brand bg-brand-50 ring-2 ring-brand/20' : 'border-brand/50 bg-brand-50/40 hover:border-brand hover:bg-brand-50/80'"
+                            class="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-4 text-center transition"
+                        >
+                            <input
+                                type="file"
+                                name="id_doc"
+                                x-ref="idInput"
+                                accept="image/jpeg,image/png,application/pdf"
+                                class="sr-only"
+                                @change="idFileName = $event.target.files[0] ? $event.target.files[0].name : ''"
+                            >
+                            <span class="rounded-lg bg-brand px-3.5 py-1.5 text-xs font-semibold text-white" x-text="idFileName ? 'Ganti Foto KTP' : '{{ $t->id_doc_path ? 'Pilih atau Tarik Foto KTP Baru' : 'Pilih atau Tarik Foto KTP' }}'"></span>
+                            <span class="mt-1.5 text-xs font-medium" :class="idFileName ? 'text-emerald-700' : 'text-slate-600'" x-text="idFileName ? 'File terpilih: ' + idFileName : 'Tarik & lepas file ke sini, atau klik untuk memilih'"></span>
                             <span class="mt-0.5 text-[11px] text-slate-400">Format JPG, PNG, atau PDF (maks. 5 MB).</span>
                         </label>
                     </div>
@@ -230,10 +264,23 @@
                             @endif
                         </div>
 
-                        <label class="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50/60 p-4 text-center transition hover:border-brand hover:bg-brand-50/30">
-                            <input type="file" name="legacy_form_doc" accept="image/jpeg,image/png,application/pdf" class="sr-only" @change="formFileName = $event.target.files[0] ? $event.target.files[0].name : ''">
-                            <span class="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-navy" x-text="formFileName ? 'Ganti Scan Formulir' : '{{ $t->legacy_form_path ? 'Unggah Scan Baru (Ganti)' : 'Pilih Foto / Scan Formulir Lama' }}'"></span>
-                            <span class="mt-1.5 text-xs font-medium" :class="formFileName ? 'text-emerald-700' : 'text-slate-600'" x-text="formFileName ? 'File terpilih: ' + formFileName : '{{ $t->legacy_form_path ? 'Sudah ada scan formulir lama tersimpan' : 'Belum ada file dipilih' }}'"></span>
+                        <label
+                            @dragover.prevent="dragForm = true"
+                            @dragleave.prevent="dragForm = false"
+                            @drop.prevent="dragForm = false; handleDrop($event, $refs.formInput, 'form')"
+                            :class="dragForm ? 'border-brand bg-brand-50 ring-2 ring-brand/20' : 'border-slate-300 bg-slate-50/60 hover:border-brand hover:bg-brand-50/30'"
+                            class="mt-2 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-4 text-center transition"
+                        >
+                            <input
+                                type="file"
+                                name="legacy_form_doc"
+                                x-ref="formInput"
+                                accept="image/jpeg,image/png,application/pdf"
+                                class="sr-only"
+                                @change="formFileName = $event.target.files[0] ? $event.target.files[0].name : ''"
+                            >
+                            <span class="rounded-lg border border-slate-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-navy" x-text="formFileName ? 'Ganti Scan Formulir' : '{{ $t->legacy_form_path ? 'Pilih atau Tarik Scan Baru' : 'Pilih atau Tarik Scan Formulir' }}'"></span>
+                            <span class="mt-1.5 text-xs font-medium" :class="formFileName ? 'text-emerald-700' : 'text-slate-600'" x-text="formFileName ? 'File terpilih: ' + formFileName : 'Tarik & lepas file ke sini, atau klik untuk memilih'"></span>
                             <span class="mt-0.5 text-[11px] text-slate-400">Format JPG, PNG, atau PDF (maks. 5 MB).</span>
                         </label>
                     </div>

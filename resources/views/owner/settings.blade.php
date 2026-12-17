@@ -143,8 +143,6 @@
                             </div>
                         @endforeach
                     </div>
-
-                    {{-- SLOT GALERI TAMBAHAN ("MORE" - MAKSIMAL 5 FOTO) --}}
                     @php
                         $morePhotos = $media['more'] ?? [];
                         $maxMoreLimit = $maxMore ?? 5;
