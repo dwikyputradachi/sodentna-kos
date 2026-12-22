@@ -105,8 +105,16 @@ class RegistrationFormTest extends TestCase
     public function test_the_apply_page_shows_the_rules_and_the_signature_pad(): void
     {
         $this->world();
-        $this->get('/pengajuan-sewa')->assertOk()->assertSee('D. Peraturan kos')->assertSee('E. Pernyataan penghuni')->assertSee('Tanda tangan penghuni')->assertSee('Reset tanda tangan')
-            ->assertSee('Saya menyatakan bahwa seluruh data yang saya isi adalah benar');
+        $this->get('/pengajuan-sewa')
+            ->assertOk()
+            ->assertSee('Peraturan Kos & Pernyataan Persetujuan')
+            ->assertSee('Penghuni wajib menyerahkan fotokopi KTP yang masih berlaku.')
+            ->assertSee('Saya menyatakan bahwa seluruh data yang saya isi adalah benar')
+            ->assertSee('name="consent" value="1" required', false)
+            ->assertSee('Tanda Tangan Calon Penghuni')
+            ->assertSee('<canvas', false)
+            ->assertSee('name="signature"', false)
+            ->assertSee('Reset tanda tangan');
     }
 
     public function test_owner_prints_the_form_and_signs_only_after_approval(): void

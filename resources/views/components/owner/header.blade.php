@@ -4,5 +4,5 @@
         <h1 class="text-xl font-semibold text-navy">{{ $title }}</h1>
         @if ($subtitle)<p class="mt-0.5 text-sm text-slate-500">{{ $subtitle }}</p>@endif
     </div>
-    <div class="flex gap-2">{{ $slot }}</div>
+    <div class="flex flex-wrap gap-2">{{ $slot }}</div>
 </div>

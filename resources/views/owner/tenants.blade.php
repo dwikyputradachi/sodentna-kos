@@ -13,7 +13,7 @@
         class="space-y-6"
         x-data="{
             openAddAlumni: false,
-            editAlumni: null
+            editAlumni: {}
         }"
     >
         {{-- Header --}}
@@ -288,11 +288,11 @@
         </div>
 
         {{-- MODAL EDIT RIWAYAT ALUMNI --}}
-        <div x-show="editAlumni !== null" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-            <div @click.outside="editAlumni = null" class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+        <div x-show="!!editAlumni.action" x-cloak class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+            <div @click.outside="editAlumni = {}" class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
                 <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                     <h3 class="text-base font-bold text-navy">Edit Riwayat Alumni</h3>
-                    <button type="button" @click="editAlumni = null" class="text-slate-400 hover:text-slate-600">✕</button>
+                    <button type="button" @click="editAlumni = {}" class="text-slate-400 hover:text-slate-600">✕</button>
                 </div>
 
                 <form method="POST" :action="editAlumni?.action" class="mt-4 space-y-4">
@@ -330,7 +330,7 @@
                     </div>
 
                     <div class="flex justify-end gap-2 pt-2">
-                        <button type="button" @click="editAlumni = null" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+                        <button type="button" @click="editAlumni = {}" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50">
                             Batal
                         </button>
                         <button class="rounded-lg bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-700">

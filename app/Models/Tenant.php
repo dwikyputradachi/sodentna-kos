@@ -12,7 +12,7 @@ class Tenant extends Model
     use BelongsToProperty;
 
     protected $fillable = ['property_id', 'user_id', 'name', 'phone', 'birth_place', 'birth_date', 'address', 'id_number', 'job', 'institution',
-        'emergency_name', 'emergency_relation', 'emergency_phone', 'emergency_address', 'id_doc_path', 'status', 'religion'];
+        'emergency_name', 'emergency_relation', 'emergency_phone', 'emergency_address', 'id_doc_path', 'legacy_form_path', 'status', 'religion'];
 
     protected $hidden = ['id_number'];
 
@@ -28,10 +28,16 @@ class Tenant extends Model
 
     public function maskedId(): string
     {
-        $v = (string) $this->id_number;
-        if ($v === '') return '—';
+        $v = trim((string) $this->id_number);
+        $len = mb_strlen($v);
 
-        return strlen($v) > 6 ? substr($v, 0, 4) . str_repeat('•', strlen($v) - 8) . substr($v, -4) : str_repeat('•', strlen($v));
+        if ($len === 0) {
+            return '—';
+        }
+
+        return $len > 8
+            ? mb_substr($v, 0, 4) . str_repeat('•', $len - 8) . mb_substr($v, -4)
+            : str_repeat('•', $len);
     }
 
     public function user(): BelongsTo

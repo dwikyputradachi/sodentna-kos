@@ -10,7 +10,7 @@
 @endphp
 
 <x-owner.layout title="Keuangan" active="finance">
-    <x-owner.header title="Keuangan" :subtitle="'Saldo awal: ' . Fmt::rp($st['opening'])">
+    <x-owner.header title="Buku Kas" :subtitle="'Saldo awal: ' . Fmt::rp($st['opening'])">
         <a
             href="{{ route('owner.reports', request()->only(['bulan', 'tahun'])) }}"
             class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
@@ -83,7 +83,7 @@
 
     {{-- Form Pengeluaran & Saldo Awal --}}
     <div class="grid gap-4 lg:grid-cols-2">
-        <details class="group rounded-xl border border-slate-200 bg-white shadow-sm" @if (session('open_form') || $errors->any()) open @endif>
+        <details id="pengeluaran" class="group rounded-xl border border-slate-200 bg-white shadow-sm" @if (request()->query('catat') === 'biaya' || session('open_form') || $errors->any()) open @endif>
             <summary class="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-navy hover:bg-slate-50/70">
                 <span>+ Catat Pengeluaran</span>
                 <span class="text-xs font-normal text-slate-400 group-open:hidden">Buka</span>

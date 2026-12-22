@@ -1,18 +1,37 @@
 @php
-    use App\Models\Room;
     use App\Support\Owner\Fmt;
 
     $in = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 transition focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20';
     $lbl = 'mb-1.5 block text-xs font-semibold text-slate-700';
     $totalRooms = collect($counts)->sum();
+    $leaving = request()->query('tugas') === 'keluar';
+    $floorPlan = !$leaving && request()->query('tampilan') === 'denah';
 @endphp
 
 <x-owner.layout title="Kamar & Lantai" active="rooms">
-    <div class="space-y-6">
-        {{-- Header & Tombol Aksi --}}
+    <div class="space-y-4">
+        <h1 class="text-xl font-semibold text-navy">Kamar &amp; Lantai</h1>
+        <div id="daftar-kamar" class="room-tabs">
+            <nav aria-label="Pilihan tampilan kamar" class="flex items-stretch gap-1 rounded-xl bg-slate-200/70 p-1 text-sm font-semibold sm:w-fit">
+                @foreach (['daftar' => 'Denah kamar', 'keluar' => 'Penghuni keluar', 'denah' => 'Atur kamar'] as $key => $name)
+                    @php
+                        $selected = ($leaving ? 'keluar' : ($floorPlan ? 'denah' : 'daftar')) === $key;
+                        $params = match ($key) {
+                            'keluar' => ['tugas' => 'keluar'],
+                            'denah' => ['tampilan' => 'denah'],
+                            default => [],
+                        };
+                    @endphp
+                    <a href="{{ route('owner.rooms', $params) }}" @if ($selected) aria-current="page" @endif
+                       class="flex flex-1 items-center justify-center rounded-lg px-1 py-2 text-center sm:flex-none sm:px-5 {{ $selected ? 'bg-navy text-white' : 'text-slate-600 hover:bg-white hover:text-navy' }}">{{ $name }}</a>
+                @endforeach
+            </nav>
+        </div>
+        @if ($floorPlan || session('ok') || $errors->any())
         <div x-data="{ f: null }" class="space-y-4">
-            <div class="flex flex-col justify-between gap-4 lg:flex-row lg:items-end">
-                <x-owner.header title="Kamar & Lantai" subtitle="Kelola denah kamar per lantai, status ketersediaan, dan tarif sewa." />
+            @if ($floorPlan)
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <h2 class="font-semibold text-navy">Atur kamar &amp; tarif · {{ $totalRooms }} kamar</h2>
 
                 <div class="flex flex-wrap items-center gap-2">
                     @foreach ([
@@ -34,6 +53,7 @@
                 </div>
             </div>
 
+            @endif
             {{-- Notifikasi --}}
             @if (session('ok'))
                 <div class="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
@@ -52,6 +72,7 @@
                 </div>
             @endif
 
+            @if ($floorPlan)
             {{-- Form 1: Tambah Lantai --}}
             <div x-show="f === 'floor'" x-cloak>
                 <x-owner.card title="Tambah lantai baru">
@@ -115,19 +136,15 @@
                     @include('owner._type-form', ['action' => route('owner.types.store')])
                 </x-owner.card>
             </div>
+            @endif
         </div>
+        @endif
 
-        {{-- Ringkasan Jumlah Kamar Per Status --}}
-        <div class="flex flex-wrap items-center gap-2.5 rounded-xl border border-slate-200 bg-white px-4 py-3">
-            <span class="mr-1 text-xs font-semibold text-navy">Total {{ $totalRooms }} Kamar:</span>
-            @foreach (Room::STATUSES as $k => $label)
-                <div class="inline-flex items-center gap-1.5 rounded-lg bg-slate-50 px-2.5 py-1">
-                    <x-owner.badge :label="$label" />
-                    <span class="text-xs font-bold text-navy tabular-nums">{{ $counts[$k] ?? 0 }}</span>
-                </div>
-            @endforeach
-        </div>
+        @unless ($floorPlan)
+            @include('owner._room-list')
+        @endunless
 
+        @if ($floorPlan)
         {{-- Denah Kamar Per Lantai --}}
         <div class="space-y-5">
             @forelse ($floors as $fl)
@@ -226,7 +243,7 @@
                                         </div>
                                     </div>
 
-                                    <div class="relative z-10 mt-3 pt-1 pointer-events-none">
+                                    <div class="relative z-10 mt-3 pt-1 pointer-events-none [&>span]:max-w-full [&>span]:whitespace-normal">
                                         <x-owner.badge :label="$r->statusLabel()" />
                                     </div>
                                 </div>
@@ -283,5 +300,6 @@
                 @endforelse
             </div>
         </x-owner.card>
+        @endif
     </div>
 </x-owner.layout>

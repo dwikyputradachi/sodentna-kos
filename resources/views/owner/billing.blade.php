@@ -2,6 +2,16 @@
     use App\Support\Owner\Billing;
     use App\Support\Owner\Fmt;
 
+    // Keep the existing search, tab totals and payment endpoints.
+    $windows = ['overdue' => 'Terlambat', 'due' => 'Jatuh tempo hari ini', 'h3' => 'Jatuh tempo 1–3 hari lagi'];
+    $window = request()->string('waktu')->toString();
+    $selectedId = request()->integer('pilih');
+    if ($tab === 'perhatian' && isset($windows[$window])) {
+        $rows = $rows->where('s.key', $window);
+    } elseif ($selectedId && $tab === 'semua') {
+        $rows = $rows->where('i.id', $selectedId);
+    }
+
     $tabs = [
         'perhatian' => 'Perlu perhatian',
         'belum' => 'Belum jatuh tempo',
@@ -40,6 +50,23 @@
             </div>
         @endif
 
+        <style>
+            @media (max-width: 1279px) {
+                #daftar-tagihan, #daftar-tagihan tbody {display:block}
+                #daftar-tagihan thead {display:none}
+                #daftar-tagihan tr {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:.5rem}
+                #daftar-tagihan td {padding:.6rem;text-align:left;white-space:normal;overflow-wrap:anywhere}
+                #daftar-tagihan td[data-label]::before {content:attr(data-label);display:block;font-size:.85rem;color:#475569;margin-bottom:.25rem}
+                #daftar-tagihan td:last-child {grid-column:1/-1}
+                #daftar-tagihan td:last-child > div {width:100%}
+            }
+        </style>
+        @if ($selectedId || $q !== '')
+            <div class="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-brand-50 p-3 text-sm">
+                <span>Ringkasan sesuai pencarian. Periksa nama, kamar dan periode sebelum mencatat pembayaran.</span>
+                <a class="font-semibold text-brand-700 underline" href="{{ route('owner.billing', ['tab' => 'semua']) }}">Lihat semua tagihan</a>
+            </div>
+        @endif
         {{-- 1. RINGKASAN KEUANGAN PENAGIHAN (4 KPI CARDS) --}}
         <div class="grid grid-cols-2 gap-3.5 lg:grid-cols-4">
             <div class="rounded-xl border border-slate-200 bg-white p-4">
@@ -64,7 +91,7 @@
         </div>
 
         {{-- 2. BAR TAB & PENCARIAN --}}
-        <div class="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 lg:flex-row lg:items-center">
+        <div id="cari-tagihan" class="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5 2xl:flex-row 2xl:items-center">
             {{-- Tab Status --}}
             <div class="flex flex-wrap gap-1.5 text-xs">
                 @foreach ($tabs as $k => $l)
@@ -102,10 +129,16 @@
             </form>
         </div>
 
+        @if ($tab === 'perhatian' && isset($windows[$window]))
+            <div class="flex flex-wrap justify-between gap-2 rounded-lg bg-amber-50 p-3 text-sm">
+                <b>{{ $windows[$window] }} ({{ $rows->count() }})</b>
+                <a href="{{ route('owner.billing') }}" class="font-semibold underline">Tampilkan semua yang perlu perhatian</a>
+            </div>
+        @endif
         {{-- 3. TABEL TAGIHAN & PEMBAYARAN --}}
         <x-owner.card>
             <div class="overflow-x-auto">
-                <table class="w-full text-sm">
+                <table id="daftar-tagihan" class="w-full text-sm">
                     <thead class="border-b border-slate-200/80 bg-slate-50/80 text-xs text-slate-500">
                         <tr>
                             <th class="px-4 py-3 text-left font-semibold">Tagihan</th>
@@ -124,29 +157,29 @@
                                 $s = $row['s'];
                                 $logs = $last[$i->id] ?? collect();
                             @endphp
-                            <tr class="align-top transition hover:bg-slate-50/60">
+                            <tr id="tagihan-{{ $i->id }}" class="align-top transition hover:bg-slate-50/60 target:bg-teal-50/50">
                                 {{-- Nomor & Periode Tagihan --}}
-                                <td class="whitespace-nowrap px-4 py-3.5">
+                                <td data-label="Tagihan" class="whitespace-nowrap px-4 py-3.5">
                                     <div class="font-mono text-xs font-semibold text-navy">{{ $i->number }}</div>
                                     <div class="mt-0.5 text-xs text-slate-500">{{ $i->periodLabel() }}</div>
                                 </td>
 
                                 {{-- Nama Penghuni --}}
-                                <td class="px-4 py-3.5">
+                                <td data-label="Penghuni" class="px-4 py-3.5">
                                     <a href="{{ route('owner.tenants.show', $i->rental->tenant_id) }}" class="font-semibold text-navy transition hover:text-brand-700 hover:underline">
                                         {{ $i->rental->tenant->name }}
                                     </a>
                                 </td>
 
                                 {{-- Nomor Kamar --}}
-                                <td class="whitespace-nowrap px-4 py-3.5">
+                                <td data-label="Kamar" class="whitespace-nowrap px-4 py-3.5">
                                     <span class="inline-flex items-center rounded-md border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-xs font-bold text-navy">
                                         {{ $i->rental->room->code }}
                                     </span>
                                 </td>
 
                                 {{-- Nominal --}}
-                                <td class="whitespace-nowrap px-4 py-3.5 text-right">
+                                <td data-label="Jumlah" class="whitespace-nowrap px-4 py-3.5 text-right">
                                     <div class="font-bold text-navy tabular-nums">{{ Fmt::rp($i->total_amount) }}</div>
                                     @if ($i->deposit_amount > 0)
                                         <div class="mt-0.5 text-[11px] text-slate-400">Termasuk deposit {{ Fmt::rp($i->deposit_amount) }}</div>
@@ -154,12 +187,12 @@
                                 </td>
 
                                 {{-- Jatuh Tempo --}}
-                                <td class="whitespace-nowrap px-4 py-3.5 text-xs text-slate-600">
+                                <td data-label="Jatuh tempo" class="whitespace-nowrap px-4 py-3.5 text-xs text-slate-600">
                                     {{ Fmt::date($i->due_date) }}
                                 </td>
 
                                 {{-- Status --}}
-                                <td class="whitespace-nowrap px-4 py-3.5">
+                                <td data-label="Status" class="whitespace-nowrap px-4 py-3.5">
                                     <x-owner.badge :label="$s['label']" />
                                 </td>
 
@@ -183,11 +216,11 @@
 
                                         {{-- JIKA BELUM LUNAS: Catat Pembayaran & Batalkan Tagihan --}}
                                         @if ($i->status === 'unpaid')
-                                            <details class="w-full rounded-lg border border-slate-200 bg-white shadow-2xs">
-                                                <summary class="cursor-pointer px-3 py-1.5 text-xs font-semibold text-navy hover:bg-slate-50">
+                                            <details @if ($selectedId === (int) $i->id) open @endif class="w-full rounded-lg border border-slate-200 bg-white shadow-2xs">
+                                                <summary class="cursor-pointer px-3 py-3 text-xs font-semibold text-navy hover:bg-slate-50">
                                                     + Catat Pembayaran
                                                 </summary>
-                                                <form method="POST" action="{{ route('owner.billing.pay', $i) }}" onsubmit="return confirm('Catat pembayaran {{ Fmt::rp($i->total_amount) }} dari {{ $i->rental->tenant->name }}?')" class="space-y-2.5 border-t border-slate-100 bg-slate-50/50 p-3">
+                                                <form method="POST" action="{{ route('owner.billing.pay', $i) }}" data-konfirmasi="Catat pembayaran {{ Fmt::rp($i->total_amount) }} dari {{ $i->rental->tenant->name }}, kamar {{ $i->rental->room->code }} untuk {{ $i->periodLabel() }}?" onsubmit="return confirm(this.dataset.konfirmasi)" class="space-y-2.5 border-t border-slate-100 bg-slate-50/50 p-3">
                                                     @csrf
                                                     <div>
                                                         <label class="mb-1 block text-[11px] font-semibold text-slate-600">Tanggal bayar</label>

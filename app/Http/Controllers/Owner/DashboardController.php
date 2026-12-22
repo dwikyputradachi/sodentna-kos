@@ -57,9 +57,9 @@ class DashboardController extends Controller
 
         return view('owner.dashboard', [
             'queue' => [
-                ['H-2 belum bayar', $count('h2'), 'yellow', route('owner.billing')],
-                ['Jatuh tempo hari ini', $count('due'), 'yellow', route('owner.billing')],
-                ['Terlambat', $count('overdue'), 'red', route('owner.billing')],
+                ['Jatuh tempo 1–3 hari lagi', $count('h3'), 'yellow', route('owner.billing', ['waktu' => 'h3'])],
+                ['Jatuh tempo hari ini', $count('due'), 'yellow', route('owner.billing', ['waktu' => 'due'])],
+                ['Terlambat', $count('overdue'), 'red', route('owner.billing', ['waktu' => 'overdue'])],
                 ['Pengajuan sewa baru', RentalApplication::where('status', 'pending')->count(), 'gray', route('owner.applications')],
                 ['Daftar tunggu', WaitingListEntry::where('status', 'waiting')->count(), 'gray', route('owner.waitlist')],
                 ['Perbaikan terbuka', MaintenanceRecord::whereIn('status', ['reported', 'in_progress'])->count(), 'yellow', route('owner.maintenance')],

@@ -98,8 +98,15 @@ class BillingTest extends TestCase
         $r = $this->rental($p, $room);
 
         $this->assertSame('Belum Jatuh Tempo', InvoiceState::of($this->invoice($r, 5))['label']);
-        $this->assertSame('H-2', InvoiceState::of($this->invoice($r, 2))['label']);
-        $this->assertSame('H-2', InvoiceState::of($this->invoice($r, 1))['label']);
+        $outside = InvoiceState::of($this->invoice($r, 4));
+        $this->assertSame('later', $outside['key']);
+        $this->assertNull($outside['action']);
+        foreach ([3, 2, 1] as $days) {
+            $state = InvoiceState::of($this->invoice($r, $days));
+            $this->assertSame('h3', $state['key']);
+            $this->assertSame('H-3', $state['label']);
+            $this->assertSame('reminder', $state['action']);
+        }
         $this->assertSame('reminder', InvoiceState::of($this->invoice($r, 2, ['kind' => 'daily']))['action']);
         $this->assertSame('Jatuh Tempo', InvoiceState::of($this->invoice($r, 0))['label']);
         $this->assertSame('Terlambat', InvoiceState::of($this->invoice($r, -3))['label']);
@@ -209,7 +216,13 @@ class BillingTest extends TestCase
         $due = Carbon::today('Asia/Jakarta')->addDays(2);
         $this->rental($p, $room, 'Alma', '6281300000101', ['next_due_date' => $due->toDateString(), 'billing_anchor_day' => $due->day]);
 
-        $this->actingAs($owner)->get(route('owner.billing'))->assertOk()->assertSee('H-2')->assertSee('Kirim Pengingat')->assertSee('Catat pembayaran');
+        $this->actingAs($owner)->get(route('owner.billing'))
+            ->assertOk()
+            ->assertSee('Alma')
+            ->assertSee('Dalam 1–3 hari')
+            ->assertSee('Kirim Pengingat')
+            ->assertSee('Catat Pembayaran')
+            ->assertSee('Simpan Pembayaran');
         $this->assertDatabaseCount('invoices', 1);
     }
 

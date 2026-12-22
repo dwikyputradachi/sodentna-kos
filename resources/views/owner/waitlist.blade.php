@@ -1,6 +1,6 @@
 @php use App\Support\Owner\Fmt; @endphp
-<x-owner.layout title="Daftar Tunggu" active="applications">
-    <x-owner.header title="Daftar Tunggu" subtitle="Calon penghuni yang menunggu kamar kosong, urut siapa mendaftar lebih dulu." />
+<x-owner.layout title="Daftar Tunggu" active="waitlist">
+    <x-owner.header title="Daftar Tunggu" subtitle="Nomor antrean dihitung per tipe kamar. Daftar memuat hingga 200 pendaftaran terbaru." />
 
     @if (session('ok'))<div class="rounded-md bg-emerald-50 p-3 text-sm text-emerald-700">{{ session('ok') }}</div>@endif
 
@@ -31,7 +31,7 @@
                                 @if (in_array($e->status, ['waiting', 'offered']))
                                     <form method="POST" action="{{ route('owner.waitlist.status', $e) }}" onsubmit="return confirm('Batalkan antrean ini?')">@csrf<input type="hidden" name="status" value="cancelled"><button class="rounded-md border border-red-200 px-2.5 py-1 text-xs text-red-700">Batalkan</button></form>
                                 @endif
-                                <form method="POST" action="{{ route('owner.waitlist.destroy', $e) }}" onsubmit="return confirm('Hapus data daftar tunggu {{ $e->name }} secara permanen?')">
+                                <form method="POST" action="{{ route('owner.waitlist.destroy', $e) }}" data-konfirmasi="Hapus data daftar tunggu {{ $e->name }} secara permanen?" onsubmit="return confirm(this.dataset.konfirmasi)">
                                     @csrf
                                     @method('DELETE')
                                     <button class="rounded-md border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-medium text-red-700 hover:bg-red-100">Hapus</button>

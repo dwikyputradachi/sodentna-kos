@@ -221,11 +221,18 @@ class FinanceTest extends TestCase
     public function test_dashboard_uses_real_numbers(): void
     {
         [$p, $owner, $r] = $this->world();
-        $this->inv($r, '2026-11-17');                                   // 3 days late
-        $this->inv($r, '2026-11-22');                                   // H-2
+        $late = $this->inv($r, '2026-11-17');
+        $upcoming = $this->inv($r, '2026-11-22');
         $this->pay($this->inv($r, '2026-11-05'), '2026-11-05', $owner);
 
-        $this->actingAs($owner)->get(route('owner.dashboard'))->assertOk()->assertSee('Perlu ditagih')->assertSee('Alma Rikhafinata')->assertSee('Terlambat')->assertSee('H-2')
+        $this->actingAs($owner)->get(route('owner.dashboard'))
+            ->assertOk()
+            ->assertSee('Tagihan yang perlu perhatian')
+            ->assertSee('Alma Rikhafinata')
+            ->assertSee('Terlambat')
+            ->assertSee('Dalam 1–3 hari')
+            ->assertSee('#tagihan-'.$late->id)
+            ->assertSee('#tagihan-'.$upcoming->id)
             ->assertSee('Rp 1.500.000');
     }
 

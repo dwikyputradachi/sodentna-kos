@@ -4,7 +4,7 @@
     @if (session('ok'))<div class="rounded-md bg-emerald-50 p-3 text-sm text-emerald-700">{{ session('ok') }}</div>@endif
     @if (session('err'))<div class="rounded-md bg-red-50 p-3 text-sm text-red-700">{{ session('err') }}</div>@endif
 
-    <div class="grid grid-cols-3 gap-3">
+    <div class="grid gap-3 md:grid-cols-3">
         <x-owner.stat label="Deposit ditahan" :value="Fmt::rp($held)" hint="Belum diselesaikan" />
         <x-owner.stat label="Dikembalikan bulan ini" :value="Fmt::rp($refunded)" />
         <x-owner.stat label="Potongan kerusakan bulan ini" :value="Fmt::rp($deducted)" />

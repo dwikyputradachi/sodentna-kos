@@ -21,6 +21,15 @@
             </div>
         </div>
 
+        @if ($draft)
+            <nav aria-label="Langkah keluar kamar" class="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-white p-3 text-sm font-semibold text-brand-700 lg:grid-cols-4">
+                @foreach (['periksa' => 'Periksa kamar', 'kerusakan' => 'Cek kerusakan', 'hitung' => 'Cek deposit', 'selesai' => 'Selesaikan'] as $id => $step)
+                    <a href="#{{ $id }}" class="flex min-h-11 items-center gap-2 rounded-lg px-2 hover:bg-brand-50">
+                        <span class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-50">{{ $loop->iteration }}</span>{{ $step }}
+                    </a>
+                @endforeach
+            </nav>
+        @endif
         @if (session('ok'))
             <div class="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
                 <svg class="h-4 w-4 shrink-0 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
@@ -43,7 +52,7 @@
             <div class="space-y-6 lg:col-span-7">
                 @if ($draft)
                     {{-- 1. PEMERIKSAAN KAMAR --}}
-                    <x-owner.card title="1. Pemeriksaan fisik kamar">
+                    <x-owner.card id="periksa" title="1. Pemeriksaan fisik kamar">
                         <form method="POST" action="{{ route('owner.checkout.inspection', $c) }}" enctype="multipart/form-data" class="space-y-4 p-5 text-sm">
                             @csrf
                             @method('PUT')
@@ -83,7 +92,7 @@
                     </x-owner.card>
 
                     {{-- 2. KERUSAKAN YANG DIBEBANKAN --}}
-                    <x-owner.card title="2. Kerusakan yang dibebankan ke penghuni" note="Hanya kerusakan akibat kelalaian penghuni (bukan keausan pemakaian wajar).">
+                    <x-owner.card id="kerusakan" title="2. Kerusakan yang dibebankan ke penghuni" note="Hanya kerusakan akibat kelalaian penghuni (bukan keausan pemakaian wajar).">
                         <div class="divide-y divide-slate-100">
                             @forelse ($c->damages as $dm)
                                 <div class="flex items-center justify-between gap-3 px-5 py-3 text-sm">
@@ -141,19 +150,25 @@
                     </x-owner.card>
 
                     {{-- 4. SELESAIKAN PROSES KELUAR --}}
-                    <x-owner.card title="4. Selesaikan proses keluar & buat kuitansi">
+                    <x-owner.card id="selesai" title="4. Selesaikan proses keluar & buat kuitansi">
+                        @unless ($ended)
+                            <div class="mx-5 mt-4 space-y-2 rounded-lg bg-slate-50 p-4 text-sm">
+                                <p>Isi tanggal serah terima kunci meskipun berbeda dari tanggal jatuh tempo. Tagihan yang belum dibayar dan jatuh tempo setelah tanggal keluar akan dibatalkan.</p>
+                                <p>Periksa sisa sewa sesuai kesepakatan. Perhitungan deposit di sini hanya memotong biaya kerusakan.</p>
+                            </div>
+                        @endunless
                         @if ($arrears->isNotEmpty())
                             <div class="mx-5 mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800">
                                 <div class="font-semibold">Perhatian: Ada tagihan sewa belum dibayar hingga tanggal keluar</div>
                                 <ul class="mt-1.5 list-disc space-y-0.5 pl-4">
                                     @foreach ($arrears as $iv)
-                                        <li>{{ $iv->number }} · {{ $iv->periodLabel() }} · <strong class="font-semibold">{{ Fmt::rp($iv->total_amount) }}</strong></li>
+                                        <li><a class="underline" href="{{ route('owner.billing', ['tab' => 'semua', 'q' => $iv->number, 'pilih' => $iv->id]) }}#tagihan-{{ $iv->id }}">{{ $iv->number }} · {{ $iv->periodLabel() }} · {{ Fmt::rp($iv->total_amount) }}</a></li>
                                     @endforeach
                                 </ul>
                             </div>
                         @endif
 
-                        <form method="POST" action="{{ route('owner.checkout.finalize', $c) }}" onsubmit="return confirm('Selesaikan proses keluar? Status penghuni akan menjadi alumni dan kuitansi pengembalian deposit dibuat.')" class="space-y-4 p-5 text-sm">
+                        <form method="POST" action="{{ route('owner.checkout.finalize', $c) }}" data-konfirmasi="Selesaikan proses untuk {{ $rental->tenant->name }}, kamar {{ $rental->room->code }}? Deposit dikembalikan {{ Fmt::rp($calc['refund']) }}. Setelah disimpan, penyelesaian ini tidak dapat diubah." onsubmit="return confirm(this.dataset.konfirmasi)" class="space-y-4 p-5 text-sm">
                             @csrf
                             <div class="grid gap-4 sm:grid-cols-2">
                                 @unless ($ended)
@@ -165,7 +180,7 @@
                                         <span class="{{ $lbl }}">Status kamar setelahnya</span>
                                         <select name="room_status" class="{{ $in }}">
                                             <option value="available">Tersedia (siap huni)</option>
-                                            <option value="maintenance">Dalam Perbaikan</option>
+                                            <option value="maintenance" @selected(old('room_status') === 'maintenance')>Dalam Perbaikan</option>
                                         </select>
                                     </label>
                                 @else
@@ -186,7 +201,7 @@
                                         <span class="{{ $lbl }}">Metode pengembalian</span>
                                         <select name="method" class="{{ $in }}">
                                             <option value="cash">Tunai</option>
-                                            <option value="transfer">Transfer Bank</option>
+                                            <option value="transfer" @selected(old('method') === 'transfer')>Transfer Bank</option>
                                         </select>
                                     </label>
                                 @endif
@@ -200,6 +215,7 @@
                             @endif
 
                             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
+                                <strong class="text-base text-navy">Pengembalian {{ Fmt::rp($calc['refund']) }} untuk {{ $rental->tenant->name }}</strong>
                                 <button class="rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-2xs transition hover:bg-brand-700">Selesaikan &amp; Buat Kuitansi</button>
                             </div>
                         </form>
@@ -212,6 +228,20 @@
 
                 @elseif ($s)
                     {{-- JIKA SUDAH SELESAI: KARTU KUITANSI PENGEMBALIAN DEPOSIT --}}
+                    <x-owner.card title="Langkah berikutnya">
+                        <div class="space-y-3 p-5 text-sm">
+                            <p>Kamar {{ $rental->room->code }} saat ini <strong>{{ $rental->room->statusLabel() }}</strong>. Riwayat penyewa lama tetap tersimpan.</p>
+                            @if ($rental->room->status === 'available')
+                                <p>Periksa pengajuan dan pesanan lebih dahulu. Jika pengganti belum terdaftar dan kamar siap, tambahkan penghuni baru.</p>
+                                <div class="flex flex-wrap gap-2">
+                                    <a class="inline-flex items-center rounded-lg border px-3 font-semibold text-navy" href="{{ route('owner.applications') }}">Pengajuan Sewa</a>
+                                    <a class="inline-flex items-center rounded-lg border px-3 font-semibold text-navy" href="{{ route('owner.tenants', ['tab'=>'dipesan']) }}">Cek pesanan</a>
+                                    <a class="inline-flex items-center rounded-lg bg-brand-700 px-3 font-semibold text-white" href="{{ route('owner.tenants.create', ['kamar' => $rental->room_id]) }}">Tambah penghuni baru</a>
+                                </div>
+                            @endif
+                            <a class="inline-block font-semibold text-brand-700 underline" href="{{ route('owner.rooms.show', $rental->room_id) }}">Lihat kondisi kamar</a>
+                        </div>
+                    </x-owner.card>
                     <x-owner.card title="Kuitansi pengembalian deposit">
                         <div class="space-y-4 p-5 text-sm">
                             <div class="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/60 p-4">
@@ -250,7 +280,7 @@
             {{-- KOLOM KANAN (STICKY): 3. RINGKASAN PERHITUNGAN DEPOSIT --}}
             <div class="lg:col-span-5">
                 <div class="lg:sticky lg:top-24">
-                    <x-owner.card :title="($draft ? '3. ' : '') . 'Perhitungan deposit'">
+                    <x-owner.card id="hitung" :title="($draft ? '3. ' : '') . 'Perhitungan deposit'">
                         <dl class="space-y-3 p-5 text-sm">
                             <div class="flex items-center justify-between">
                                 <dt class="text-slate-500">Deposit awal diterima</dt>

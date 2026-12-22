@@ -24,9 +24,15 @@ class RoomController extends Controller
 
     public function index()
     {
-        $this->pid();
+        $pid = $this->pid();
+        $currentRentals = Rental::where('property_id', $pid)
+            ->whereIn('status', ['active', 'pending_checkout', 'reserved'])
+            ->with(['tenant:id,name', 'invoices' => fn ($query) => $query
+                ->where('status', 'unpaid')->orderBy('due_date')->orderBy('id')])
+            ->get()->groupBy('room_id');
 
         return view('owner.rooms', [
+            'currentRentals' => $currentRentals,
             'floors' => Floor::with('rooms.type')->orderBy('sort_order')->get(),
             'types' => RoomType::withCount('rooms')->orderBy('name')->get(),
             'counts' => Room::select('status', DB::raw('count(*) as n'))->groupBy('status')->pluck('n', 'status'),

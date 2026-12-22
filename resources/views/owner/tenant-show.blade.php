@@ -34,6 +34,9 @@
             <div class="mt-2">
                 <x-owner.header :title="$t->name" :subtitle="$current ? 'Kamar ' . $current->room->code . ' · ' . $current->room->floor->name : 'Alumni'">
                     <x-owner.badge :label="$current ? $current->statusLabel() : 'Alumni'" />
+                    @if ($current && in_array($current->status, ['active', 'pending_checkout'], true))
+                        <a href="#keluar" class="inline-flex items-center rounded-lg border border-amber-300 bg-amber-50 px-3 text-sm font-semibold text-amber-900">Penghuni keluar</a>
+                    @endif
                     <a href="https://wa.me/{{ Billing::phone($t->phone) }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-navy transition hover:border-brand hover:bg-slate-50">
                         <span>Chat WhatsApp</span>
                     </a>
@@ -188,7 +191,7 @@
         </x-owner.card>
 
         {{-- 3. TAGIHAN & RIWAYAT PEMBAYARAN --}}
-        <x-owner.card title="Tagihan & riwayat pembayaran" note="Seluruh riwayat tagihan sewa penghuni beserta tautan kuitansi resmi.">
+        <x-owner.card id="tagihan" title="Tagihan & riwayat pembayaran" note="Seluruh riwayat tagihan sewa penghuni beserta tautan kuitansi resmi.">
             <div class="overflow-x-auto">
                 <table class="w-full text-sm">
                     <thead class="border-b border-slate-200/80 bg-slate-50/80 text-xs text-slate-500">
@@ -218,7 +221,9 @@
                                     <x-owner.badge :label="$st['label']" />
                                 </td>
                                 <td class="px-4 py-3 text-xs text-slate-600">
-                                    @if ($iv->payment)
+                                    @if ($iv->status === 'unpaid')
+                                        <a class="font-semibold text-brand-700 underline" href="{{ route('owner.billing', ['tab' => 'semua', 'q' => $iv->number, 'pilih' => $iv->id]) }}#tagihan-{{ $iv->id }}">Buka tagihan</a>
+                                    @elseif ($iv->payment)
                                         <span>{{ Fmt::date($iv->payment->paid_on) }} · {{ $iv->payment->methodLabel() }}</span>
                                         @if ($iv->payment->receipt)
                                             · <a href="{{ $iv->payment->receipt->url() }}" target="_blank" rel="noopener noreferrer" class="font-mono font-semibold text-brand-700 hover:underline">{{ $iv->payment->receipt->number }}</a>
@@ -287,8 +292,14 @@
 
         {{-- 5. PROSES KELUAR KAMAR & DEPOSIT --}}
         @if ($current)
-            <x-owner.card title="Keluar kamar & penyelesaian deposit" note="Pemeriksaan fisik kamar, potongan kerusakan (jika ada), dan cetak kuitansi pengembalian deposit.">
+            <x-owner.card id="keluar" title="Keluar kamar & penyelesaian deposit" note="Pemeriksaan fisik kamar, potongan kerusakan (jika ada), dan cetak kuitansi pengembalian deposit.">
                 <div class="space-y-4 p-5 text-sm">
+                    <div class="space-y-2 rounded-lg bg-slate-50 p-4 text-slate-700">
+                        <p class="font-semibold text-navy">{{ $t->name }} · Kamar {{ $current->room->code }} · Deposit {{ Fmt::rp($current->deposit_amount) }}</p>
+                        <p>Jika hanya pendamping yang keluar dan penyewa utama tetap tinggal, <a class="font-semibold text-brand-700 underline" href="{{ route('owner.tenants.edit', $t) }}">ubah jumlah penghuni</a>. Jangan akhiri sewanya.</p>
+                        <p>Jika penyewa utama berganti, selesaikan sewa lama atas nama semula. Pastikan penerima deposit sudah disepakati.</p>
+                        <a href="#tagihan" class="inline-block font-semibold text-brand-700 underline">Periksa tagihan terlebih dahulu</a>
+                    </div>
                     @if ($checkout)
                         <div class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 p-4">
                             <div>
@@ -301,6 +312,7 @@
                         </div>
                     @elseif (in_array($current->status, ['active', 'pending_checkout']))
                         <div>
+                            <p class="mb-3 text-slate-600">Setelah proses dimulai, pembuatan tagihan bulanan berhenti sampai proses dibatalkan atau sewa berakhir.</p>
                             <form method="POST" action="{{ route('owner.checkout.start', $t) }}">
                                 @csrf
                                 <button class="rounded-lg bg-brand px-4 py-2.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-brand-700">

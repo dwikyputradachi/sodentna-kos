@@ -1,4 +1,5 @@
 @php
+    $requestedRoom = collect($rooms)->firstWhere('id', request()->integer('kamar'));
     $in = 'mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-base text-slate-800 placeholder:text-slate-400 transition sm:text-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20';
     $lbl = 'block text-xs font-semibold text-slate-700';
 @endphp
@@ -13,7 +14,7 @@
             </a>
 
             <div class="mt-2">
-                <x-owner.header title="Tambah Penghuni" subtitle="Input data penghuni aktif saat ini atau arsip berkas lama (bulanan / harian) sebagai riwayat alumni." />
+                <x-owner.header title="Tambah Penghuni" subtitle="Untuk penghuni baru, pilih kamar dan tanggal masuk. Gunakan Riwayat Alumni hanya untuk arsip sewa yang sudah selesai." />
             </div>
         </div>
 
@@ -33,12 +34,13 @@
             action="{{ route('owner.tenants.store') }}"
             enctype="multipart/form-data"
             class="space-y-5"
+            @if ($requestedRoom && !session()->hasOldInput()) x-init="sync()" @endif
             x-data="{
                 availRooms: @js($rooms),
                 allRooms: @js($allRooms ?? $rooms),
                 isAlumni: {{ old('is_alumni') ? 'true' : 'false' }},
                 mode: '{{ old('mode', 'monthly') }}',
-                room: '{{ old('room_id') }}',
+                room: @js((string) old('room_id', $requestedRoom['id'] ?? '')),
                 occ: {{ (int) old('occupants', 1) }},
                 rate: '{{ old('rate') }}',
                 deposit: '{{ old('deposit_amount') }}',
@@ -84,7 +86,7 @@
             @csrf
 
             {{-- 1. INFORMASI KAMAR & TARIF SEWA --}}
-            <x-owner.card title="1. Kamar & tarif sewa" note="Tarif dan deposit otomatis terisi, namun bisa langsung disesuaikan manual (misal harian 150rb & deposit 100rb/200rb).">
+            <x-owner.card title="1. Kamar & tarif sewa" note="Cocokkan tarif dan deposit dengan kesepakatan sebelum menyimpan.">
                 <div class="space-y-4 p-5">
                     {{-- Status Pencatatan: Aktif vs Alumni --}}
                     <div class="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
@@ -103,7 +105,7 @@
                             <select name="room_id" x-model="room" @change="sync()" required class="{{ $in }}">
                                 <option value="">— Pilih nomor kamar —</option>
                                 <template x-for="x in listRooms" :key="x.id">
-                                    <option :value="x.id" x-text="x.label"></option>
+                                    <option :value="x.id" :selected="String(x.id) === String(room)" x-text="x.label"></option>
                                 </template>
                             </select>
                         </label>

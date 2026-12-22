@@ -42,7 +42,7 @@ class DemoSeederTest extends TestCase
         $this->assertSame(2, WaitingListEntry::count());
 
         $labels = Invoice::where('status', '!=', 'void')->get()->map(fn ($i) => InvoiceState::of($i)['label'])->unique()->all();
-        foreach (['H-2', 'Jatuh Tempo', 'Terlambat', 'Lunas', 'Belum Jatuh Tempo'] as $want) {
+        foreach (['H-3', 'Jatuh Tempo', 'Terlambat', 'Lunas', 'Belum Jatuh Tempo'] as $want) {
             $this->assertContains($want, $labels);
         }
         $this->assertSame(Invoice::where('status', 'paid')->count(), \App\Models\Payment::count());
