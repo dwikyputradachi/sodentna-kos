@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\DB;
 /** Idempotent: safe to run from the daily scheduler AND whenever a billing page opens. */
 class GenerateInvoices
 {
-    public const LEAD_DAYS = 7; // invoices appear a week before they are due, so H-2 reminders always have one
+    public const LEAD_DAYS = 3;
 
     public function run(?int $propertyId = null): int
     {

@@ -262,8 +262,10 @@
                             @endif
 
                             <div class="flex flex-wrap gap-2.5 pt-1">
+                                <a href="{{ route('receipt.deposit.pdf', $s->token) }}" class="rounded-lg bg-brand-700 px-4 py-2 text-xs font-semibold text-white">Unduh Kuitansi PDF</a>
+                                <a href="{{ route('owner.checkout.pdf', $c) }}" class="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-brand-700">Unduh Dokumen Keluar PDF</a>
                                 <a href="{{ $s->url() }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-navy transition hover:bg-slate-50">
-                                    <span>Lihat / Cetak Kuitansi</span>
+                                    <span>Lihat Kuitansi</span>
                                 </a>
                                 <form method="POST" action="{{ route('owner.checkout.send', $c) }}" target="_blank">
                                     @csrf

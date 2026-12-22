@@ -11,6 +11,16 @@
     <div class="space-y-6">
         <x-owner.header title="Pengaturan" subtitle="Kelola konfigurasi properti, foto & video promosi, formulir pendaftaran, dan otomasi WhatsApp." />
 
+        @if (auth()->user()->role === \App\Models\User::OWNER)
+            <a href="{{ route('owner.payment-settings') }}" class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/30 bg-white p-4 transition hover:bg-brand-50">
+                <div>
+                    <h2 class="font-semibold text-navy">Rekening &amp; Notifikasi WhatsApp</h2>
+                    <p class="mt-1 text-sm text-slate-600">Atur rekening tujuan pembayaran dan aktifkan atau jeda notifikasi otomatis.</p>
+                </div>
+                <span class="text-sm font-semibold text-brand-700">Buka pengaturan →</span>
+            </a>
+        @endif
+
         @if (session('ok'))
             <div class="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
                 <svg class="h-4 w-4 shrink-0 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>

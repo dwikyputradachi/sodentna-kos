@@ -54,6 +54,10 @@
                                 </svg>
                                 <span>Lihat Kuitansi {{ $p->receipt->number }}</span>
                             </a>
+                            <a href="{{ route('receipt.pdf', $p->receipt->token) }}" class="inline-flex rounded-lg bg-brand-700 px-3 py-2 text-xs font-semibold text-white">Unduh PDF</a>
+                            @if ($p->proof)
+                                <a class="mt-2 block text-xs font-semibold text-brand-700 underline" href="{{ route('transfer.show', $p->proof) }}" target="_blank" rel="noopener">Lihat bukti transfer</a>
+                            @endif
                         </div>
                     @endif
                 </div>

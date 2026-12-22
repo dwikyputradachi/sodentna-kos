@@ -8,6 +8,7 @@ use App\Models\RentalApplication as App;
 use App\Models\Rental;
 use App\Models\Tenant;
 use App\Support\CurrentProperty;
+use App\Support\Finance\PdfDocument;
 use App\Support\Kos\Rules;
 use App\Support\Kos\Signature;
 use App\Support\Kos\Terbilang;
@@ -57,19 +58,27 @@ class FormController extends Controller
         return back()->with('ok', 'Pengaturan formulir disimpan.');
     }
 
-    public function application(App $application)
+    public function application(Request $request, App $application)
     {
         $application->load(['type', 'room']);
 
-        return view('owner.application-form', ['f' => $this->fromApplication($application)]);
+        $data = ['f' => $this->fromApplication($application)];
+        if ($request->boolean('unduh')) {
+            return PdfDocument::download('owner.application-form-pdf', $data, 'Formulir-'.substr(PdfDocument::filename($data['f']['names'][0] ?? 'Penghuni'), 0, 45).'-Kamar-'.($data['f']['room'] ?? 'Belum-Ditetapkan'));
+        }
+        return view('owner.application-form', $data);
     }
 
     /** The tenant's file: the signed application when there is one, otherwise a form pre-filled from their record (for a handwritten signature). */
-    public function tenant(Tenant $tenant)
+    public function tenant(Request $request, Tenant $tenant)
     {
         $app = App::with(['type', 'room'])->where('tenant_id', $tenant->id)->where('status', 'approved')->latest('id')->first();
 
-        return view('owner.application-form', ['f' => $app ? $this->fromApplication($app) : $this->fromTenant($tenant)]);
+        $data = ['f' => $app ? $this->fromApplication($app) : $this->fromTenant($tenant)];
+        if ($request->boolean('unduh')) {
+            return PdfDocument::download('owner.application-form-pdf', $data, 'Formulir-'.substr(PdfDocument::filename($tenant->name), 0, 45).'-Kamar-'.($data['f']['room'] ?? 'Belum-Ditetapkan'));
+        }
+        return view('owner.application-form', $data);
     }
 
     private function base(int $pid): array

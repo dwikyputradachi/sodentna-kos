@@ -1,0 +1,129 @@
+<?php
+
+namespace App\Support\Whatsapp;
+
+use App\Models\MessageLog;
+use App\Models\Property;
+use App\Models\RentalApplication;
+use App\Models\TransferProof;
+use App\Support\Owner\Billing;
+use App\Support\Settings;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
+use Throwable;
+
+class OwnerDigest
+{
+    private const SOURCES = [
+        'proof' => [TransferProof::class, 'pending', 'bukti transfer', 'owner.billing', ['tab' => 'verifikasi']],
+        'application' => [RentalApplication::class, 'pending', 'pengajuan sewa', 'owner.applications', []],
+    ];
+
+    public static function requested(int $pid): bool
+    {
+        return Settings::bool($pid, 'wa_owner_alerts', (bool) config('sodentna.owner_alerts'));
+    }
+
+    public static function enabled(int $pid): bool
+    {
+        return AutoMessenger::automaticAllowed($pid) && self::requested($pid) && self::configured($pid);
+    }
+
+    public static function configured(int $pid): bool
+    {
+        return $pid > 0 && $pid === (int) config('sodentna.property_id')
+            && BotSender::configured()
+            && preg_match('/^628[0-9]{7,12}$/D', Billing::phone((string) config('sodentna.owner_phone')));
+    }
+
+    public static function queue(Model $source): void
+    {
+        $pid = (int) $source->property_id;
+        if (! self::enabled($pid)) {
+            return;
+        }
+        foreach (self::SOURCES as $kind => [$class, $status]) {
+            if (! $source instanceof $class || ($source->status ?? $status) !== $status) {
+                continue;
+            }
+            try {
+                DB::transaction(function () use ($pid, $kind, $source) {
+                    if (! Property::where('is_active', true)->lockForUpdate()->find($pid) || ! self::enabled($pid)) {
+                        return;
+                    }
+                    DB::table('owner_alerts')->insertOrIgnore([
+                        'property_id' => $pid, 'kind' => $kind, 'source_id' => $source->getKey(),
+                        'created_at' => now(), 'updated_at' => now(),
+                    ]);
+                });
+            } catch (Throwable $e) {
+                report($e);
+            }
+        }
+    }
+
+    public function run(BotSender $sender): ?bool
+    {
+        $pid = (int) config('sodentna.property_id');
+        if (! self::enabled($pid) || ! AutoMessenger::inWindow() || BotSender::paused()) {
+            return null;
+        }
+        $phone = Billing::phone((string) config('sodentna.owner_phone'));
+
+        // Reserve the batch before the HTTP request. A timeout never requeues it.
+        $claim = DB::transaction(function () use ($pid, $phone) {
+            if (! Property::where('is_active', true)->lockForUpdate()->find($pid) || ! self::enabled($pid)) {
+                return null;
+            }
+            $alerts = DB::table('owner_alerts')->where('property_id', $pid);
+            $gap = max(10, (int) config('sodentna.interval', 10));
+            if ((clone $alerts)->where('claimed_at', '>', now()->subMinutes($gap))->exists()) {
+                return null;
+            }
+            $batch = (clone $alerts)->where('status', 'queued')->orderBy('id')->limit(500)->lockForUpdate()->get();
+            if ($batch->isEmpty()) {
+                return null;
+            }
+            $lines = [];
+            $ids = [];
+            foreach (self::SOURCES as $kind => [$class, $status, $label, $route, $params]) {
+                $items = $batch->where('kind', $kind);
+                if ($items->isEmpty()) {
+                    continue;
+                }
+                $active = $class::withoutGlobalScopes()->where('property_id', $pid)->where('status', $status)
+                    ->whereIn('id', $items->pluck('source_id'))->pluck('id');
+                if ($active->isEmpty()) {
+                    continue;
+                }
+                $ids = array_merge($ids, $items->whereIn('source_id', $active)->pluck('id')->all());
+                $lines[] = $active->count().' '.$label.' baru'.PHP_EOL.route($route, $params);
+            }
+            (clone $alerts)->whereIn('id', $batch->pluck('id')->diff($ids))->update(['status' => 'skipped', 'updated_at' => now()]);
+            if (! $ids) {
+                return null;
+            }
+            $body = "Bu Hesty, ada yang perlu diperiksa di Kos Sodentna.\n\n".implode("\n\n", $lines);
+            (clone $alerts)->whereIn('id', $ids)->update(['status' => 'sending', 'claimed_at' => now(), 'updated_at' => now()]);
+            $log = MessageLog::withoutGlobalScopes()->create(['property_id' => $pid, 'kind' => 'owner_digest',
+                'channel' => 'whatsapp_bot', 'status' => 'sending', 'to_phone' => $phone, 'body' => $body]);
+
+            return [$ids, $log];
+        });
+        if (! $claim) {
+            return null;
+        }
+        [$ids, $log] = $claim;
+        if (! self::enabled($pid)) {
+            $log->update(['status' => 'skipped']);
+            DB::table('owner_alerts')->whereIn('id', $ids)->update(['status' => 'skipped', 'updated_at' => now()]);
+            return null;
+        }
+        $result = $sender->send($phone, $log->body);
+        $status = $result->ok ? 'sent' : 'failed';
+        $log->update(['status' => $status, 'error' => $result->error]);
+        DB::table('owner_alerts')->whereIn('id', $ids)->update(['status' => $status, 'updated_at' => now()]);
+
+        return $result->ok;
+    }
+}

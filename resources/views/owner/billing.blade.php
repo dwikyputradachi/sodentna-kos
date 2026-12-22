@@ -13,6 +13,7 @@
     }
 
     $tabs = [
+        'verifikasi' => 'Cek transfer',
         'perhatian' => 'Perlu perhatian',
         'belum' => 'Belum jatuh tempo',
         'lunas' => 'Lunas',
@@ -25,7 +26,7 @@
     <div class="space-y-6">
         {{-- Header --}}
         <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <x-owner.header title="Tagihan & Pembayaran" subtitle="Tombol WhatsApp membuka chat dengan pesan siap kirim; Anda yang menekan Kirim." />
+            <x-owner.header title="Tagihan & Pembayaran" subtitle="Buka Cek transfer untuk memeriksa bukti. Untuk tunai, pilih Catat pembayaran pada tagihan." />
 
             <a href="{{ route('owner.whatsapp') }}" class="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-navy transition hover:border-brand hover:bg-slate-50">
                 <span>Pengiriman Otomatis WA</span>
@@ -80,7 +81,7 @@
             </div>
 
             <div class="rounded-xl border border-slate-200 bg-white p-4">
-                <span class="text-xs font-medium text-slate-500">Belum Dibayar (Semua)</span>
+                <span class="text-xs font-medium text-slate-500">Belum lunas (termasuk verifikasi)</span>
                 <div class="mt-1.5 text-lg font-bold text-navy tabular-nums sm:text-xl">{{ Fmt::rp($stats['open']) }}</div>
             </div>
 
@@ -215,7 +216,9 @@
                                         @endif
 
                                         {{-- JIKA BELUM LUNAS: Catat Pembayaran & Batalkan Tagihan --}}
-                                        @if ($i->status === 'unpaid')
+                                        @if ($i->pendingProof && $i->status === 'unpaid')
+                                            @include('owner._review-transfer')
+                                        @elseif ($i->status === 'unpaid')
                                             <details @if ($selectedId === (int) $i->id) open @endif class="w-full rounded-lg border border-slate-200 bg-white shadow-2xs">
                                                 <summary class="cursor-pointer px-3 py-3 text-xs font-semibold text-navy hover:bg-slate-50">
                                                     + Catat Pembayaran
@@ -273,6 +276,10 @@
                                                     <a href="{{ $i->payment->receipt->url() }}" target="_blank" rel="noopener noreferrer" class="font-mono font-semibold text-brand-700 hover:underline">
                                                         Kuitansi {{ $i->payment->receipt->number }} →
                                                     </a>
+                                                    <a href="{{ route('receipt.pdf', $i->payment->receipt->token) }}" class="mt-2 block font-semibold text-brand-700 underline">Unduh Kuitansi PDF</a>
+                                                    @if ($i->payment->proof)
+                                                        <a class="mt-2 block font-semibold text-brand-700 underline" target="_blank" rel="noopener" href="{{ route('transfer.show', $i->payment->proof) }}">Lihat bukti transfer</a>
+                                                    @endif
                                                     <div class="mt-0.5 text-[11px] text-slate-500">
                                                         Lunas {{ Fmt::date($i->payment->paid_on) }} · {{ $i->payment->methodLabel() }}
                                                     </div>
@@ -308,7 +315,7 @@
         </x-owner.card>
 
         <p class="text-xs text-slate-400">
-            Catatan: Tagihan bulanan diterbitkan otomatis 7 hari sebelum tanggal jatuh tempo, mengikuti tanggal masuk masing-masing penghuni.
+            Catatan: Tagihan bulanan diterbitkan otomatis {{ \App\Actions\GenerateInvoices::LEAD_DAYS }} hari sebelum tanggal jatuh tempo, mengikuti tanggal masuk masing-masing penghuni.
         </p>
     </div>
 </x-owner.layout>

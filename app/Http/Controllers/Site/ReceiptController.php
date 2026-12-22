@@ -3,35 +3,27 @@
 namespace App\Http\Controllers\Site;
 
 use App\Http\Controllers\Controller;
-use App\Models\Invoice;
-use App\Models\Payment;
-use App\Models\Property;
 use App\Models\Receipt;
-use App\Support\Kos\Signature;
-use App\Support\Settings;
+use App\Support\Finance\PdfDocument;
+use App\Support\Finance\ReceiptDocument;
 
-/** Public receipt page behind an unguessable token. Shows no phone number or identity number. */
+/** Public receipt page behind the same unguessable token. No phone or identity number is shown. */
 class ReceiptController extends Controller
 {
+    private function receipt(string $token): Receipt
+    {
+        return Receipt::withoutGlobalScopes()->where('token', $token)->firstOrFail();
+    }
+
     public function show(string $token)
     {
-        $receipt = Receipt::withoutGlobalScopes()->where('token', $token)->firstOrFail();
-        $payment = Payment::withoutGlobalScopes()->findOrFail($receipt->payment_id);
-        $invoice = Invoice::withoutGlobalScopes()->with([
-            'rental' => fn ($q) => $q->withoutGlobalScopes()->with([
-                'tenant' => fn ($t) => $t->withoutGlobalScopes(),
-                'room' => fn ($x) => $x->withoutGlobalScopes(),
-            ]),
-        ])->findOrFail($payment->invoice_id);
+        return view('site.receipt', ReceiptDocument::data($this->receipt($token)));
+    }
 
-        return view('site.receipt', [
-            'r' => $receipt,
-            'p' => $payment,
-            'i' => $invoice,
-            'property' => Property::findOrFail($receipt->property_id),
-            'voided' => (bool) $payment->voided_at,
-            'ownerSignature' => Signature::dataUri(Settings::get($receipt->property_id, 'owner_signature')),
-            'ownerName' => Settings::get($receipt->property_id, 'owner_name', 'Hesty Susiana'),
-        ]);
+    public function download(string $token)
+    {
+        $receipt = $this->receipt($token);
+
+        return PdfDocument::download('site.receipt-pdf', ReceiptDocument::data($receipt), 'Kuitansi-'.$receipt->number);
     }
 }

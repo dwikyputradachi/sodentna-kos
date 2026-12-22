@@ -100,6 +100,7 @@
                                 $rentals->count() > 1 => 'Periksa data sewa',
                                 $leaving && $canLeave => 'Periksa sewa',
                                 $vacant => 'Isi kamar',
+                                ($state['key'] ?? '') === 'review' => 'Cek transfer',
                                 $lease?->status === 'pending_checkout' => 'Proses keluar',
                                 ($state['key'] ?? '') === 'overdue' => 'Terlambat '.Fmt::date($due, 'j M'),
                                 ($state['key'] ?? '') === 'due' => 'Tempo hari ini',

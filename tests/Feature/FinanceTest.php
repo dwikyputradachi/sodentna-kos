@@ -194,6 +194,10 @@ class FinanceTest extends TestCase
 
         $this->get(route('owner.reports', ['bulan' => '2026-11']))->assertOk()->assertSee('Hasil operasional')->assertSee('Rp 1.200.000')->assertSee('Rp 1.700.000'); // operating (1,5jt sewa - 0,3jt pengeluaran), closing (2,0jt masuk - 0,3jt keluar)
         $this->get(route('owner.reports.print', ['bulan' => '2026-11']))->assertOk()->assertSee('Laporan Keuangan');
+        $pdf = $this->get(route('owner.reports.print', ['bulan' => '2026-11', 'unduh' => 1]))
+            ->assertOk()->assertDownload('Laporan-Keuangan-2026-11.pdf');
+        $this->assertStringStartsWith('%PDF-', $pdf->getContent());
+
 
         if (! class_exists(ZipArchive::class)) $this->markTestSkipped('Ekstensi zip PHP tidak aktif.');
         $res = $this->get(route('owner.reports.excel', ['bulan' => '2026-11']))->assertOk();

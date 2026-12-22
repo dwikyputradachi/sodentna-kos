@@ -23,6 +23,10 @@ class EndRental
             if (! in_array($r->status, ['reserved', 'active', 'pending_checkout'], true)) throw new DomainException('Sewa ini sudah berakhir.');
 
             $room = Room::lockForUpdate()->findOrFail($r->room_id);
+            if ($r->invoices()->whereHas('pendingProof')->exists()) {
+                throw new DomainException('Periksa bukti transfer di Tagihan & Pembayaran sebelum mengakhiri sewa.');
+            }
+
             $from = $room->status;
 
             $r->update(['status' => 'ended', 'end_date' => $endDate]);

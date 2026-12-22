@@ -26,7 +26,7 @@ try {
         ->all();
 
     // 2. Tagihan belum lunas yang memasuki dekat tenggat (H-3) atau jatuh tempo
-    $urgentInvoices = \App\Models\Invoice::where('status', 'unpaid')
+    $urgentInvoices = \App\Models\Invoice::where('status', 'unpaid')->whereDoesntHave('pendingProof')
         ->whereDate('due_date', '<=', $today->copy()->addDays(3)->toDateString())
         ->get(['id', 'due_date'])
         ->map(function ($inv) use ($today) {
@@ -60,6 +60,7 @@ try {
         $unread = array_diff($items, $seen[$k] ?? []);
         $badges[$k] = count($unread);
     }
+    $badges['billing'] += \App\Models\TransferProof::where('status', 'pending')->count();
 } catch (\Throwable) {
     // Aman jika ada tabel yang belum dimigrasi
 }

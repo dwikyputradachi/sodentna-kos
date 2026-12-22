@@ -55,7 +55,7 @@ Route::middleware(['web', 'auth', EnsureRole::class . ':owner,admin'])
         Route::post('penghuni/{tenant}/akun', [T::class, 'invitation'])->name('tenants.invitation');
         Route::get('penghuni/{tenant}/identitas', [T::class, 'idDocument'])->name('tenants.id');
         Route::get('penghuni/{tenant}/formulir-lama', [T::class, 'legacyFormDocument'])->name('tenants.legacy_form');
-        Route::get('penghuni/{tenant}/formulir', [FM::class, 'tenant'])->name('tenants.form');
+        Route::get('penghuni/{tenant}/formulir', [FM::class, 'tenant'])->middleware('throttle:20,1,document-form')->name('tenants.form');
 
         // Pengajuan Sewa & Daftar Tunggu
         Route::get('pengajuan-sewa', [A::class, 'index'])->name('applications');
@@ -66,7 +66,7 @@ Route::middleware(['web', 'auth', EnsureRole::class . ':owner,admin'])
         Route::post('pengajuan-sewa/{application}/mulai-sewa', [A::class, 'checkIn'])->name('applications.checkin');
         Route::get('pengajuan-sewa/{application}/identitas', [A::class, 'idDocument'])->name('applications.id');
         Route::get('pengajuan-sewa/{application}/identitas-2', [A::class, 'idDocument2'])->name('applications.id2');
-        Route::get('pengajuan-sewa/{application}/formulir', [FM::class, 'application'])->name('applications.form');
+        Route::get('pengajuan-sewa/{application}/formulir', [FM::class, 'application'])->middleware('throttle:20,1,document-form')->name('applications.form');
         Route::delete('pengajuan-sewa/{application}', [A::class, 'destroy'])->name('applications.destroy');
 
         Route::get('daftar-tunggu', [W::class, 'index'])->name('waitlist');
@@ -95,6 +95,7 @@ Route::middleware(['web', 'auth', EnsureRole::class . ':owner,admin'])
         Route::get('deposit', [DP::class, 'index'])->name('deposits');
         Route::post('penghuni/{tenant}/keluar', [CO::class, 'start'])->name('checkout.start');
         Route::get('keluar/{checkout}', [CO::class, 'show'])->name('checkout.show');
+        Route::get('keluar/{checkout}/pdf', [CO::class, 'download'])->middleware('throttle:12,1,document-checkout')->name('checkout.pdf');
         Route::put('keluar/{checkout}/pemeriksaan', [CO::class, 'inspection'])->name('checkout.inspection');
         Route::get('keluar/{checkout}/foto/{index}', [CO::class, 'photo'])->whereNumber('index')->name('checkout.photo');
         Route::post('keluar/{checkout}/kerusakan', [CO::class, 'addDamage'])->name('checkout.damage.add');
@@ -106,9 +107,11 @@ Route::middleware(['web', 'auth', EnsureRole::class . ':owner,admin'])
 
         // Laporan & Dokumen
         Route::get('laporan', [RP::class, 'show'])->name('reports');
-        Route::get('laporan/cetak', [RP::class, 'print'])->name('reports.print');
+        Route::get('laporan/cetak', [RP::class, 'print'])->middleware('throttle:12,1,document-report')->name('reports.print');
         Route::get('laporan/excel', [RP::class, 'excel'])->name('reports.excel');
         Route::get('dokumen-kuitansi', [DC::class, 'index'])->name('documents');
+        Route::get('dokumen-kuitansi/excel', [DC::class, 'excel'])->middleware('throttle:6,1,document-excel')->name('documents.excel');
+        Route::get('dokumen-kuitansi/arsip', [DC::class, 'archive'])->middleware([EnsureRole::class . ':owner', 'throttle:2,1,document-archive'])->name('documents.archive');
         Route::delete('dokumen-kuitansi/{payment}', [DC::class, 'destroy'])->name('documents.destroy');
 
         // Pemeliharaan

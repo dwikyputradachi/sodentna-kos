@@ -16,6 +16,8 @@ class InvoiceState
         if ($i->status === 'paid') return ['key' => 'paid', 'label' => 'Lunas', 'action' => null];
         if ($i->status === 'void') return ['key' => 'void', 'label' => 'Dibatalkan', 'action' => null];
 
+        if ($i->exists && $i->pendingProof) return ['key' => 'review', 'label' => 'Menunggu Verifikasi', 'action' => null];
+
         $due = Carbon::parse($i->due_date->toDateString(), BillingSchedule::TZ);
         $days = (int) $today->diffInDays($due, false); // due - today
 

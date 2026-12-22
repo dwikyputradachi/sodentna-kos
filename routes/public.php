@@ -25,6 +25,8 @@ Route::middleware('web')->name('site.')->group(function () {
 Route::middleware('web')->group(function () {
     Route::get('kuitansi/{token}', [Rc::class, 'show'])->middleware('throttle:60,1')->name('receipt.show');
     Route::get('kuitansi-deposit/{token}', [DR::class, 'show'])->middleware('throttle:60,1')->name('receipt.deposit');
+    Route::get('kuitansi/{token}/pdf', [Rc::class, 'download'])->middleware('throttle:12,1,document-receipt')->name('receipt.pdf');
+    Route::get('kuitansi-deposit/{token}/pdf', [DR::class, 'download'])->middleware('throttle:12,1,document-deposit')->name('receipt.deposit.pdf');
     Route::get('aktivasi/{token}', [Act::class, 'show'])->name('activation');
     Route::post('aktivasi/{token}', [Act::class, 'store'])->middleware('throttle:10,10')->name('activation.store');
 });

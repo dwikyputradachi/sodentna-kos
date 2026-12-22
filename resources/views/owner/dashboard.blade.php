@@ -73,6 +73,11 @@
             </div>
         </section>
 
+        @if ($reviewCount)
+            <a class="flex items-center justify-between gap-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm font-semibold text-amber-950" href="{{ route('owner.billing', ['tab' => 'verifikasi']) }}">
+                <span>{{ $reviewCount }} bukti transfer menunggu pemeriksaan</span><span>Periksa →</span>
+            </a>
+        @endif
         <section class="space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
                 <h2 class="text-lg font-semibold text-navy">Tagihan yang perlu perhatian</h2>

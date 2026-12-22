@@ -7,6 +7,7 @@ use App\Models\Property;
 use App\Support\CurrentProperty;
 use App\Support\Finance\Ledger;
 use App\Support\Finance\Period;
+use App\Support\Finance\PdfDocument;
 use App\Support\Finance\SimpleXlsx;
 use Illuminate\Http\Request;
 
@@ -33,7 +34,11 @@ class ReportController extends Controller
 
     public function print(Request $r)
     {
-        return view('owner.report-print', $this->data($r));
+        $data = $this->data($r);
+        if ($r->boolean('unduh')) {
+            return PdfDocument::download('owner.report-print', $data + ['pdf' => true], 'Laporan-Keuangan-'.$data['p']['key']);
+        }
+        return view('owner.report-print', $data);
     }
 
     public function excel(Request $r)

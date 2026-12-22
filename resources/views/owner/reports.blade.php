@@ -14,12 +14,12 @@
                 Unduh Excel
             </a>
             <a
-                href="{{ route('owner.reports.print', $q) }}"
-                target="_blank"
+                href="{{ route('owner.reports.print', $q + ['unduh' => 1]) }}"
                 class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
             >
-                Cetak / PDF
+                Unduh PDF
             </a>
+            <a href="{{ route('owner.reports.print', $q) }}" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Lihat / Cetak</a>
         </div>
     </x-owner.header>
 

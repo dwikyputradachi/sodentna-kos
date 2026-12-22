@@ -142,6 +142,9 @@ class TenantController extends Controller
     $pid = $this->pid();
     abort_unless((int) $rental->property_id === $pid, 403);
 
+    if ($rental->invoices()->whereHas('latestProof')->exists()) {
+        return back()->withErrors(['rental' => 'Riwayat memiliki bukti transfer. Simpan arsip ini untuk pemeriksaan pembayaran.']);
+    }
     \Illuminate\Support\Facades\DB::transaction(function () use ($rental) {
         // 1. Hapus data checkouts & kerusakan terkait jika ada
         $checkoutIds = \Illuminate\Support\Facades\DB::table('checkouts')
@@ -280,7 +283,7 @@ class TenantController extends Controller
             't' => $tenant,
             'current' => $current,
             'credentials' => session('credentials'),
-            'invoices' => \App\Models\Invoice::with('payment.receipt')->whereIn('rental_id', $rentalIds)->orderByDesc('due_date')->get(),
+            'invoices' => \App\Models\Invoice::with(['payment.receipt', 'payment.proof', 'pendingProof'])->whereIn('rental_id', $rentalIds)->orderByDesc('due_date')->get(),
             'records' => \App\Models\MaintenanceRecord::with('room')->whereIn('rental_id', $rentalIds)->orderByDesc('reported_on')->orderByDesc('id')->get(),
             'checkout' => \App\Models\Checkout::whereIn('rental_id', $rentalIds)->where('status', 'draft')->first(),
             'application' => \App\Models\RentalApplication::where('tenant_id', $tenant->id)->where('status', 'approved')->latest('id')->first(),

@@ -21,6 +21,8 @@ class RecordPayment
             if ($inv->status === 'paid') throw new DomainException('Tagihan ini sudah lunas.');
             if ($inv->status === 'void') throw new DomainException('Tagihan ini sudah dibatalkan.');
 
+            if ($inv->pendingProof()->exists()) throw new DomainException('Periksa bukti transfer terlebih dahulu di tab Cek transfer.');
+
             $paidOn = Carbon::parse($d['paid_on'], 'Asia/Jakarta');
 
             $payment = Payment::create([

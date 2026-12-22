@@ -109,8 +109,9 @@
             </footer>
         </article>
 
+        <a href="{{ route('receipt.pdf', $r->token) }}" class="no-print block w-full rounded-lg bg-brand px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-brand-700">Unduh PDF</a>
         <button type="button" onclick="window.print()" class="no-print w-full rounded-lg bg-brand px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700">
-            Cetak / Simpan PDF
+            Cetak
         </button>
     </div>
 </body>

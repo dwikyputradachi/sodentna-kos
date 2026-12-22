@@ -28,7 +28,7 @@ class RoomController extends Controller
         $currentRentals = Rental::where('property_id', $pid)
             ->whereIn('status', ['active', 'pending_checkout', 'reserved'])
             ->with(['tenant:id,name', 'invoices' => fn ($query) => $query
-                ->where('status', 'unpaid')->orderBy('due_date')->orderBy('id')])
+                ->with('pendingProof')->where('status', 'unpaid')->orderBy('due_date')->orderBy('id')])
             ->get()->groupBy('room_id');
 
         return view('owner.rooms', [

@@ -13,7 +13,7 @@ use App\Support\Settings;
 use Carbon\Carbon;
 
 /**
- * Automatic WhatsApp messages (reminder H-2, due, overdue, receipt).
+ * Automatic WhatsApp messages (reminder H-3, due, overdue, receipt).
  * Safety rules: off by default; one message per invoice+stage; an owner's manual click counts as "sent";
  * 3 failed attempts max, 60 minutes apart; only 08:00-20:00; overdue notice only in the first 3 days late.
  */
@@ -33,9 +33,14 @@ class AutoMessenger
     {
     }
 
+    public static function automaticAllowed(int $propertyId): bool
+    {
+        return Settings::bool($propertyId, 'wa_automatic_allowed', true);
+    }
+
     public static function enabled(int $propertyId): bool
     {
-        return Settings::bool($propertyId, 'wa_auto') && BotSender::configured();
+        return self::automaticAllowed($propertyId) && Settings::bool($propertyId, 'wa_auto') && BotSender::configured();
     }
 
     public static function stages(int $propertyId): array
@@ -62,8 +67,12 @@ class AutoMessenger
         foreach ($props as $p) {
             if (! self::enabled($p->id)) continue;
 
+            // Keep H-3 reminders independent of which daily task ran first.
+            if (in_array('reminder', self::stages($p->id), true)) {
+                app(\App\Actions\GenerateInvoices::class)->run($p->id);
+            }
             foreach ($this->candidates($p->id) as [$invoice, $kind]) {
-                if ($budget <= 0) break 2;
+                if ($budget <= 0 || BotSender::paused()) break 2;
 
                 $ok = $this->deliver($invoice, $kind);
                 if ($ok === null) continue;
@@ -95,7 +104,7 @@ class AutoMessenger
         $today = Carbon::today(BillingSchedule::TZ);
         $out = [];
 
-        Invoice::withoutGlobalScopes()->where('property_id', $pid)->where('status', 'unpaid')->orderBy('due_date')->get()
+        Invoice::withoutGlobalScopes()->where('property_id', $pid)->where('status', 'unpaid')->whereDoesntHave('pendingProof')->with('pendingProof')->orderBy('due_date')->get()
             ->each(function (Invoice $i) use ($stages, $today, &$out) {
                 $kind = InvoiceState::of($i, $today)['action'];
                 if (! $kind || ! in_array($kind, $stages, true)) return;
@@ -123,13 +132,7 @@ class AutoMessenger
     /** @return bool|null true=sent, false=failed, null=skipped */
     private function deliver(Invoice $invoice, string $kind): ?bool
     {
-        $logs = MessageLog::withoutGlobalScopes()->where('invoice_id', $invoice->id)->where('kind', $kind)->get();
-        if ($logs->contains(fn ($l) => in_array($l->status, ['sent', 'opened'], true))) return null; // already handled (bot or owner)
-
-        $failed = $logs->where('status', 'failed');
-        if ($failed->count() >= self::MAX_ATTEMPTS) return null;
-        if ($failed->isNotEmpty() && $failed->max('created_at')->gt(Carbon::now()->subMinutes(self::RETRY_AFTER_MIN))) return null;
-
+        if (BotSender::paused() || ! self::enabled((int) $invoice->property_id)) return null;
         $invoice->load(['rental' => fn ($q) => $q->withoutGlobalScopes()->with(['tenant' => fn ($t) => $t->withoutGlobalScopes(), 'room' => fn ($r) => $r->withoutGlobalScopes()])]);
         $property = Property::find($invoice->property_id);
         $tenant = $invoice->rental->tenant;
@@ -144,17 +147,39 @@ class AutoMessenger
             $body = Messages::invoice($kind, $invoice, $property->name);
         }
 
+        $log = \Illuminate\Support\Facades\DB::transaction(function () use ($invoice, $kind, $tenant, $phone, $body) {
+            if (! self::enabled((int) $invoice->property_id)) return null;
+            $current = Invoice::withoutGlobalScopes()->lockForUpdate()->find($invoice->id);
+            if (!$current) return null;
+            if ($kind === 'receipt') {
+                if ($current->status !== 'paid') return null;
+            } elseif ($current->status !== 'unpaid' || InvoiceState::of($current)['action'] !== $kind) {
+                return null;
+            }
+            $logs = MessageLog::withoutGlobalScopes()->where('invoice_id', $invoice->id)->where('kind', $kind)->get();
+            if ($logs->contains(fn ($l) => in_array($l->status, ['sent','opened','sending','uncertain'], true))) return null;
+            $failed = $logs->where('status', 'failed');
+            if ($failed->count() >= self::MAX_ATTEMPTS) return null;
+            if ($failed->isNotEmpty() && $failed->max('created_at')->gt(Carbon::now()->subMinutes(self::RETRY_AFTER_MIN))) return null;
+
+            return MessageLog::withoutGlobalScopes()->create([
+                'property_id' => $invoice->property_id, 'tenant_id' => $tenant->id, 'invoice_id' => $invoice->id, 'kind' => $kind, 'channel' => 'whatsapp_bot',
+                'status' => 'sending', 'to_phone' => $phone, 'body' => $body,
+            ]);
+        });
+        if (!$log) return null;
+        if (! self::enabled((int) $invoice->property_id)) {
+            $log->update(['status' => 'skipped']);
+            return null;
+        }
         $res = $this->sender->send($phone, $body);
-        MessageLog::withoutGlobalScopes()->create([
-            'property_id' => $invoice->property_id, 'tenant_id' => $tenant->id, 'invoice_id' => $invoice->id, 'kind' => $kind, 'channel' => 'whatsapp_bot',
-            'status' => $res->ok ? 'sent' : 'failed', 'to_phone' => $phone, 'body' => $body, 'error' => $res->error,
-        ]);
+        $log->update(['status' => $res->ok ? 'sent' : ($res->retryable ? 'failed' : 'uncertain'), 'error' => $res->error]);
 
         return $res->ok;
     }
     public function credentialsFor(int $propertyId, int $tenantId, string $phone, string $message): ?bool
     {
-        if (! BotSender::configured()) {
+        if (! self::automaticAllowed($propertyId) || ! BotSender::configured() || BotSender::paused()) {
             return null;
         }
 

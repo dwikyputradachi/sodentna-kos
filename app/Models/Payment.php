@@ -29,6 +29,11 @@ class Payment extends Model
         return $this->hasOne(Receipt::class);
     }
 
+    public function proof(): HasOne
+    {
+        return $this->hasOne(TransferProof::class)->where('status', 'approved');
+    }
+
     public function methodLabel(): string
     {
         return $this->method === 'cash' ? 'Tunai' : 'Transfer';

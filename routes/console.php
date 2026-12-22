@@ -11,3 +11,5 @@ Artisan::command('inspire', function () {
 // Tagihan bulanan dibuat tiap malam; pengingat/kuitansi otomatis dicek tiap 10 menit (hanya jalan bila diaktifkan di Pengaturan).
 Schedule::command('billing:generate')->dailyAt('00:30')->timezone('Asia/Jakarta');
 Schedule::command('billing:remind')->everyTenMinutes()->timezone('Asia/Jakarta')->withoutOverlapping();
+
+Schedule::command('sodentna:clean-archives')->dailyAt('02:00')->timezone('Asia/Jakarta')->withoutOverlapping();

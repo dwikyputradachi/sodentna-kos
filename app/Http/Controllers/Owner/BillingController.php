@@ -32,11 +32,11 @@ class BillingController extends Controller
         $pid = $this->pid();
         $generator->run($pid);
 
-        $tab = in_array($r->query('tab'), ['perhatian', 'belum', 'lunas', 'semua'], true) ? $r->query('tab') : 'perhatian';
+        $tab = in_array($r->query('tab'), ['perhatian', 'verifikasi', 'belum', 'lunas', 'semua'], true) ? $r->query('tab') : 'perhatian';
         $q = trim((string) $r->query('q'));
         $today = Carbon::today(BillingSchedule::TZ);
 
-        $query = Invoice::with(['rental.tenant', 'rental.room', 'payment.receipt'])->orderBy('due_date');
+        $query = Invoice::with(['rental.tenant', 'rental.room', 'pendingProof', 'payment.proof', 'payment.receipt'])->orderBy('due_date');
         if ($q !== '') {
             $query->where(fn ($w) => $w->where('number', 'like', "%$q%")
                 ->orWhereHas('rental.tenant', fn ($x) => $x->where('name', 'like', "%$q%"))
@@ -46,7 +46,8 @@ class BillingController extends Controller
         $all = $query->get()->map(fn ($i) => ['i' => $i, 's' => InvoiceState::of($i, $today)]);
         $groups = [
             'perhatian' => $all->filter(fn ($x) => $x['i']->status === 'unpaid' && $x['s']['action'])->values(),
-            'belum' => $all->filter(fn ($x) => $x['i']->status === 'unpaid' && ! $x['s']['action'])->values(),
+            'verifikasi' => $all->where('s.key', 'review')->sortBy('i.pendingProof.id')->values(),
+            'belum' => $all->where('s.key', 'later')->values(),
             'lunas' => $all->filter(fn ($x) => $x['i']->status === 'paid')->sortByDesc(fn ($x) => $x['i']->paid_at)->values(),
             'semua' => $all->sortByDesc(fn ($x) => $x['i']->due_date)->values(),
         ];
@@ -99,9 +100,13 @@ class BillingController extends Controller
     {
         $d = $r->validate(['reason' => ['required', 'string', 'max:200']]);
 
-        $n = Invoice::whereKey($invoice->id)->where('status', 'unpaid')->update(['status' => 'void', 'void_reason' => $d['reason']]);
+        $n = \Illuminate\Support\Facades\DB::transaction(function () use ($invoice, $d) {
+            $bill = Invoice::lockForUpdate()->findOrFail($invoice->id);
+            if ($bill->status !== 'unpaid' || $bill->pendingProof()->exists()) return false;
+            return $bill->update(['status' => 'void', 'void_reason' => $d['reason']]);
+        });
 
-        return back()->with($n ? 'ok' : 'err', $n ? 'Tagihan dibatalkan.' : 'Hanya tagihan yang belum dibayar yang bisa dibatalkan.');
+        return back()->with($n ? 'ok' : 'err', $n ? 'Tagihan dibatalkan.' : 'Hanya tagihan belum lunas tanpa bukti yang menunggu pemeriksaan yang bisa dibatalkan.');
     }
 
     /** Wrong payment? Cancel it (kept in the books for audit); the invoice becomes payable again. */

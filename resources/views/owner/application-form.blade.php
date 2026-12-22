@@ -35,12 +35,13 @@
 <body class="bg-slate-200/80 py-6 px-4 text-[13.5px] leading-[1.45] text-black antialiased print:bg-white print:p-0">
 
     {{-- Toolbar Preview (Hilang saat Print) --}}
-    <div class="no-print mx-auto mb-4 flex max-w-[210mm] items-center justify-between gap-3 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm shadow-2xs" style="font-family: system-ui, -apple-system, sans-serif">
+    <div class="no-print mx-auto mb-4 flex max-w-[210mm] flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm shadow-2xs" style="font-family: system-ui, -apple-system, sans-serif">
         <span class="text-xs text-slate-600 sm:text-sm">
             {{ $f['blank'] ? 'Formulir terisi dari data penghuni. Cetak lalu minta tanda tangan langsung.' : 'Formulir bertanda tangan digital (3 halaman A4).' }}
         </span>
+        <a href="{{ request()->fullUrlWithQuery(['unduh' => 1]) }}" class="shrink-0 rounded-md bg-teal-700 px-4 py-2 text-xs font-semibold text-white">Unduh PDF</a>
         <button type="button" onclick="window.print()" class="shrink-0 rounded-md bg-teal-700 px-4 py-2 text-xs font-semibold text-white transition hover:bg-teal-800 sm:text-sm">
-            Cetak / Simpan PDF
+            Cetak
         </button>
     </div>
 

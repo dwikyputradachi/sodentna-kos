@@ -94,9 +94,9 @@
             'no' => '11',
             'phase' => 'tagihan',
             'phase_label' => 'Tahap 3 · Tagihan & Kuitansi',
-            'title' => 'Transfer & Konfirmasi Bukti via WhatsApp',
-            'desc' => 'Salin nomor rekening tujuan yang tampil, lakukan transfer sesuai nominal tagihan, lalu klik tombol Konfirmasi & Kirim Bukti Transfer via WhatsApp.',
-            'tip' => 'Lampirkan foto/screenshot bukti transfer pada pesan WhatsApp yang terbuka otomatis.',
+            'title' => 'Kirim Bukti Transfer di Website',
+            'desc' => 'Salin rekening, transfer sesuai nominal dan pilih foto bukti. Periksa pratinjau, lalu tekan Kirim konfirmasi ke Bu Hesty.',
+            'tip' => 'Tunggu verifikasi. Jika diminta memperbaiki foto, kirim ulang buktinya. Jangan transfer dua kali.',
             'img' => 'Artboard 13.png',
         ],
         [
@@ -224,6 +224,12 @@
                             </div>
                         </div>
 
+                        @if (in_array($s['no'], ['10','11'], true))
+                            <div class="rounded-xl bg-brand-50 p-5 text-sm text-navy lg:col-span-7">
+                                <strong>{{ $s['no'] === '10' ? 'Tunai' : 'Menunggu Verifikasi' }}</strong>
+                                <p class="mt-2">{{ $s['no'] === '10' ? 'Temui Bu Hesty. Pengelola mencatat uang tunai yang diterima.' : 'Bukti masuk ke portal pengelola. Anda tidak perlu mengirim pesan WhatsApp.' }}</p>
+                            </div>
+                        @else
                         {{-- Gambar Screenshot --}}
                         <div class="lg:col-span-7">
                             <button
@@ -245,6 +251,7 @@
                                 </span>
                             </button>
                         </div>
+                        @endif
                     </div>
                 </article>
             @endforeach

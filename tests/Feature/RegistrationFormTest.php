@@ -136,6 +136,11 @@ class RegistrationFormTest extends TestCase
         $this->post(route('owner.applications.approve', $app), []);
         $html = $this->get(route('owner.applications.form', $app))->getContent();
         $this->assertSame(2, substr_count($html, 'data:image/png'));        // + the owner's signature
+        $pdf = $this->get(route('owner.applications.form', [$app, 'unduh' => 1]))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $pdf->assertDownload('Formulir-Budi-Santoso-Kamar-'.$room->code.'.pdf');
+        $this->assertStringStartsWith('%PDF-', $pdf->getContent());
+        $this->assertMatchesRegularExpression('/\/Count 3\b/', $pdf->getContent());
+
     }
 
     public function test_tenant_file_for_a_tenant_without_an_application_is_a_blank_form_to_sign_by_hand(): void

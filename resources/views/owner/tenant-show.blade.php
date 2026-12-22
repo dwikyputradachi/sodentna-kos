@@ -132,8 +132,9 @@
                                     <div class="mt-0.5 text-xs text-slate-400">Belum bertanda tangan digital (cetak untuk TTD basah)</div>
                                 @endif
                             </div>
+                            <a href="{{ route('owner.tenants.form', [$t, 'unduh' => 1]) }}" class="rounded-lg bg-brand-700 px-3 py-2 text-xs font-semibold text-white">Unduh PDF</a>
                             <a href="{{ route('owner.tenants.form', $t) }}" target="_blank" rel="noopener noreferrer" class="rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-100">
-                                Lihat / Cetak
+                                Lihat
                             </a>
                         </li>
 
@@ -222,11 +223,14 @@
                                 </td>
                                 <td class="px-4 py-3 text-xs text-slate-600">
                                     @if ($iv->status === 'unpaid')
-                                        <a class="font-semibold text-brand-700 underline" href="{{ route('owner.billing', ['tab' => 'semua', 'q' => $iv->number, 'pilih' => $iv->id]) }}#tagihan-{{ $iv->id }}">Buka tagihan</a>
+                                        <a class="font-semibold text-brand-700 underline" href="{{ route('owner.billing', ['tab' => 'semua', 'q' => $iv->number, 'pilih' => $iv->id]) }}#tagihan-{{ $iv->id }}">{{ $iv->pendingProof ? 'Periksa transfer' : 'Buka tagihan' }}</a>
                                     @elseif ($iv->payment)
                                         <span>{{ Fmt::date($iv->payment->paid_on) }} · {{ $iv->payment->methodLabel() }}</span>
+                                        @if ($iv->payment->proof)
+                                            <a class="block py-1 text-brand-700 underline" href="{{ route('transfer.show', $iv->payment->proof) }}" target="_blank" rel="noopener">Lihat bukti transfer</a>
+                                        @endif
                                         @if ($iv->payment->receipt)
-                                            · <a href="{{ $iv->payment->receipt->url() }}" target="_blank" rel="noopener noreferrer" class="font-mono font-semibold text-brand-700 hover:underline">{{ $iv->payment->receipt->number }}</a>
+                                            · <a href="{{ $iv->payment->receipt->url() }}" target="_blank" rel="noopener noreferrer" class="font-mono font-semibold text-brand-700 hover:underline">{{ $iv->payment->receipt->number }}</a> <a href="{{ route('receipt.pdf', $iv->payment->receipt->token) }}" class="block text-brand-700 font-semibold">Unduh PDF</a>
                                         @endif
                                     @else
                                         <span class="text-slate-400">—</span>

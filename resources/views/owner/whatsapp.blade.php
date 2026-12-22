@@ -2,6 +2,7 @@
     use App\Support\Owner\Fmt;
     use App\Support\Whatsapp\AutoMessenger;
 
+    $automaticAllowed = AutoMessenger::automaticAllowed((int) \App\Support\CurrentProperty::id());
     $kinds = [
         'reminder' => 'Pengingat H-3',
         'due' => 'Jatuh tempo',
@@ -10,6 +11,7 @@
         'credentials' => 'Akun & kata sandi',
         'broadcast' => 'Pengumuman',
         'test' => 'Pesan uji',
+        'owner_digest' => 'Ringkasan untuk pemilik',
     ];
     $in = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 transition focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20';
 @endphp
@@ -28,6 +30,21 @@
             </div>
         </div>
 
+        <section class="rounded-xl border border-slate-200 bg-white p-4 text-sm">
+            <h2 class="font-semibold text-navy">Ringkasan WA</h2>
+            @if (\App\Support\Whatsapp\OwnerDigest::enabled((int) \App\Support\CurrentProperty::id()))
+                <p class="mt-1">Aktif untuk pengajuan sewa dan bukti transfer baru. Paling sering satu ringkasan tiap {{ max(10, (int) config('sodentna.interval')) }} menit, pukul 08.00–20.00 WIB. Daftar tunggu hanya tampil di website.</p>
+            @else
+                <p class="mt-1">Tidak aktif atau konfigurasi bot belum lengkap.</p>
+            @endif
+            <p class="mt-1 text-slate-600">Pengaturan otomatis di bawah berlaku untuk pengingat dan kuitansi penghuni.</p>
+            @if (! $automaticAllowed)
+                <p class="mt-2 font-semibold text-amber-800">Semua pesan otomatis sedang dijeda melalui Pengaturan.</p>
+            @endif
+            @if (auth()->user()->role === \App\Models\User::OWNER)
+                <a href="{{ route('owner.payment-settings') }}" class="mt-2 inline-block font-semibold text-brand-700">Atur rekening & notifikasi otomatis →</a>
+            @endif
+        </section>
         {{-- Notifikasi --}}
         @if (session('ok'))
             <div class="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
@@ -47,13 +64,13 @@
         @endif
 
         {{-- Banner Status Koneksi Bot --}}
-        <div class="flex flex-col justify-between gap-3 rounded-xl border p-4 sm:flex-row sm:items-center {{ $enabled && $configured ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900' : 'border-slate-200 bg-white text-slate-700' }}">
+        <div class="flex flex-col justify-between gap-3 rounded-xl border p-4 sm:flex-row sm:items-center {{ $enabled && $configured && $automaticAllowed ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900' : 'border-slate-200 bg-white text-slate-700' }}">
             <div class="flex items-start gap-3">
-                <span class="mt-1 h-2.5 w-2.5 shrink-0 rounded-full {{ $enabled && $configured ? 'bg-emerald-500' : ($configured ? 'bg-amber-400' : 'bg-slate-400') }}"></span>
+                <span class="mt-1 h-2.5 w-2.5 shrink-0 rounded-full {{ $enabled && $configured && $automaticAllowed ? 'bg-emerald-500' : ($configured ? 'bg-amber-400' : 'bg-slate-400') }}"></span>
                 <div class="text-sm">
                     <div>
                         Mode pengiriman saat ini:
-                        <strong class="font-semibold">{{ $enabled && $configured ? 'Otomatis lewat Bot WhatsApp' : 'Tombol Manual' }}</strong>
+                        <strong class="font-semibold">{{ $enabled && $configured && $automaticAllowed ? 'Otomatis lewat Bot WhatsApp' : 'Tombol Manual' }}</strong>
                     </div>
                     @unless ($configured)
                         <p class="mt-1 text-xs text-amber-700">
@@ -63,8 +80,8 @@
                 </div>
             </div>
 
-            <span class="self-start rounded-full px-3 py-1 text-xs font-semibold sm:self-center {{ $enabled && $configured ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
-                {{ $enabled && $configured ? 'Bot Aktif' : 'Manual' }}
+            <span class="self-start rounded-full px-3 py-1 text-xs font-semibold sm:self-center {{ $enabled && $configured && $automaticAllowed ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600' }}">
+                {{ $enabled && $configured && $automaticAllowed ? 'Bot Aktif' : 'Manual' }}
             </span>
         </div>
 
@@ -123,7 +140,7 @@
                         <div>
                             <div class="font-semibold text-navy">Aktifkan pengiriman otomatis lewat bot</div>
                             <p class="mt-0.5 text-xs leading-relaxed text-slate-500">
-                                Sistem mengirim maksimal satu pesan per tahap tagihan serta mengirim akun otomatis saat pengajuan sewa disetujui. Tombol manual tetap tersedia sebagai cadangan.
+                                Sistem mengirim maksimal satu pesan per tahap tagihan, selama pengiriman otomatis tidak dijeda. Tombol manual tetap tersedia sebagai cadangan.
                             </p>
                         </div>
                     </label>
@@ -220,6 +237,8 @@
                                         {{ match($l->status) {
                                             'sent' => 'Terkirim',
                                             'failed' => 'Gagal',
+                                            'sending' => 'Diproses',
+                                            'uncertain' => 'Perlu dicek',
                                             default => 'Dibuka'
                                         } }}
                                     </span>

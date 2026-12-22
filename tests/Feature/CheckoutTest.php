@@ -106,7 +106,10 @@ class CheckoutTest extends TestCase
         $s = DepositSettlement::firstOrFail();
         $this->assertSame([500000, 0, 100000, null], [(int) $s->deducted, (int) $s->refund, (int) $s->shortfall, $s->method]);
 
+        $this->get(route('owner.checkout.pdf', $c))->assertOk()->assertDownload('Penyelesaian-Kamar-'.$c->id.'.pdf');
         auth()->logout();
+        $pdf = $this->get(route('receipt.deposit.pdf', $s->token))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $pdf->getContent());
         $this->get('/kuitansi-deposit/' . $s->token)->assertOk()->assertSee('melebihi deposit');
     }
 
@@ -216,7 +219,10 @@ class CheckoutTest extends TestCase
         $this->assertSame(['refund', 'opened'], [$log->kind, $log->status]);
         $this->assertStringContainsString('/kuitansi-deposit/' . $s->token, $log->body);
 
+        $this->get(route('owner.checkout.pdf', $c))->assertOk()->assertDownload('Penyelesaian-Kamar-'.$c->id.'.pdf');
         auth()->logout();
+        $pdf = $this->get(route('receipt.deposit.pdf', $s->token))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+        $this->assertStringStartsWith('%PDF-', $pdf->getContent());
         $this->get('/kuitansi-deposit/' . $s->token)->assertOk()->assertSee('KUITANSI PENGEMBALIAN DEPOSIT')->assertSee($s->number)->assertSee('Dinding dilubangi')->assertSee('Rp 450.000')
             ->assertDontSee('6281300000101')->assertDontSee('3171000000000001');
         $this->get('/kuitansi-deposit/salah')->assertNotFound();

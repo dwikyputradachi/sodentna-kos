@@ -41,7 +41,7 @@ class DashboardController extends Controller
         $to = $from->copy()->endOfMonth()->startOfDay();
         $asOf = $from->isSameMonth($today) ? $today : $from->copy()->endOfMonth();
 
-        $unpaid = Invoice::with(['rental.tenant', 'rental.room'])->where('status', 'unpaid')->orderBy('due_date')->get()
+        $unpaid = Invoice::with(['rental.tenant', 'rental.room', 'pendingProof'])->where('status', 'unpaid')->orderBy('due_date')->get()
             ->map(fn ($i) => ['i' => $i, 's' => InvoiceState::of($i, $today)]);
         $count = fn (string $key) => $unpaid->where('s.key', $key)->count();
         $rooms = Room::selectRaw('status, count(*) as n')->groupBy('status')->pluck('n', 'status');
@@ -65,6 +65,7 @@ class DashboardController extends Controller
                 ['Perbaikan terbuka', MaintenanceRecord::whereIn('status', ['reported', 'in_progress'])->count(), 'yellow', route('owner.maintenance')],
                 ['Stok menipis', InventoryItem::where('is_active', true)->where('min_stock', '>', 0)->whereColumn('stock', '<=', 'min_stock')->count() + InventoryItem::where('is_active', true)->where('min_stock', 0)->where('stock', '<=', 0)->count(), 'red', route('owner.inventory')],
             ],
+            'reviewCount' => $count('review'),
             'attention' => $unpaid->filter(fn ($x) => $x['s']['action'])->take(6)->values(),
             'rooms' => $rooms,
             'st' => $st,

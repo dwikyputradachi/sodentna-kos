@@ -45,8 +45,9 @@
             <div class="mt-2">
                 <x-owner.header :title="$a->name" :subtitle="'Kode pengajuan ' . $a->code">
                     <x-owner.badge :label="$a->statusLabel()" />
+                    <a href="{{ route('owner.applications.form', [$a, 'unduh' => 1]) }}" class="rounded-lg bg-brand-700 px-3.5 py-2 text-xs font-semibold text-white">Unduh Formulir PDF</a>
                     <a href="{{ route('owner.applications.form', $a) }}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-semibold text-navy transition hover:border-brand hover:bg-slate-50">
-                        <span>Cetak Formulir</span>
+                        <span>Lihat Formulir</span>
                     </a>
                 </x-owner.header>
             </div>

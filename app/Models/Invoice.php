@@ -29,6 +29,16 @@ class Invoice extends Model
         return $this->hasOne(Payment::class)->whereNull('voided_at');
     }
 
+    public function pendingProof(): HasOne
+    {
+        return $this->hasOne(TransferProof::class)->where('status', 'pending');
+    }
+
+    public function latestProof(): HasOne
+    {
+        return $this->hasOne(TransferProof::class)->latestOfMany();
+    }
+
     public function periodLabel(): string
     {
         return match ($this->kind) {

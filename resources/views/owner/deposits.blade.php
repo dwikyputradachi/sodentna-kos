@@ -31,7 +31,7 @@
                     <td class="px-4 py-3">{{ $s ? Fmt::rp($s->refund) : '—' }}@if ($s && $s->shortfall > 0)<div class="text-[11px] text-red-600">kekurangan {{ Fmt::rp($s->shortfall) }}</div>@endif</td>
                     <td class="px-4 py-3"><x-owner.badge :label="$row['label']" /></td>
                     <td class="px-4 py-3">
-                        @if ($s)<a href="{{ $s->url() }}" target="_blank" class="text-xs font-medium text-brand-700">Kuitansi {{ $s->number }}</a>
+                        @if ($s)<a href="{{ $s->url() }}" target="_blank" class="text-xs font-medium text-brand-700">Kuitansi {{ $s->number }}</a> <a href="{{ route('receipt.deposit.pdf', $s->token) }}" class="text-xs font-semibold text-brand-700">Unduh PDF</a>
                         @elseif ($row['co'])<a href="{{ route('owner.checkout.show', $row['co']) }}" class="text-xs font-medium text-brand-700">Lanjutkan proses</a>
                         @else<form method="POST" action="{{ route('owner.checkout.start', $rt->tenant_id) }}">@csrf<button class="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium">{{ $rt->status === 'ended' ? 'Selesaikan deposit' : 'Mulai proses keluar' }}</button></form>@endif
                     </td>

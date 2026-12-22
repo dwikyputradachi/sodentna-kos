@@ -14,6 +14,7 @@ use App\Models\Property;
 use App\Models\Rental;
 use App\Models\Tenant;
 use App\Support\CurrentProperty;
+use App\Support\Finance\PdfDocument;
 use App\Support\Owner\Billing;
 use App\Support\Owner\Fmt;
 use Carbon\Carbon;
@@ -64,6 +65,14 @@ class CheckoutController extends Controller
             'arrears' => Invoice::where('rental_id', $rental->id)->where('status', 'unpaid')->whereDate('due_date', '<=', $end)->orderBy('due_date')->get(),
             'today' => $this->today(),
         ]);
+    }
+
+    public function download(Checkout $checkout)
+    {
+        abort_unless((int) $checkout->property_id === $this->pid() && $checkout->status === 'done' && $checkout->settlement, 404);
+        $checkout->load(['damages', 'settlement', 'rental.tenant', 'rental.room', 'property']);
+
+        return PdfDocument::download('owner.checkout-pdf', ['c' => $checkout, 's' => $checkout->settlement, 'rental' => $checkout->rental], 'Penyelesaian-Kamar-'.$checkout->id);
     }
 
     /** Editing is only possible while the checkout is a draft; the settlement itself is permanent. */

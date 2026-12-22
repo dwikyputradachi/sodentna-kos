@@ -6,9 +6,23 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex,nofollow">
     <title>Laporan Keuangan {{ $p['label'] }}</title>
+    @if (!empty($pdf))
+        <style>
+            @page { margin: 14mm; }
+            body { font-family: 'DejaVu Sans', sans-serif; font-size: 9pt; color: #12294a; }
+            header { border-bottom:1px solid #94a3b8;padding-bottom:8px;font-size:13pt; }
+            h2 { margin:12px 0 4px;font-size:11pt; }
+            table { border-collapse:collapse;width:100%;table-layout:fixed; }
+            td,th { padding:4px;border-bottom:1px solid #e2e8f0; vertical-align:top; overflow-wrap:break-word; }
+            .text-right { text-align:right; } .font-semibold { font-weight:bold; }
+            thead { display:table-header-group; } tr { page-break-inside:avoid; }
+            section:last-of-type table th:first-child { width:16%; } section:last-of-type table th:nth-child(2) { width:36%; }
+        </style>
+    @else
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>tailwind.config={theme:{extend:{colors:{navy:{DEFAULT:'#12294a'},brand:{DEFAULT:'#0f9d94',700:'#0b7a73'}},fontFamily:{sans:['Inter','ui-sans-serif','system-ui','sans-serif']}}}}</script>
+    @endif
 </head>
 <body class="bg-white p-6 font-sans text-sm text-slate-800 antialiased">
     <div class="mx-auto max-w-3xl space-y-5">
@@ -32,7 +46,10 @@
         <section><h2 class="mb-1 font-semibold">Rincian transaksi</h2>
             <table class="w-full text-xs"><thead><tr class="border-b border-slate-300 text-left">@foreach (['Tanggal', 'Keterangan', 'Masuk', 'Keluar', 'Saldo'] as $h)<th class="py-1">{{ $h }}</th>@endforeach</tr></thead>
                 <tbody class="divide-y divide-slate-100">@foreach ($live as $e)<tr><td class="py-1">{{ Fmt::date($e['date']) }}</td><td class="py-1">{{ $e['desc'] }}</td><td class="py-1">{{ $e['in'] ? Fmt::rp($e['in']) : '' }}</td><td class="py-1">{{ $e['out'] ? Fmt::rp($e['out']) : '' }}</td><td class="py-1">{{ Fmt::rp($e['balance']) }}</td></tr>@endforeach</tbody></table></section>
-        <button onclick="window.print()" class="w-full rounded-md bg-brand px-4 py-2.5 font-medium text-white print:hidden">Cetak / Simpan PDF</button>
+        @empty($pdf)
+            <a href="{{ route('owner.reports.print', array_merge(request()->only(['bulan','tahun']), ['unduh' => 1])) }}" class="block rounded-md bg-brand px-4 py-2.5 text-center font-medium text-white print:hidden">Unduh PDF</a>
+            <button onclick="window.print()" class="w-full rounded-md border px-4 py-2.5 font-medium print:hidden">Cetak</button>
+        @endempty
     </div>
 </body>
 </html>
