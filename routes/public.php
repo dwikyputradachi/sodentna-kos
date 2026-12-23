@@ -9,7 +9,7 @@ use App\Http\Controllers\Site\WaitlistController as W;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('web')->name('site.')->group(function () {
-    Route::get('/', [P::class, 'home'])->name('home');
+    Route::get('/', [P::class, 'home'])->middleware(\App\Http\Middleware\CountLandingVisit::class)->name('home');
     Route::get('tentang-kos', [P::class, 'about'])->name('about');
     Route::get('ketersediaan-kamar', [P::class, 'rooms'])->name('rooms');
     Route::get('kamar/{id}', [P::class, 'room'])->whereNumber('id')->name('room');

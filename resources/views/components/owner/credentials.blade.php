@@ -13,7 +13,7 @@
                 </span>
             @elseif ($botSent === false)
                 <span class="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-700">
-                    Gagal kirim otomatis — gunakan tombol manual di bawah
+                    Belum pasti terkirim — periksa WhatsApp sebelum kirim manual
                 </span>
             @endif
         </div>

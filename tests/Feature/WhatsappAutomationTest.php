@@ -94,13 +94,15 @@ class WhatsappAutomationTest extends TestCase
         $this->assertStringContainsString('HTTP 500', $a->error);
         $this->assertStringNotContainsString('rahasia-key', $a->error);
 
+        $this->travel(16)->minutes();
         $b = app(BotSender::class)->send('6281300000101', 'x');
         $this->assertFalse($b->ok);
         $this->assertStringContainsString('nomor tidak valid', $b->error);
 
+        $this->travel(2)->minutes();
         $c = app(BotSender::class)->send('6281300000101', 'x');
         $this->assertFalse($c->ok);
-        $this->assertStringContainsString('Tidak dapat terhubung', $c->error);
+        $this->assertStringContainsString('Koneksi bot bermasalah', $c->error);
 
         config(['whatsapp.bot.key' => null]);
         $this->assertStringContainsString('belum dikonfigurasi', app(BotSender::class)->send('6281300000101', 'x')->error);
@@ -130,6 +132,21 @@ class WhatsappAutomationTest extends TestCase
         $log = MessageLog::firstOrFail();
         $this->assertSame(['due', 'whatsapp_bot', 'sent', '6281300000101'], [$log->kind, $log->channel, $log->status, $log->to_phone]);
         $this->assertStringContainsString('Alma Rikhafinata', $log->body);
+    }
+
+    public function test_busy_guard_leaves_invoice_eligible_without_failure_log(): void
+    {
+        [$p, , $r] = $this->world();
+        $this->invoice($r, 0);
+        $this->enable($p);
+        $this->ok();
+        $this->assertTrue(app(BotSender::class)->send('6281300000101', 'uji')->ok);
+        $this->assertSame(0, app(AutoMessenger::class)->run()['sent']);
+        $this->assertDatabaseCount('message_logs', 0);
+        $this->travel(1)->minute();
+        $this->assertSame(1, app(AutoMessenger::class)->run()['sent']);
+        $this->assertDatabaseCount('message_logs', 1);
+        Http::assertSentCount(2);
     }
 
     public function test_a_manual_click_counts_as_already_handled(): void
@@ -174,7 +191,7 @@ class WhatsappAutomationTest extends TestCase
         $this->assertSame(0, app(AutoMessenger::class)->run()['sent']);
     }
 
-    public function test_failures_are_retried_later_and_stop_after_three_attempts(): void
+    public function test_failed_api_attempt_is_never_retried_automatically(): void
     {
         [$p, , $r] = $this->world();
         $this->invoice($r, 0);
@@ -184,14 +201,14 @@ class WhatsappAutomationTest extends TestCase
         $this->assertSame(1, app(AutoMessenger::class)->run()['failed']);
         $this->assertSame(0, app(AutoMessenger::class)->run()['failed']); // too soon
         Carbon::setTestNow(now()->addMinutes(61));
-        $this->assertSame(1, app(AutoMessenger::class)->run()['failed']);
+        $this->assertSame(0, app(AutoMessenger::class)->run()['failed']);
         Carbon::setTestNow(now()->addMinutes(61));
-        $this->assertSame(1, app(AutoMessenger::class)->run()['failed']);
+        $this->assertSame(0, app(AutoMessenger::class)->run()['failed']);
         Carbon::setTestNow(now()->addMinutes(61));
         $this->assertSame(0, app(AutoMessenger::class)->run()['failed']); // gave up: manual button from here
 
-        Http::assertSentCount(3);
-        $this->assertSame(3, MessageLog::where('status', 'failed')->count());
+        Http::assertSentCount(1);
+        $this->assertSame(1, MessageLog::where('status', 'uncertain')->count());
     }
 
     public function test_receipt_is_sent_right_after_payment_when_enabled(): void
@@ -218,8 +235,8 @@ class WhatsappAutomationTest extends TestCase
         $this->actingAs($owner)->post(route('owner.billing.pay', $inv), ['paid_on' => '2026-11-20', 'method' => 'cash'])->assertSessionHas('ok', fn ($m) => str_contains($m, 'gagal dikirim otomatis'));
 
         $this->assertSame('paid', $inv->fresh()->status);
-        $this->assertSame('failed', MessageLog::firstOrFail()->status);
-        $this->get(route('owner.billing', ['tab' => 'lunas']))->assertSee('Gagal kirim otomatis'); // owner sees it and can use the button
+        $this->assertSame('uncertain', MessageLog::firstOrFail()->status);
+        $this->get(route('owner.billing', ['tab' => 'lunas']))->assertSee('Pengiriman belum pasti'); // owner sees it and can use the button
     }
 
     public function test_without_the_bot_the_receipt_message_stays_manual(): void

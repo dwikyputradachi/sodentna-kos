@@ -48,7 +48,7 @@
             <section class="min-w-0 rounded-xl border border-slate-200 bg-white p-4 sm:p-5">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                     <h2 class="font-semibold text-navy">Notifikasi WhatsApp otomatis</h2>
-                    <span class="rounded-full px-3 py-1 text-xs font-medium {{ $master && $botConfigured && ! $paused ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800' }}">{{ ! $master ? 'Dijeda' : ($paused ? 'Dijeda karena limit' : ($botConfigured ? 'Bot terkonfigurasi' : 'Bot belum diatur')) }}</span>
+                    <span class="rounded-full px-3 py-1 text-xs font-medium {{ $master && $botConfigured && ! $paused ? 'bg-emerald-50 text-emerald-800' : 'bg-amber-50 text-amber-800' }}">{{ ! $master ? 'Dijeda' : ($paused ? 'Dijeda otomatis' : ($botConfigured ? 'Bot terkonfigurasi' : 'Bot belum diatur')) }}</span>
                 </div>
                 @if (! $botConfigured || ! $ownerConfigured)
                     <p class="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-900">Pengaturan bot atau nomor tujuan Pemilik belum lengkap. Hubungi Dev untuk menyelesaikan konfigurasi.</p>

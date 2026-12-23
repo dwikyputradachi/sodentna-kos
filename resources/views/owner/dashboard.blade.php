@@ -295,6 +295,7 @@
         </section>
 
         </details>
+        @include('owner._monitoring')
         {{-- 5. OKUPANSI KAMAR & MUTASI TRANSAKSI TERBARU --}}
         <section class="grid grid-cols-1 gap-6 lg:grid-cols-12">
             <x-owner.card title="Status kamar" class="lg:col-span-4">

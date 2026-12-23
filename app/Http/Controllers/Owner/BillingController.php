@@ -90,7 +90,7 @@ class BillingController extends Controller
 
         return back()->with('ok', 'Pembayaran dicatat dan kuitansi dibuat. ' . match ($auto) {
             true => 'Kuitansi terkirim otomatis lewat WhatsApp.',
-            false => 'Kuitansi gagal dikirim otomatis, kirim manual dengan tombol.',
+            false => 'Kuitansi gagal dikirim otomatis atau belum pasti sampai. Periksa WhatsApp sebelum mengirim manual.',
             default => 'Anda bisa mengirim kuitansi lewat WhatsApp.',
         });
     }

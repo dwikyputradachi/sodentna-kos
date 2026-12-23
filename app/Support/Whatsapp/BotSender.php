@@ -17,30 +17,40 @@ class BotSender
 
     public static function paused(): bool
     {
-        return \Illuminate\Support\Facades\Cache::has('sodentna:wa:rate-limited');
+        return BotGuard::paused();
     }
 
     public function send(string $phone, string $message): SendResult
     {
         if (! self::configured()) return new SendResult(false, 'Bot belum dikonfigurasi di file .env.');
 
-        if (self::paused()) return new SendResult(false, 'Bot sedang dijeda setelah HTTP 429.', false);
+        // Count UTF-16 code units (also safe for APIs using JavaScript string length).
+        if (strlen(mb_convert_encoding($message, 'UTF-16LE', 'UTF-8')) / 2 > 300) {
+            return new SendResult(false, 'Pesan melebihi 300 karakter. Gunakan tombol WhatsApp manual.');
+        }
+        $attempt = BotGuard::reserve();
+        if ($attempt === null) {
+            return new SendResult(false, 'Bot sedang menunggu giliran atau dijeda otomatis. Coba lagi nanti.', deferred: true);
+        }
         try {
             $res = Http::withHeaders(['x-api-key' => config('whatsapp.bot.key')])->acceptJson()->asJson()
                 ->withoutRedirecting()->timeout((int) config('whatsapp.bot.timeout', 10))
                 ->post(config('whatsapp.bot.url'), ['pesan' => $message, 'nomor' => $phone]);
         } catch (\Throwable $e) {
-            return new SendResult(false, 'Tidak dapat terhubung ke bot (' . class_basename($e) . ').', false); // never echo the URL/key
+            BotGuard::finish($attempt, 'uncertain', pause: 900);
+            return new SendResult(false, 'Koneksi bot bermasalah. Periksa WhatsApp sebelum mengirim ulang.', uncertain: true);
         }
 
         if ($res->status() === 429) {
             $after = (string) $res->header('Retry-After');
-            $seconds = max(3600, ctype_digit($after) ? (int) $after : ((strtotime($after) ?: 0) - time()));
-            \Illuminate\Support\Facades\Cache::put('sodentna:wa:rate-limited', true, $seconds);
-            return new SendResult(false, 'HTTP 429. Bot dijeda, cek status sebelum mengirim lagi.', false);
+            $seconds = max(3600, ctype_digit($after) ? (int) $after : ((strtotime($after) ?: 0) - now()->timestamp));
+            BotGuard::finish($attempt, 'failed', 429, $seconds);
+            return new SendResult(false, 'HTTP 429. Bot dijeda otomatis minimal satu jam.');
         }
         if (! $res->successful()) {
-            return new SendResult(false, 'Bot menjawab HTTP ' . $res->status(), $res->serverError());
+            $uncertain = $res->serverError() || $res->status() === 408;
+            BotGuard::finish($attempt, $uncertain ? 'uncertain' : 'failed', $res->status(), in_array($res->status(), [401, 403], true) ? 3600 : 900);
+            return new SendResult(false, 'Bot menjawab HTTP ' . $res->status() . '. Periksa sebelum mengirim ulang.', uncertain: $uncertain);
         }
 
         $json = $res->json();
@@ -50,10 +60,12 @@ class BotSender
                 $reason = $json['message'] ?? $json['pesan'] ?? $json['error'] ?? '';
                 $error = is_string($reason) && str_contains(strtolower($reason), 'nomor tidak valid')
                     ? 'Bot menolak: nomor tidak valid.' : 'Bot menolak permintaan.';
-                return new SendResult(false, $error, false);
+                BotGuard::finish($attempt, 'failed', $res->status());
+                return new SendResult(false, $error);
             }
         }
 
+        BotGuard::finish($attempt, 'sent', $res->status());
         return new SendResult(true);
     }
 }

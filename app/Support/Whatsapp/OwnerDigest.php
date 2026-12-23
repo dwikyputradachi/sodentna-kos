@@ -65,7 +65,7 @@ class OwnerDigest
     public function run(BotSender $sender): ?bool
     {
         $pid = (int) config('sodentna.property_id');
-        if (! self::enabled($pid) || ! AutoMessenger::inWindow() || BotSender::paused()) {
+        if (! self::enabled($pid) || ! AutoMessenger::inWindow() || ! BotGuard::ready()) {
             return null;
         }
         $phone = Billing::phone((string) config('sodentna.owner_phone'));
@@ -120,7 +120,19 @@ class OwnerDigest
             return null;
         }
         $result = $sender->send($phone, $log->body);
-        $status = $result->ok ? 'sent' : 'failed';
+        if ($result->deferred) {
+            // Another caller won the global gate; no request went out, so keep this batch eligible.
+            DB::transaction(function () use ($pid, $ids, $log) {
+                Property::whereKey($pid)->lockForUpdate()->first();
+                DB::table('owner_alerts')->whereIn('id', $ids)->where('status', 'sending')->update([
+                    'status' => self::enabled($pid) ? 'queued' : 'skipped',
+                    'claimed_at' => null, 'updated_at' => now(),
+                ]);
+                $log->delete();
+            });
+            return null;
+        }
+        $status = $result->status();
         $log->update(['status' => $status, 'error' => $result->error]);
         DB::table('owner_alerts')->whereIn('id', $ids)->update(['status' => $status, 'updated_at' => now()]);
 

@@ -201,6 +201,21 @@ class TransferProofTest extends TestCase
         Http::assertSentCount(2);
     }
 
+    public function test_owner_digest_waits_for_global_guard_without_losing_alerts(): void
+    {
+        Http::fake();
+        $this->submit($this->makeBill('2026-12-21'));
+        $bot = app(BotSender::class);
+        $this->assertTrue($bot->send('6281300000101', 'uji')->ok);
+        $this->assertNull(app(OwnerDigest::class)->run($bot));
+        $this->assertDatabaseHas('owner_alerts', ['status' => 'queued']);
+        $this->assertDatabaseCount('message_logs', 0);
+        $this->travel(1)->minute();
+        $this->assertTrue(app(OwnerDigest::class)->run($bot));
+        $this->assertDatabaseHas('owner_alerts', ['status' => 'sent']);
+        Http::assertSentCount(2);
+    }
+
     public function test_night_and_processed_proofs_do_not_trigger_notices(): void
     {
         Http::fake();

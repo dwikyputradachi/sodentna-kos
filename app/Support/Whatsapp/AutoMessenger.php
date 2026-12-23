@@ -15,12 +15,10 @@ use Carbon\Carbon;
 /**
  * Automatic WhatsApp messages (reminder H-3, due, overdue, receipt).
  * Safety rules: off by default; one message per invoice+stage; an owner's manual click counts as "sent";
- * 3 failed attempts max, 60 minutes apart; only 08:00-20:00; overdue notice only in the first 3 days late.
+ * no automatic retry after an API attempt; only 08:00-20:00; overdue notice only in the first 3 days late.
  */
 class AutoMessenger
 {
-    public const MAX_ATTEMPTS = 3;
-    public const RETRY_AFTER_MIN = 60;
     public const OVERDUE_WINDOW_DAYS = 3;
     public const RECEIPT_LOOKBACK_DAYS = 3;
     public const STAGES = [
@@ -72,13 +70,14 @@ class AutoMessenger
                 app(\App\Actions\GenerateInvoices::class)->run($p->id);
             }
             foreach ($this->candidates($p->id) as [$invoice, $kind]) {
-                if ($budget <= 0 || BotSender::paused()) break 2;
+                if ($budget <= 0 || ! BotGuard::ready()) break 2;
 
                 $ok = $this->deliver($invoice, $kind);
                 if ($ok === null) continue;
 
                 $budget--;
                 $ok ? $sent++ : $failed++;
+                if (! BotGuard::ready()) break 2;
                 $gap = (array) config('whatsapp.gap_seconds', [0, 0]);
                 if (($gap[1] ?? 0) > 0) usleep(random_int((int) $gap[0], (int) $gap[1]) * 1_000_000);
             }
@@ -132,7 +131,7 @@ class AutoMessenger
     /** @return bool|null true=sent, false=failed, null=skipped */
     private function deliver(Invoice $invoice, string $kind): ?bool
     {
-        if (BotSender::paused() || ! self::enabled((int) $invoice->property_id)) return null;
+        if (! BotGuard::ready() || ! self::enabled((int) $invoice->property_id)) return null;
         $invoice->load(['rental' => fn ($q) => $q->withoutGlobalScopes()->with(['tenant' => fn ($t) => $t->withoutGlobalScopes(), 'room' => fn ($r) => $r->withoutGlobalScopes()])]);
         $property = Property::find($invoice->property_id);
         $tenant = $invoice->rental->tenant;
@@ -157,11 +156,7 @@ class AutoMessenger
                 return null;
             }
             $logs = MessageLog::withoutGlobalScopes()->where('invoice_id', $invoice->id)->where('kind', $kind)->get();
-            if ($logs->contains(fn ($l) => in_array($l->status, ['sent','opened','sending','uncertain'], true))) return null;
-            $failed = $logs->where('status', 'failed');
-            if ($failed->count() >= self::MAX_ATTEMPTS) return null;
-            if ($failed->isNotEmpty() && $failed->max('created_at')->gt(Carbon::now()->subMinutes(self::RETRY_AFTER_MIN))) return null;
-
+            if ($logs->contains(fn ($l) => in_array($l->status, ['sent','opened','sending','uncertain','failed'], true))) return null;
             return MessageLog::withoutGlobalScopes()->create([
                 'property_id' => $invoice->property_id, 'tenant_id' => $tenant->id, 'invoice_id' => $invoice->id, 'kind' => $kind, 'channel' => 'whatsapp_bot',
                 'status' => 'sending', 'to_phone' => $phone, 'body' => $body,
@@ -173,13 +168,18 @@ class AutoMessenger
             return null;
         }
         $res = $this->sender->send($phone, $body);
-        $log->update(['status' => $res->ok ? 'sent' : ($res->retryable ? 'failed' : 'uncertain'), 'error' => $res->error]);
+        if ($res->deferred) {
+            // No HTTP request took place: leave this stage eligible next run, without a false failure log.
+            $log->delete();
+            return null;
+        }
+        $log->update(['status' => $res->status(), 'error' => $res->error]);
 
         return $res->ok;
     }
     public function credentialsFor(int $propertyId, int $tenantId, string $phone, string $message): ?bool
     {
-        if (! self::automaticAllowed($propertyId) || ! BotSender::configured() || BotSender::paused()) {
+        if (! self::automaticAllowed($propertyId) || ! BotSender::configured() || ! BotGuard::ready()) {
             return null;
         }
 
@@ -190,13 +190,15 @@ class AutoMessenger
 
         $res = $this->sender->send($normalized, $message);
 
+        if ($res->deferred) return null;
+
         MessageLog::withoutGlobalScopes()->create([
             'property_id' => $propertyId,
             'tenant_id' => $tenantId,
             'invoice_id' => null,
             'kind' => 'credentials',
             'channel' => 'whatsapp_bot',
-            'status' => $res->ok ? 'sent' : 'failed',
+            'status' => $res->status(),
             'to_phone' => $normalized,
             'body' => '[Kredensial akun penghuni — disembunyikan demi keamanan]',
             'error' => $res->error,

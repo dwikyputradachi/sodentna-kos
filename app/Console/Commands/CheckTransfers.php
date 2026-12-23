@@ -28,7 +28,7 @@ class CheckTransfers extends Command
         }
         $this->line('Ringkasan WA '.($ready && OwnerDigest::enabled($pid) ? 'dikonfigurasi, cek cron' : 'nonaktif atau belum lengkap'));
         if (BotSender::configured() && BotSender::paused()) {
-            $this->warn('Bot sedang dijeda setelah HTTP 429.');
+            $this->warn('Bot sedang dijeda otomatis atau pengaman belum siap.');
         }
         foreach (['tenant.transfer.store', 'owner.transfer.review', 'transfer.show', 'tenant.bills', 'owner.billing', 'owner.applications', 'owner.payment-settings'] as $name) {
             if (! Route::has($name)) {

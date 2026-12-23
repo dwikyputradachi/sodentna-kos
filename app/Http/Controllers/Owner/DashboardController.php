@@ -65,6 +65,8 @@ class DashboardController extends Controller
                 ['Perbaikan terbuka', MaintenanceRecord::whereIn('status', ['reported', 'in_progress'])->count(), 'yellow', route('owner.maintenance')],
                 ['Stok habis', InventoryItem::where('is_active', true)->where('stock', '<=', 0)->count(), 'red', route('owner.inventory')],
             ],
+            'visits' => \App\Support\LandingVisits::summary($pid),
+            'waMonitoring' => \App\Support\Whatsapp\Monitoring::forProperty($pid),
             'reviewCount' => $count('review'),
             'attention' => $unpaid->filter(fn ($x) => $x['s']['action'])->take(6)->values(),
             'rooms' => $rooms,

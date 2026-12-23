@@ -41,7 +41,8 @@ class WhatsappController extends Controller
             'enabled' => Settings::bool($pid, 'wa_auto'),
             'stages' => AutoMessenger::stages($pid),
             'tenantNames' => $tenantNames,
-            'logs' => MessageLog::orderByDesc('id')->limit(30)->get(),
+            'waMonitoring' => \App\Support\Whatsapp\Monitoring::forProperty($pid),
+            'logs' => MessageLog::where('property_id', $pid)->orderByDesc('id')->paginate(30),
         ]);
     }
 
@@ -73,17 +74,19 @@ class WhatsappController extends Controller
         $body = 'Tes dari Sodentna: pengiriman WhatsApp otomatis berfungsi.';
         $res = $bot->send($phone, $body);
 
+        if ($res->deferred) return back()->with('err', $res->error);
+
         MessageLog::create([
             'property_id' => $pid,
             'kind' => 'test',
             'channel' => 'whatsapp_bot',
-            'status' => $res->ok ? 'sent' : 'failed',
+            'status' => $res->status(),
             'to_phone' => $phone,
             'body' => $body,
             'error' => $res->error,
             'user_id' => $r->user()->id,
         ]);
 
-        return back()->with($res->ok ? 'ok' : 'err', $res->ok ? 'Pesan uji terkirim ke ' . $phone . '. Cek WhatsApp di nomor itu.' : 'Pesan uji gagal: ' . $res->error);
+        return back()->with($res->ok ? 'ok' : 'err', $res->ok ? 'Pesan uji diterima bot untuk ' . $phone . '. Cek WhatsApp di nomor itu.' : 'Pesan uji gagal: ' . $res->error);
     }
 }
