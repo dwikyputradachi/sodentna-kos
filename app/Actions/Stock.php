@@ -25,7 +25,7 @@ class Stock
             $i->last_cost = $unit;
             $i->save();
 
-            $m = InventoryMovement::create(['property_id' => $i->property_id, 'request_id' => $rid, 'inventory_item_id' => $i->id, 'type' => 'in', 'delta' => $qty,
+            $m = InventoryMovement::create(['property_id' => $i->property_id, 'request_id' => $rid, 'inventory_item_id' => $i->id, 'item_ref' => $i->id, 'item_name' => $i->name, 'item_unit' => $i->unit, 'type' => 'in', 'delta' => $qty,
                 'stock_after' => $i->stock, 'reason' => $asExpense ? 'Pembelian' : 'Tambah stok (tanpa kas)', 'moved_on' => $date, 'unit_cost' => $unit, 'user_id' => $by->id]);
 
             if ($asExpense && $totalCost > 0) {
@@ -49,7 +49,7 @@ class Stock
             $i->stock -= $qty;
             $i->save();
 
-            return InventoryMovement::create(['property_id' => $i->property_id, 'request_id' => $rid, 'inventory_item_id' => $i->id, 'type' => 'out', 'delta' => -$qty,
+            return InventoryMovement::create(['property_id' => $i->property_id, 'request_id' => $rid, 'inventory_item_id' => $i->id, 'item_ref' => $i->id, 'item_name' => $i->name, 'item_unit' => $i->unit, 'type' => 'out', 'delta' => -$qty,
                 'stock_after' => $i->stock, 'reason' => $reason, 'moved_on' => $date ?? now('Asia/Jakarta')->toDateString(), 'unit_cost' => $i->last_cost, 'room_id' => $roomId, 'maintenance_record_id' => $recordId, 'user_id' => $by->id]);
         });
     }
@@ -67,7 +67,7 @@ class Stock
             $i->stock = $counted;
             $i->save();
 
-            return InventoryMovement::create(['property_id' => $i->property_id, 'request_id' => $rid, 'inventory_item_id' => $i->id, 'type' => 'adjust', 'delta' => $delta,
+            return InventoryMovement::create(['property_id' => $i->property_id, 'request_id' => $rid, 'inventory_item_id' => $i->id, 'item_ref' => $i->id, 'item_name' => $i->name, 'item_unit' => $i->unit, 'type' => 'adjust', 'delta' => $delta,
                 'stock_after' => $counted, 'reason' => $reason, 'moved_on' => $date ?? now('Asia/Jakarta')->toDateString(), 'unit_cost' => $i->last_cost, 'user_id' => $by->id]);
         });
     }

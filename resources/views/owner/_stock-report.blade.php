@@ -17,7 +17,7 @@
             <thead><tr class="border-b border-slate-200 text-left">@foreach (['Tanggal', 'Barang', 'Masuk', 'Keluar', 'Keterangan'] as $h)<th class="p-2">{{ $h }}</th>@endforeach</tr></thead>
             <tbody>
                 @foreach ($stockMoves as $m)
-                    <tr class="border-b border-slate-100"><td class="p-2">{{ \App\Support\Owner\Fmt::date($m->moved_on) }}</td><td class="p-2">{{ $m->item->name }}</td><td class="p-2">{{ max(0, $m->delta) }}</td><td class="p-2">{{ max(0, -$m->delta) }}</td><td class="p-2">{{ $m->reason }}{{ $m->room ? ' · Kamar '.$m->room->code : '' }}</td></tr>
+                    <tr class="border-b border-slate-100"><td class="p-2">{{ \App\Support\Owner\Fmt::date($m->moved_on) }}</td><td class="p-2">{{ $m->displayName() }}</td><td class="p-2">{{ max(0, $m->delta) }}</td><td class="p-2">{{ max(0, -$m->delta) }}</td><td class="p-2">{{ $m->reason }}{{ $m->room ? ' · Kamar '.$m->room->code : '' }}</td></tr>
                 @endforeach
             </tbody>
         </table>

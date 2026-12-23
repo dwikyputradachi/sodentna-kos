@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Owner;
 use App\Actions\Stock;
 use App\Http\Controllers\Controller;
 use App\Models\InventoryItem;
+use App\Models\Expense;
 use App\Models\InventoryMovement;
 use App\Models\Room;
 use App\Support\CurrentProperty;
@@ -30,23 +31,53 @@ class InventoryController extends Controller
 
     private function done(string $message, ?InventoryItem $item = null)
     {
-        return redirect()->route('owner.inventory', $item ? ['barang' => $item->id, 'arsip' => ! $item->is_active ? 1 : null] : [])->with('ok', $message);
+        $month = (string) request()->input('bulan', '');
+        $params = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/D', $month) ? ['bulan' => $month] : [];
+        if ($item) $params += ['barang' => $item->id, 'arsip' => ! $item->is_active ? 1 : null];
+        return redirect()->route('owner.inventory', $params)->with('ok', $message);
     }
 
     public function index(Request $r)
     {
-        $this->pid();
+        $pid = $this->pid();
         $q = trim((string) $r->query('q'));
         $archived = $r->boolean('arsip');
+        $direction = in_array($r->query('jenis'), ['masuk', 'keluar'], true) ? $r->query('jenis') : 'semua';
+        $today = Carbon::today('Asia/Jakarta');
+        $monthInput = (string) $r->query('bulan', $today->format('Y-m'));
+        $month = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/D', $monthInput)
+            ? Carbon::createFromFormat('!Y-m', $monthInput, 'Asia/Jakarta') : $today->copy()->startOfMonth();
+        $month = $month->gt($today) ? $today->copy()->startOfMonth() : $month;
+        $from = $month->toDateString();
+        $until = $month->copy()->addMonth()->toDateString();
+
         $items = InventoryItem::where('is_active', ! $archived)
             ->when($q !== '', fn ($x) => $x->where('name', 'like', "%$q%"))
-            ->withCount('movements')->with(['movements' => fn ($m) => $m->reorder()->orderByDesc('moved_on')->orderByDesc('id')->with(['room', 'record', 'user'])->limit(15)])->orderBy('name')->paginate(25)->withQueryString();
+            ->withCount('movements')->with(['movements' => fn ($m) => $m->reorder()->orderByDesc('moved_on')->orderByDesc('id')
+                ->with(['item', 'room', 'record', 'user'])->withSum(['expenses as cash_spent' => fn ($e) => $e->whereNull('voided_at')], 'amount')->limit(10)])
+            ->orderBy('name')->paginate(25)->withQueryString();
         $active = InventoryItem::where('is_active', true);
         $selected = $r->integer('barang');
+
+        // Actual posted expenses, not estimated value of stock used. Include deleted items in the total.
+        $costs = Expense::join('inventory_movements as movement', 'movement.id', '=', 'expenses.inventory_movement_id')
+            ->where('expenses.property_id', $pid)->where('movement.property_id', $pid)
+            ->whereNull('expenses.voided_at')->where('expenses.spent_on', '>=', $from)->where('expenses.spent_on', '<', $until)
+            ->selectRaw('movement.item_ref, SUM(expenses.amount) as total')->groupBy('movement.item_ref')->pluck('total', 'item_ref');
+
+        $history = InventoryMovement::where('moved_on', '>=', $from)->where('moved_on', '<', $until)
+            ->when($direction === 'masuk', fn ($m) => $m->where('delta', '>', 0))
+            ->when($direction === 'keluar', fn ($m) => $m->where('delta', '<', 0))
+            ->when($q !== '', fn ($m) => $m->where(fn ($x) => $x->where('item_name', 'like', "%$q%")->orWhereHas('item', fn ($i) => $i->where('name', 'like', "%$q%"))))
+            ->with(['item', 'room', 'record', 'user'])->withSum(['expenses as cash_spent' => fn ($e) => $e->whereNull('voided_at')], 'amount')
+            ->orderByDesc('moved_on')->orderByDesc('id')->paginate(15, ['*'], 'riwayat')->withQueryString();
 
         return view('owner.inventory', [
             'items' => $items, 'q' => $q, 'archived' => $archived, 'selected' => $selected,
             'count' => (clone $active)->count(), 'empty' => (clone $active)->where('stock', '<=', 0)->count(),
+            'archivedCount' => InventoryItem::where('is_active', false)->count(),
+            'history' => $history, 'costs' => $costs, 'spent' => (int) $costs->sum(),
+            'month' => $month->format('Y-m'), 'direction' => $direction,
             'rooms' => Room::orderBy('code')->get(['id', 'code']), 'reasons' => self::OUT_REASONS,
         ]);
     }
@@ -90,7 +121,7 @@ class InventoryController extends Controller
     {
         $this->pid();
         return view('owner.inventory-show', [
-            'item' => $item, 'moves' => InventoryMovement::with(['room', 'record', 'user'])->where('inventory_item_id', $item->id)
+            'item' => $item, 'moves' => InventoryMovement::with(['item', 'room', 'record', 'user'])->withSum(['expenses as cash_spent' => fn ($e) => $e->whereNull('voided_at')], 'amount')->where('inventory_item_id', $item->id)
                 ->orderByDesc('moved_on')->orderByDesc('id')->paginate(30),
         ]);
     }
@@ -105,15 +136,25 @@ class InventoryController extends Controller
         return $this->done('Data barang diperbarui.', $item);
     }
 
-    public function archive(InventoryItem $item)
+    public function destroy(Request $r, InventoryItem $item)
     {
-        $this->pid();
-        DB::transaction(function () use ($item) {
-            $item = InventoryItem::lockForUpdate()->findOrFail($item->id);
-            $item->update(['is_active' => false]);
+        $pid = $this->pid();
+        DB::transaction(function () use ($item, $pid, $r) {
+            $item = InventoryItem::where('property_id', $pid)->lockForUpdate()->findOrFail($item->id);
+            // A deletion removes remaining stock from the catalog, not money from the cash ledger.
+            if ($item->stock !== 0) {
+                InventoryMovement::create([
+                    'property_id' => $pid, 'inventory_item_id' => $item->id, 'item_ref' => $item->id,
+                    'item_name' => $item->name, 'item_unit' => $item->unit, 'type' => 'adjust',
+                    'delta' => -$item->stock, 'stock_after' => 0, 'reason' => 'Barang dihapus dari persediaan',
+                    'moved_on' => now('Asia/Jakarta')->toDateString(), 'unit_cost' => $item->last_cost,
+                    'user_id' => $r->user()->id,
+                ]);
+            }
+            $item->delete(); // FK clears the item link; movement snapshots and expense links stay intact.
         });
 
-        return $this->done('Barang diarsipkan. Riwayat dan pembelian lama tetap tersimpan.');
+        return $this->done('Barang dihapus. Riwayat dan Buku Kas tetap tersimpan.');
     }
 
     public function restore(InventoryItem $item)

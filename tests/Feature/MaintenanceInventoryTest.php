@@ -300,7 +300,7 @@ class MaintenanceInventoryTest extends TestCase
         $this->get(route('owner.dashboard'))->assertOk()->assertSee('Perbaikan terbuka')->assertSee('Stok habis');
     }
 
-    public function test_stock_popup_records_dates_cash_and_archive_without_deleting_history(): void
+    public function test_stock_popup_records_dates_cash_and_deletes_catalog_without_deleting_history(): void
     {
         [$p, $owner, $room] = $this->world();
         $this->actingAs($owner)->post(route('owner.inventory.store'), [
@@ -319,7 +319,7 @@ class MaintenanceInventoryTest extends TestCase
         $this->assertSame(4, $item->fresh()->stock);
         $this->assertDatabaseCount('expenses', 1);
         $this->post(route('owner.inventory.out', $item), ['qty' => 10, 'reason' => 'Habis terpakai'])->assertSessionHasErrors('qty');
-        $this->get(route('owner.inventory'))->assertOk()->assertSee('Lihat riwayat (3)')->assertSee('9 Nov 2026');
+        $this->get(route('owner.inventory'))->assertOk()->assertSee('Riwayat Lampu ECOLINK 7 Watt')->assertSee('9 Nov 2026')->assertSee('Rp 90.000');
         $this->get(route('owner.reports', ['bulan' => '2026-11']))->assertOk()->assertSee('Lampu ECOLINK 7 Watt')->assertSee('9 Nov 2026')->assertDontSee('30 Okt 2026');
         $excel = $this->get(route('owner.reports.excel', ['bulan' => '2026-11']))->assertOk();
         $zip = new \ZipArchive();
@@ -327,16 +327,75 @@ class MaintenanceInventoryTest extends TestCase
         $this->assertStringContainsString('Keluar Masuk Barang', $zip->getFromName('xl/workbook.xml'));
         $this->assertStringContainsString('Lampu ECOLINK 7 Watt', $zip->getFromName('xl/worksheets/sheet4.xml'));
         $zip->close();
-        $this->delete(route('owner.inventory.archive', $item))->assertSessionHas('ok');
-        $this->assertFalse($item->fresh()->is_active);
-        $this->get(route('owner.inventory'))->assertDontSee('Lampu ECOLINK 7 Watt');
-        $this->get(route('owner.inventory', ['arsip' => 1]))->assertSee('Lampu ECOLINK 7 Watt')->assertSee('Aktifkan kembali');
-        $this->post(route('owner.inventory.in', $item), array_merge($buy, ['rid' => 'buy9']))->assertSessionHasErrors('qty');
-        $this->assertDatabaseCount('inventory_movements', 3);
+        $reference = $item->id;
+        $this->delete(route('owner.inventory.destroy', $item))->assertSessionHas('ok');
+        $this->assertNull($item->fresh());
+        $this->assertDatabaseCount('inventory_movements', 4);
+        $this->assertDatabaseHas('inventory_movements', ['item_ref' => $reference, 'inventory_item_id' => null, 'item_name' => 'Lampu ECOLINK 7 Watt', 'delta' => -4, 'stock_after' => 0]);
         $this->assertDatabaseCount('expenses', 1);
-        $this->post(route('owner.inventory.restore', $item))->assertSessionHas('ok');
-        $this->assertTrue($item->fresh()->is_active);
-        $this->assertSame(4, $item->fresh()->stock);
+        $this->assertNotNull(Expense::sole()->inventory_movement_id);
+        $this->get(route('owner.inventory', ['bulan' => '2026-11']))->assertOk()->assertSee('Barang dihapus dari persediaan')->assertSee('Rp 90.000')->assertSee('Tidak ada barang.');
+        $this->get(route('owner.inventory.show', $item))->assertNotFound();
+        $this->get(route('owner.reports', ['bulan' => '2026-11']))->assertOk()->assertSee('Lampu ECOLINK 7 Watt');
+        $this->get(route('owner.reports.excel', ['bulan' => '2026-11']))->assertOk();
+        $this->post(route('owner.inventory.store'), ['name' => 'Lampu ECOLINK 7 Watt', 'initial' => 1])->assertSessionHasNoErrors();
+        $new = InventoryItem::sole();
+        $this->assertNotSame($reference, $new->id);
+        $this->assertSame(2, \App\Support\Finance\InventoryReport::summary(InventoryMovement::with('item')->get())->count());
+    }
+
+    public function test_deleted_used_item_preserves_maintenance_and_deposit_cost_and_no_second_expense(): void
+    {
+        [$p, $owner, $room, , $tenant, $rental] = $this->world();
+        $item = $this->item($p, 'Lampu', 3);
+        $item->update(['last_cost' => 45000]);
+        $this->actingAs($owner)->post(route('owner.maintenance.store'), $this->ticket(['room_id' => $room->id]));
+        $record = MaintenanceRecord::sole();
+        $this->post(route('owner.maintenance.transition', [$record, 'start']), ['item_id' => $item->id, 'qty' => 1, 'charge_deposit' => 1, 'rid' => 'delete-uses'])->assertSessionHas('ok');
+        $this->assertSame(45000, \App\Support\Finance\MaintenanceDeposit::pending($rental->id)->sum('amount'));
+        $this->delete(route('owner.inventory.destroy', $item))->assertSessionHas('ok');
+        $this->assertDatabaseCount('expenses', 0);
+        $this->assertSame(45000, \App\Support\Finance\MaintenanceDeposit::pending($rental->id)->sum('amount'));
+        $this->get(route('owner.maintenance.show', $record))->assertOk()->assertSee('Lampu')->assertSee('Rp 45.000');
+        $this->assertDatabaseHas('inventory_movements', ['maintenance_record_id' => $record->id, 'inventory_item_id' => null, 'delta' => -1]);
+    }
+
+    public function test_legacy_archived_item_can_be_restored_or_deleted_and_other_property_is_protected(): void
+    {
+        [$p, $owner] = $this->world();
+        $archived = $this->item($p, 'Arsip lama');
+        $archived->update(['is_active' => false]);
+        $other = Property::create(['name' => 'Kos B', 'slug' => 'b']);
+        $otherItem = $this->item($other, 'Rahasia');
+        $this->actingAs($owner)->get(route('owner.inventory', ['arsip' => 1]))->assertOk()->assertSee('Aktifkan kembali')->assertSee('Hapus barang');
+        $this->post(route('owner.inventory.restore', $archived))->assertSessionHas('ok');
+        $this->assertTrue($archived->fresh()->is_active);
+        $archived->update(['is_active' => false]);
+        $this->delete(route('owner.inventory.destroy', $archived))->assertSessionHas('ok');
+        $this->assertNull($archived->fresh());
+        $this->delete(route('owner.inventory.destroy', $otherItem))->assertNotFound();
+        $this->assertDatabaseHas('inventory_items', ['id' => $otherItem->id]);
+    }
+
+    public function test_inventory_monthly_cash_uses_actual_nonvoided_expenses_not_usage_value(): void
+    {
+        [$p, $owner] = $this->world();
+        $item = $this->item($p, 'Kran', 0);
+        $this->actingAs($owner);
+        $buy = ['qty' => 2, 'unit_cost' => 50000, 'as_expense' => 1, 'method' => 'cash'];
+        $this->post(route('owner.inventory.in', $item), $buy + ['spent_on' => '2026-10-31'])->assertSessionHasNoErrors();
+        $this->post(route('owner.inventory.in', $item), $buy + ['spent_on' => '2026-11-01'])->assertSessionHasNoErrors();
+        $this->post(route('owner.inventory.in', $item), ['qty' => 1, 'unit_cost' => 99000, 'as_expense' => 1, 'method' => 'cash', 'spent_on' => '2026-11-02'])->assertSessionHasNoErrors();
+        Expense::where('amount', 99000)->update(['voided_at' => now()]);
+        $this->post(route('owner.inventory.out', $item), ['qty' => 1, 'reason' => 'Habis terpakai', 'moved_on' => '2026-11-03'])->assertSessionHasNoErrors();
+        $this->get(route('owner.inventory', ['bulan' => '2026-11']))->assertOk()
+            ->assertViewHas('spent', 100000)->assertViewHas('history', fn ($moves) => $moves->count() === 3);
+        $this->get(route('owner.inventory', ['bulan' => '2026-10']))->assertOk()->assertViewHas('spent', 100000)
+            ->assertViewHas('history', fn ($moves) => $moves->count() === 1);
+        $this->get(route('owner.inventory', ['bulan' => '2026-11', 'jenis' => 'keluar']))->assertOk()
+            ->assertViewHas('history', fn ($moves) => $moves->count() === 1 && $moves->first()->delta === -1);
+        $this->get(route('owner.inventory', ['bulan' => '2026-11', 'jenis' => 'masuk']))->assertOk()
+            ->assertViewHas('history', fn ($moves) => $moves->count() === 2);
     }
 
     public function test_new_purchase_and_approval_choice_are_atomic_and_checkout_deducts_snapshot_only_once(): void

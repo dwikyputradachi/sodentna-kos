@@ -253,12 +253,12 @@
                                     <tbody class="divide-y divide-slate-100">
                                         @foreach ($used as $u)
                                             <tr>
-                                                <td class="py-1.5 font-medium text-slate-800">{{ $u->item->name }}</td>
+                                                <td class="py-1.5 font-medium text-slate-800">{{ $u->displayName() }}</td>
                                                 <td class="py-1.5 text-slate-500">
-                                                    {{ $u->unit_cost !== null ? Fmt::rp($u->unit_cost) . ' / ' . $u->item->unit : '' }}
+                                                    {{ $u->unit_cost !== null ? Fmt::rp($u->unit_cost) . ' / ' . $u->displayUnit() : '' }}
                                                 </td>
                                                 <td class="py-1.5 text-right font-semibold text-navy">
-                                                    {{ abs($u->delta) }} {{ $u->item->unit }}
+                                                    {{ abs($u->delta) }} {{ $u->displayUnit() }}
                                                 </td>
                                             </tr>
                                         @endforeach
