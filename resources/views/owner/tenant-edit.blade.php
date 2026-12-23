@@ -124,6 +124,9 @@
                         <label class="block">
                             <span class="{{ $lbl }}">Tarif sewa (Rp) <span class="text-red-500">*</span></span>
                             <input type="number" min="0" name="rate" value="{{ old('rate', $current->rate) }}" required class="{{ $in }} tabular-nums">
+                            @if ($current->mode === 'monthly' && in_array($current->status, ['reserved', 'active', 'pending_checkout'], true))
+                                <p class="mt-1 text-xs text-slate-500">Tagihan bulan ini dan berikutnya yang belum dibayar ikut disesuaikan. Tagihan sebelumnya, pembayaran, dan bukti transfer yang sedang diperiksa tidak diubah.</p>
+                            @endif
                         </label>
 
                         <label class="block">

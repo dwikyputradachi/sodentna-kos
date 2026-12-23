@@ -6,16 +6,19 @@ use App\Actions\CreateTenantManually;
 use App\Actions\EndRental;
 use App\Actions\IssuePassword;
 use App\Http\Controllers\Controller;
+use App\Models\Payment;
 use App\Models\Property;
 use App\Models\Rental;
 use App\Models\Room;
 use App\Models\Tenant;
 use App\Models\User;
+use App\Support\BillingSchedule;
 use App\Support\CurrentProperty;
 use App\Support\Owner\Billing;
 use App\Support\Whatsapp\Credentials;
 use DomainException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\DB;
@@ -361,7 +364,8 @@ class TenantController extends Controller
             $tenant->user->update(['name' => $d['name']]);
         }
 
-        DB::transaction(function () use ($tenant, $d, $normalizedPhone) {
+        [$synced, $skipped] = DB::transaction(function () use ($tenant, $d, $normalizedPhone) {
+            $synced = $skipped = 0;
             $tenant->update([
                 'name' => $d['name'],
                 'phone' => $normalizedPhone,
@@ -381,7 +385,8 @@ class TenantController extends Controller
             $current = Rental::where('tenant_id', $tenant->id)
                 ->whereIn('status', ['reserved', ...self::CURRENT])
                 ->latest('id')
-                ->first() ?? Rental::where('tenant_id', $tenant->id)->latest('id')->first();
+                ->lockForUpdate()
+                ->first() ?? Rental::where('tenant_id', $tenant->id)->latest('id')->lockForUpdate()->first();
 
             if ($current && ! empty($d['room_id'])) {
                 $oldRoomId = (int) $current->room_id;
@@ -401,6 +406,7 @@ class TenantController extends Controller
                     ]);
                 }
 
+                $wasMonthly = $current->mode === 'monthly';
                 $occ = (int) ($d['occupants'] ?? $current->occupants);
                 $current->update([
                     'room_id' => $newRoomId,
@@ -413,7 +419,40 @@ class TenantController extends Controller
                     'rate' => $d['rate'] ?? $current->rate,
                     'deposit_amount' => $d['deposit_amount'] ?? $current->deposit_amount,
                 ]);
+
+                // Reconcile the current billing month (and future bills), even if the
+                // new rate was saved earlier. Never rewrite prior periods or paid records.
+                if (isset($d['rate']) && $wasMonthly && $current->mode === 'monthly'
+                    && in_array($current->status, ['reserved', ...self::CURRENT], true)) {
+                    $monthStart = Carbon::today(BillingSchedule::TZ)->startOfMonth()->toDateString();
+                    $bills = $current->invoices()
+                        ->where('property_id', $current->property_id)
+                        ->where('status', 'unpaid')
+                        ->whereIn('kind', ['monthly', 'first'])
+                        ->whereDate('period_start', '>=', $monthStart)
+                        ->where('rent_amount', '!=', $current->rate)
+                        ->orderBy('id')->lockForUpdate()->get();
+
+                    foreach ($bills as $bill) {
+                        // Locking reads also see a proof/payment committed while this edit
+                        // was waiting for the invoice lock. Keep all payment history intact.
+                        if ($bill->pendingProof()->lockForUpdate()->first()
+                            || Payment::where('property_id', $current->property_id)
+                                ->where('invoice_id', $bill->id)->lockForUpdate()->first()) {
+                            $skipped++;
+                            continue;
+                        }
+
+                        $bill->update([
+                            'rent_amount' => (int) $current->rate,
+                            'total_amount' => (int) $current->rate + (int) $bill->deposit_amount,
+                        ]);
+                        $synced++;
+                    }
+                }
             }
+
+            return [$synced, $skipped];
         });
 
         $uploaded = [];
@@ -434,6 +473,13 @@ class TenantController extends Controller
         $msg = $uploaded !== []
             ? 'Data penghuni dan berkas (' . implode(' & ', $uploaded) . ') berhasil diunggah dan disimpan!'
             : 'Perubahan data kamar, tanggal, dan biodata penghuni berhasil disimpan!';
+
+        if ($synced > 0) {
+            $msg .= " {$synced} tagihan periode berjalan/berikutnya disesuaikan dengan tarif sewa.";
+        }
+        if ($skipped > 0) {
+            $msg .= " {$skipped} tagihan tidak diubah karena memiliki bukti transfer yang menunggu pemeriksaan atau riwayat pembayaran.";
+        }
 
         return redirect()->route('owner.tenants.show', $tenant)->with('ok', $msg);
     }

@@ -285,6 +285,40 @@ class WhatsappAutomationTest extends TestCase
         $this->get(route('owner.whatsapp'))->assertSee('Pesan uji');
     }
 
+    public function test_broadcast_is_disabled_but_its_old_logs_remain_readable(): void
+    {
+        [$p, $owner, $rental] = $this->world();
+        $this->ok();
+        $log = MessageLog::create([
+            'property_id' => $p->id,
+            'kind' => 'broadcast',
+            'channel' => 'whatsapp_bot',
+            'status' => 'failed',
+            'to_phone' => $rental->tenant->phone,
+            'body' => 'Pengumuman terdahulu',
+            'error' => 'HTTP 429',
+            'user_id' => $owner->id,
+        ]);
+
+        $this->actingAs($owner)->get(route('owner.whatsapp'))->assertOk()
+            ->assertSee('Pengiriman WhatsApp')
+            ->assertSee('Grup WhatsApp Penghuni')
+            ->assertSee('Pengumuman')
+            ->assertSee('Alma Rikhafinata')
+            ->assertSee('6281300000101')
+            ->assertSee('HTTP 429')
+            ->assertSee('Pengingat H-3')
+            ->assertSee('Kirim pesan uji')
+            ->assertDontSee('Kirim Pengumuman ke Semua Penghuni')
+            ->assertDontSee('pengiriman-whatsapp/broadcast');
+
+        $this->assertFalse(\Illuminate\Support\Facades\Route::has('owner.whatsapp.broadcast'));
+        $this->post('/owner/pengiriman-whatsapp/broadcast', ['message' => 'Tidak boleh dikirim'])->assertNotFound();
+        $this->assertDatabaseCount('message_logs', 1);
+        $this->assertDatabaseHas('message_logs', ['id' => $log->id, 'kind' => 'broadcast', 'status' => 'failed', 'error' => 'HTTP 429']);
+        Http::assertNothingSent();
+    }
+
     public function test_cannot_switch_on_without_bot_configuration_and_tenants_are_locked_out(): void
     {
         [$p, $owner] = $this->world();

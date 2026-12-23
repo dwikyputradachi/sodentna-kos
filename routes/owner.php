@@ -143,7 +143,6 @@ Route::middleware(['web', 'auth', EnsureRole::class . ':owner,admin'])
         Route::get('pengiriman-whatsapp', [WA::class, 'show'])->name('whatsapp');
         Route::put('pengiriman-whatsapp', [WA::class, 'update'])->name('whatsapp.update');
         Route::post('pengiriman-whatsapp/uji', [WA::class, 'test'])->name('whatsapp.test');
-        Route::post('pengiriman-whatsapp/broadcast', [WA::class, 'broadcast'])->name('whatsapp.broadcast');
 
         // Formulir & Pengaturan
         Route::get('formulir', [FM::class, 'settings'])->name('form.settings');

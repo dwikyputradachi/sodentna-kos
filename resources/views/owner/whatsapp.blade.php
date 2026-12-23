@@ -16,7 +16,7 @@
     $in = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 transition focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20';
 @endphp
 
-<x-owner.layout title="Pengumuman & WhatsApp" active="whatsapp">
+<x-owner.layout title="Pengiriman WhatsApp" active="whatsapp">
     <div class="space-y-6">
         {{-- Breadcrumb & Header --}}
         <div>
@@ -26,7 +26,7 @@
             </a>
 
             <div class="mt-2">
-                <x-owner.header title="Pengumuman & Pengiriman WhatsApp" subtitle="Kirim pengumuman ke seluruh penghuni aktif serta atur pengiriman otomatis pengingat tagihan dan kuitansi." />
+                <x-owner.header title="Pengiriman WhatsApp" subtitle="Atur pengingat tagihan otomatis, pengiriman kuitansi, dan periksa riwayat pesan." />
             </div>
         </div>
 
@@ -85,47 +85,9 @@
             </span>
         </div>
 
-        {{-- Card Kirim Pengumuman Massal --}}
-        <x-owner.card title="Kirim Pengumuman ke Semua Penghuni" note="Pesan akan dikirim ke seluruh penghuni aktif ({{ $activeCount ?? 0 }} nomor WhatsApp).">
-            <form method="POST" action="{{ route('owner.whatsapp.broadcast') }}" class="space-y-4 p-5" onsubmit="return confirm('Kirim pengumuman ini ke {{ $activeCount ?? 0 }} penghuni aktif?')">
-                @csrf
-
-                <label class="block">
-                    <span class="mb-1.5 block text-xs font-semibold text-slate-700">Judul Pengumuman (opsional)</span>
-                    <input
-                        type="text"
-                        name="title"
-                        maxlength="100"
-                        value="{{ old('title') }}"
-                        placeholder="Contoh: Info Pemadaman Air / Jadwal Kebersihan"
-                        class="{{ $in }}"
-                    >
-                </label>
-
-                <label class="block">
-                    <span class="mb-1.5 block text-xs font-semibold text-slate-700">Isi Pesan <span class="text-red-500">*</span></span>
-                    <textarea
-                        name="message"
-                        rows="4"
-                        maxlength="1500"
-                        required
-                        placeholder="Tulis pengumuman yang ingin disampaikan ke seluruh penghuni..."
-                        class="{{ $in }}"
-                    >{{ old('message') }}</textarea>
-                </label>
-
-                <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
-                    <span class="text-xs text-slate-500">Target: <strong class="text-navy">{{ $activeCount ?? 0 }}</strong> penghuni aktif</span>
-                    <button
-                        type="submit"
-                        @disabled(! $configured || ($activeCount ?? 0) === 0)
-                        class="rounded-lg bg-brand px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                        Kirim ke WhatsApp Penghuni
-                    </button>
-                </div>
-            </form>
-        </x-owner.card>
+        <p class="rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-600">
+            Untuk pengumuman umum, gunakan Grup WhatsApp Penghuni. Pengiriman dari website khusus pesan pribadi dan ringkasan untuk pemilik.
+        </p>
 
         {{-- Grid Pengaturan & Uji Coba --}}
         <div class="grid gap-5 lg:grid-cols-12">

@@ -3,6 +3,8 @@
 namespace Tests\Feature;
 
 use App\Actions\GenerateInvoices;
+use App\Actions\RecordPayment;
+use App\Actions\VoidPayment;
 use App\Models\Floor;
 use App\Models\Invoice;
 use App\Models\MessageLog;
@@ -17,6 +19,7 @@ use App\Models\Tenant;
 use App\Models\User;
 use App\Support\BillingSchedule;
 use App\Support\InvoiceState;
+use App\Support\Finance\ReceiptDocument;
 use Carbon\Carbon;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -205,9 +208,82 @@ class BillingTest extends TestCase
         $this->assertStringContainsString('/kuitansi/' . $receipt->token, MessageLog::firstOrFail()->body);
 
         auth()->logout();
-        $this->get('/kuitansi/' . $receipt->token)->assertOk()->assertSee('KUITANSI PEMBAYARAN')->assertSee($receipt->number)->assertSee('Alma Rikhafinata')
+        $this->get('/kuitansi/' . $receipt->token)->assertOk()->assertSee('KWITANSI PEMBAYARAN')->assertSee($receipt->number)->assertSee('Alma Rikhafinata')
             ->assertDontSee('6281300000101')->assertDontSee('3171000000000001');
         $this->get('/kuitansi/token-yang-salah')->assertNotFound();
+    }
+
+    public function test_receipt_tmt_is_independent_of_the_actual_payment_or_issue_date(): void
+    {
+        $this->travelTo(Carbon::parse('2027-01-06 10:00:00', 'Asia/Jakarta'));
+        [$property, $owner, $room] = $this->world();
+        $property->update(['name' => 'Kos Sodentna Kartini 6', 'slug' => 'kartini-6', 'address' => 'Jl. Kartini VI No. A4 Sungai Harapan Batam']);
+        $room->update(['code' => '9']);
+        \Illuminate\Support\Facades\Storage::fake('local');
+        $signature = \App\Support\Kos\Signature::store(base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII='));
+        \App\Support\Settings::set($property->id, 'owner_signature', $signature);
+        $rental = $this->rental($property, $room, 'Penghuni Uji', '6281300000101', ['billing_anchor_day' => 3]);
+        $bill = $this->invoice($rental, 0, [
+            'period_start' => '2026-12-03', 'period_end' => '2027-01-02', 'due_date' => '2026-12-03',
+        ]);
+        $this->actingAs($owner);
+        $payment = app(RecordPayment::class)->handle($bill, ['method' => 'cash', 'paid_on' => '2027-01-05'], $owner);
+        $receipt = $payment->receipt;
+        $receipt->update(['issued_on' => '2027-01-06']);
+
+        // A later correction of the entered payment date is reflected without changing the billing cycle.
+        auth()->logout();
+        $this->get(route('receipt.show', $receipt->token))->assertOk()
+            ->assertSee('KWITANSI PEMBAYARAN')->assertSee('Nomor Kamar')->assertSee('RINCIAN PEMBAYARAN')
+            ->assertSee('Periode (TMT)')->assertSee('3 Desember 2026 sd 3 Januari 2027')
+            ->assertSee('Batam, 5 Januari 2027')->assertDontSee('Batam, 6 Januari 2027')
+            ->assertSee('Terbilang')->assertSee('Satu Juta Lima Ratus Ribu Rupiah')
+            ->assertSee('Jl. Kartini VI No. A4 Sungai Harapan Batam')
+            ->assertSee('Tlp: 0813 6444 9270')->assertSee('Untuk Pembayaran Sewa Kos Sodentna')
+            ->assertSee('Rp 1.500.000')->assertSee('Unduh PDF')->assertSee('Cetak')
+            ->assertSee('Tanda tangan pengelola')->assertSee('data:image/png;base64,')
+            ->assertDontSee('6281300000101');
+        $data = ReceiptDocument::data($receipt);
+        $pdfHtml = view('site.receipt-pdf', $data + ['pdfLogo' => null])->render();
+        $this->assertStringContainsString('3 Desember 2026 sd 3 Januari 2027', $pdfHtml);
+        $this->assertStringContainsString('Batam, 5 Januari 2027', $pdfHtml);
+        $this->assertStringContainsString('data:image/png;base64,', $pdfHtml);
+        $this->get(route('receipt.pdf', $receipt->token))->assertOk()->assertHeader('Content-Type', 'application/pdf')
+            ->assertDownload('Kuitansi-'.\App\Support\Finance\PdfDocument::filename($receipt->number).'.pdf');
+
+        $payment->update(['paid_on' => '2027-01-04']);
+        $this->get(route('receipt.show', $receipt->token))->assertSee('Batam, 4 Januari 2027')->assertSee('3 Desember 2026 sd 3 Januari 2027');
+        $this->assertSame('2027-01-02', $bill->fresh()->period_end->toDateString());
+        $this->assertSame('2027-01-06', $receipt->fresh()->issued_on->toDateString());
+
+        $this->actingAs($owner);
+        app(VoidPayment::class)->handle($payment, 'Koreksi pembayaran', $owner);
+        $this->get(route('receipt.show', $receipt->token))->assertSee('KUITANSI INI TELAH DIBATALKAN')->assertSee('Koreksi pembayaran');
+    }
+
+    public function test_first_month_and_daily_receipts_use_correct_tmt_and_deposit(): void
+    {
+        [$property, $owner, $room] = $this->world();
+        $this->actingAs($owner);
+        $monthly = $this->rental($property, $room, 'Uji Bulanan', '6281300000101', [
+            'start_date' => '2028-01-31', 'billing_anchor_day' => 31,
+        ]);
+        $first = app(GenerateInvoices::class)->firstInvoice($monthly);
+        $payment = app(RecordPayment::class)->handle($first, ['method' => 'transfer', 'paid_on' => '2028-01-31'], $owner);
+        $data = ReceiptDocument::data($payment->receipt);
+        $this->assertSame('31 Januari sd 29 Februari 2028', $data['receiptPeriod']);
+        $this->assertSame('Dua Juta Rupiah', $data['receiptWords']);
+        $this->get(route('receipt.show', $payment->receipt->token))->assertSee('Rp 500.000')->assertSee('Rp 2.000.000');
+        $this->assertNull($first->fresh()->period_end);
+
+        $daily = $this->rental($property, $room, 'Uji Harian', '6281300000102', [
+            'mode' => 'daily', 'start_date' => '2028-02-28', 'end_date' => '2028-03-02', 'rate' => 150000,
+        ]);
+        $bill = app(GenerateInvoices::class)->firstInvoice($daily);
+        $payment = app(RecordPayment::class)->handle($bill, ['method' => 'cash', 'paid_on' => '2028-02-28'], $owner);
+        $this->assertSame('28 Februari sd 2 Maret 2028', ReceiptDocument::data($payment->receipt)['receiptPeriod']);
+        $this->assertSame(450000, (int) $payment->amount);
+        $this->get(route('receipt.show', $payment->receipt->token))->assertSee('Empat Ratus Lima Puluh Ribu Rupiah')->assertSee('28 Februari sd 2 Maret 2028');
     }
 
     public function test_billing_page_shows_states_and_generates_upcoming_invoices(): void

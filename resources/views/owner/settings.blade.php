@@ -252,7 +252,7 @@
                 </div>
                 <p class="text-xs text-slate-500">
                     Jadwal kirim pengingat otomatis (H-3, Jatuh tempo, Terlambat) bisa dinyalakan/matikan di menu
-                    <a href="{{ route('owner.whatsapp') }}" class="font-semibold text-brand-700 hover:underline">Pengumuman &amp; WhatsApp</a>.
+                    <a href="{{ route('owner.whatsapp') }}" class="font-semibold text-brand-700 hover:underline">Pengiriman WhatsApp</a>.
                 </p>
             </div>
 

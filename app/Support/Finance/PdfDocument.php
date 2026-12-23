@@ -19,7 +19,8 @@ class PdfDocument
         $options->set('isJavascriptEnabled', false);
         $options->set('defaultFont', 'DejaVu Sans');
         $pdf = new Dompdf($options);
-        $pdf->setPaper('A4', 'portrait');
+        // The payment receipt follows Bu Hesty's wide paper template. Other documents stay portrait.
+        $pdf->setPaper('A4', $view === 'site.receipt-pdf' ? 'landscape' : 'portrait');
         $pdf->loadHtml(view($view, $data)->render(), 'UTF-8');
         $pdf->render();
 
