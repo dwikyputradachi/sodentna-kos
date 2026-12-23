@@ -63,7 +63,7 @@ class DashboardController extends Controller
                 ['Pengajuan sewa baru', RentalApplication::where('status', 'pending')->count(), 'gray', route('owner.applications')],
                 ['Daftar tunggu', WaitingListEntry::where('status', 'waiting')->count(), 'gray', route('owner.waitlist')],
                 ['Perbaikan terbuka', MaintenanceRecord::whereIn('status', ['reported', 'in_progress'])->count(), 'yellow', route('owner.maintenance')],
-                ['Stok menipis', InventoryItem::where('is_active', true)->where('min_stock', '>', 0)->whereColumn('stock', '<=', 'min_stock')->count() + InventoryItem::where('is_active', true)->where('min_stock', 0)->where('stock', '<=', 0)->count(), 'red', route('owner.inventory')],
+                ['Stok habis', InventoryItem::where('is_active', true)->where('stock', '<=', 0)->count(), 'red', route('owner.inventory')],
             ],
             'reviewCount' => $count('review'),
             'attention' => $unpaid->filter(fn ($x) => $x['s']['action'])->take(6)->values(),

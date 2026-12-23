@@ -35,6 +35,15 @@ class FinalizeCheckout
                 throw new DomainException('Masih ada ' . $arrears . ' tagihan belum dibayar sampai tanggal keluar. Centang konfirmasi bila tetap ingin menyelesaikan.');
             }
 
+            // Materialize planned maintenance deductions exactly once into the permanent settlement.
+            $pending = \App\Support\Finance\MaintenanceDeposit::pending($rental->id);
+            foreach ($pending as $entry) {
+                $ticket = $entry['record'];
+                CheckoutDamage::updateOrCreate(['checkout_id' => $c->id, 'maintenance_record_id' => $ticket->id], [
+                    'property_id' => $c->property_id, 'description' => $ticket->title.' ('.$ticket->code().')',
+                    'cost' => $entry['amount'], 'created_by' => $by->id,
+                ]);
+            }
             $deposit = (int) $rental->deposit_amount;
             $damage = (int) CheckoutDamage::where('checkout_id', $c->id)->sum('cost');
             $deducted = min($damage, $deposit);

@@ -39,6 +39,11 @@ class Checkout extends Model
     {
         $deposit = (int) $this->rental->deposit_amount;
         $damage = (int) $this->damages->sum('cost');
+        if ($this->status === 'draft') {
+            $pending = \App\Support\Finance\MaintenanceDeposit::pending($this->rental_id);
+            $ids = $pending->pluck('record.id');
+            $damage = (int) $this->damages->whereNotIn('maintenance_record_id', $ids)->sum('cost') + (int) $pending->sum('amount');
+        }
         $deducted = min($damage, $deposit);
 
         return ['deposit' => $deposit, 'damage' => $damage, 'deducted' => $deducted, 'refund' => $deposit - $deducted, 'shortfall' => max(0, $damage - $deposit)];

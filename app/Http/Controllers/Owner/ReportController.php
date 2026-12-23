@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Property;
 use App\Support\CurrentProperty;
 use App\Support\Finance\Ledger;
+use App\Support\Finance\InventoryReport;
 use App\Support\Finance\Period;
 use App\Support\Finance\PdfDocument;
 use App\Support\Finance\SimpleXlsx;
@@ -20,7 +21,9 @@ class ReportController extends Controller
         $st = Ledger::statement($pid, $p['from'], $p['to']);
         $live = $st['entries']->reject(fn ($x) => $x['void']);
 
+        $stockMoves = InventoryReport::movements($pid, $p);
         return [
+            'stockMoves' => $stockMoves, 'stockSummary' => InventoryReport::summary($stockMoves),
             'p' => $p, 'st' => $st, 'property' => Property::findOrFail($pid), 'live' => $live,
             'byCategory' => $live->where('kind', 'expense')->groupBy('category')->map(fn ($g) => (int) $g->sum('out'))->sortDesc(),
             'depositHeld' => Ledger::depositHeld($pid, $p['to']),
@@ -75,9 +78,9 @@ class ReportController extends Controller
             $ledger[] = [$e['date'], $e['desc'], $e['category'], (string) $e['ref'], $e['method'] === 'cash' ? 'Tunai' : 'Transfer', $e['in'], $e['out'], $e['balance']];
         }
 
-        return (new SimpleXlsx())
+        return InventoryReport::addSheets((new SimpleXlsx())
             ->addSheet('Ringkasan', $summary, [38, 18])
-            ->addSheet('Mutasi Kas', $ledger, [12, 58, 26, 18, 10, 14, 14, 14])
+            ->addSheet('Mutasi Kas', $ledger, [12, 58, 26, 18, 10, 14, 14, 14]), $d['stockMoves'])
             ->download('laporan-keuangan-' . $d['p']['key'] . '.xlsx');
     }
 }

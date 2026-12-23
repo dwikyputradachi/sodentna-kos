@@ -300,6 +300,17 @@
                 <div class="space-y-4 p-5 text-sm">
                     <div class="space-y-2 rounded-lg bg-slate-50 p-4 text-slate-700">
                         <p class="font-semibold text-navy">{{ $t->name }} · Kamar {{ $current->room->code }} · Deposit {{ Fmt::rp($current->deposit_amount) }}</p>
+                        @php $planned = \App\Support\Finance\MaintenanceDeposit::pending($current->id); @endphp
+                        @if ($planned->isNotEmpty())
+                            <div class="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
+                                <p class="font-semibold">Potongan deposit dari pemeliharaan</p>
+                                @foreach ($planned as $entry)
+                                    <p class="flex justify-between gap-2"><a href="{{ route('owner.maintenance.show', $entry['record']) }}" class="text-brand-700 underline">{{ $entry['record']->title }}</a><strong>{{ Fmt::rp($entry['amount']) }}</strong></p>
+                                @endforeach
+                                <p class="mt-2">Perkiraan pengembalian deposit setelah potongan ini: <strong>{{ Fmt::rp(max(0, $current->deposit_amount - $planned->sum('amount'))) }}</strong></p>
+                                <p class="text-xs text-slate-600">Potongan diselesaikan saat keluar kamar; belum mengubah kas.</p>
+                            </div>
+                        @endif
                         <p>Jika hanya pendamping yang keluar dan penyewa utama tetap tinggal, <a class="font-semibold text-brand-700 underline" href="{{ route('owner.tenants.edit', $t) }}">ubah jumlah penghuni</a>. Jangan akhiri sewanya.</p>
                         <p>Jika penyewa utama berganti, selesaikan sewa lama atas nama semula. Pastikan penerima deposit sudah disepakati.</p>
                         <a href="#tagihan" class="inline-block font-semibold text-brand-700 underline">Periksa tagihan terlebih dahulu</a>

@@ -11,7 +11,7 @@ use App\Support\CurrentProperty;
 use Carbon\Carbon;
 use DomainException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 
 class InventoryController extends Controller
@@ -23,45 +23,105 @@ class InventoryController extends Controller
         return CurrentProperty::id() ?? abort(403, 'Akun Anda belum terhubung ke properti.');
     }
 
+    private function dateRules(): array
+    {
+        return ['nullable', 'date_format:Y-m-d', 'before_or_equal:'.Carbon::today('Asia/Jakarta')->toDateString()];
+    }
+
+    private function done(string $message, ?InventoryItem $item = null)
+    {
+        return redirect()->route('owner.inventory', $item ? ['barang' => $item->id, 'arsip' => ! $item->is_active ? 1 : null] : [])->with('ok', $message);
+    }
+
     public function index(Request $r)
     {
         $this->pid();
         $q = trim((string) $r->query('q'));
-        $items = InventoryItem::where('is_active', true)->when($q !== '', fn ($x) => $x->where('name', 'like', "%$q%"))->orderBy('name')->get();
+        $archived = $r->boolean('arsip');
+        $items = InventoryItem::where('is_active', ! $archived)
+            ->when($q !== '', fn ($x) => $x->where('name', 'like', "%$q%"))
+            ->withCount('movements')->with(['movements' => fn ($m) => $m->reorder()->orderByDesc('moved_on')->orderByDesc('id')->with(['room', 'record', 'user'])->limit(15)])->orderBy('name')->paginate(25)->withQueryString();
+        $active = InventoryItem::where('is_active', true);
+        $selected = $r->integer('barang');
 
         return view('owner.inventory', [
-            'items' => $items, 'q' => $q, 'low' => $items->filter(fn ($i) => $i->status() !== 'Aman')->count(),
-            'value' => (int) $items->sum(fn ($i) => max($i->stock, 0) * $i->last_cost),
-            'moves' => InventoryMovement::with(['item', 'room'])->orderByDesc('id')->limit(8)->get(),
+            'items' => $items, 'q' => $q, 'archived' => $archived, 'selected' => $selected,
+            'count' => (clone $active)->count(), 'empty' => (clone $active)->where('stock', '<=', 0)->count(),
+            'rooms' => Room::orderBy('code')->get(['id', 'code']), 'reasons' => self::OUT_REASONS,
         ]);
     }
 
     public function store(Request $r, Stock $stock)
     {
         $pid = $this->pid();
-        $d = $r->validate(['name' => ['required', 'string', 'max:80', Rule::unique('inventory_items', 'name')->where('property_id', $pid)], 'unit' => ['required', 'string', 'max:20'],
-            'min_stock' => ['nullable', 'integer', 'min:0', 'max:100000'], 'location' => ['nullable', 'string', 'max:60'], 'initial' => ['nullable', 'integer', 'min:0', 'max:100000']]);
+        if (is_string($r->input('rid')) && $this->seen($r->input('rid'))) return $this->done('Barang ini sudah tercatat.');
+        $d = $r->validate([
+            'name' => ['required', 'string', 'max:80', Rule::unique('inventory_items', 'name')->where('property_id', $pid)],
+            'unit' => ['nullable', 'string', 'max:20'], 'initial' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'unit_cost' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
+            'source' => ['nullable', 'in:existing,purchase'], 'method' => ['required_if:source,purchase', 'nullable', 'in:cash,transfer'],
+            'spent_on' => $this->dateRules(), 'rid' => ['nullable', 'string', 'max:40'],
+        ]);
+        $qty = (int) ($d['initial'] ?? 0);
+        $price = (int) ($d['unit_cost'] ?? 0);
+        $buy = ($d['source'] ?? 'existing') === 'purchase';
+        if ($buy && ($qty < 1 || $price < 1 || $qty * $price > 1000000000)) {
+            return back()->withInput()->withErrors(['initial' => 'Pembelian baru harus memiliki jumlah dan harga positif (maksimal Rp 1 miliar).']);
+        }
+        $date = $d['spent_on'] ?? now('Asia/Jakarta')->toDateString();
+        $item = DB::transaction(function () use ($pid, $d, $qty, $price, $buy, $stock, $date, $r) {
+            $item = InventoryItem::create(['property_id' => $pid, 'name' => $d['name'], 'unit' => $d['unit'] ?? 'pcs',
+                'min_stock' => 0, 'last_cost' => $price]);
+            if ($qty > 0) {
+                if ($buy) {
+                    $stock->in($item, $qty, $qty * $price, true, $d['method'], $date, $d['rid'] ?? null, $r->user());
+                } else {
+                    $stock->adjust($item, $qty, 'Stok awal', $d['rid'] ?? null, $r->user(), $date);
+                }
+            }
 
-        $item = InventoryItem::create(['property_id' => $pid, 'name' => $d['name'], 'unit' => $d['unit'], 'min_stock' => $d['min_stock'] ?? 0, 'location' => $d['location'] ?? null]);
-        if (($d['initial'] ?? 0) > 0) $stock->adjust($item, (int) $d['initial'], 'Stok awal', null, $r->user());
+            return $item;
+        });
 
-        return redirect()->route('owner.inventory.show', $item)->with('ok', 'Barang ditambahkan.');
+        return $this->done($buy ? 'Barang ditambahkan dan pembelian masuk Buku Kas.' : 'Barang ditambahkan.', $item);
     }
 
     public function show(InventoryItem $item)
     {
+        $this->pid();
         return view('owner.inventory-show', [
-            'item' => $item, 'moves' => InventoryMovement::with(['room', 'record', 'user'])->where('inventory_item_id', $item->id)->orderByDesc('id')->limit(100)->get(),
-            'rooms' => Room::orderBy('code')->get(['id', 'code']), 'reasons' => self::OUT_REASONS, 'rid' => (string) Str::uuid(),
+            'item' => $item, 'moves' => InventoryMovement::with(['room', 'record', 'user'])->where('inventory_item_id', $item->id)
+                ->orderByDesc('moved_on')->orderByDesc('id')->paginate(30),
         ]);
     }
 
     public function update(Request $r, InventoryItem $item)
     {
-        $d = $r->validate(['unit' => ['required', 'string', 'max:20'], 'min_stock' => ['required', 'integer', 'min:0', 'max:100000'], 'location' => ['nullable', 'string', 'max:60']]);
-        $item->update($d);
+        $pid = $this->pid();
+        $d = $r->validate(['name' => ['sometimes', 'required', 'string', 'max:80', Rule::unique('inventory_items', 'name')->where('property_id', $pid)->ignore($item->id)],
+            'unit' => ['nullable', 'string', 'max:20'], 'location' => ['nullable', 'string', 'max:60']]);
+        $item->update(array_filter($d, fn ($v) => $v !== null));
 
-        return back()->with('ok', 'Data barang diperbarui.');
+        return $this->done('Data barang diperbarui.', $item);
+    }
+
+    public function archive(InventoryItem $item)
+    {
+        $this->pid();
+        DB::transaction(function () use ($item) {
+            $item = InventoryItem::lockForUpdate()->findOrFail($item->id);
+            $item->update(['is_active' => false]);
+        });
+
+        return $this->done('Barang diarsipkan. Riwayat dan pembelian lama tetap tersimpan.');
+    }
+
+    public function restore(InventoryItem $item)
+    {
+        $this->pid();
+        $item->update(['is_active' => true]);
+
+        return $this->done('Barang dikembalikan ke daftar persediaan.', $item);
     }
 
     private function seen(?string $rid): bool
@@ -71,46 +131,53 @@ class InventoryController extends Controller
 
     public function stockIn(Request $r, InventoryItem $item, Stock $stock)
     {
-        $d = $r->validate(['rid' => ['nullable', 'string', 'max:40'], 'qty' => ['required', 'integer', 'min:1', 'max:100000'], 'total_cost' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
-            'method' => ['required', 'in:cash,transfer'], 'spent_on' => ['required', 'date', 'before_or_equal:' . Carbon::today('Asia/Jakarta')->toDateString()]]);
+        $this->pid();
+        $d = $r->validate(['rid' => ['nullable', 'string', 'max:40'], 'qty' => ['required', 'integer', 'min:1', 'max:100000'],
+            'unit_cost' => ['nullable', 'integer', 'min:0', 'max:1000000000'], 'total_cost' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
+            'method' => ['required', 'in:cash,transfer'], 'spent_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.Carbon::today('Asia/Jakarta')->toDateString()]]);
+        if ($this->seen($d['rid'] ?? null)) return $this->done('Pembelian ini sudah tercatat.', $item);
+        $total = isset($d['unit_cost']) ? (int) $d['unit_cost'] * (int) $d['qty'] : (int) ($d['total_cost'] ?? 0);
+        if ($total > 1000000000 || ($r->boolean('as_expense') && $total <= 0)) {
+            return back()->withInput()->withErrors(['unit_cost' => 'Total pembelian harus lebih dari Rp 0 dan maksimal Rp 1 miliar.']);
+        }
+        try {
+            $stock->in($item, (int) $d['qty'], $total, $r->boolean('as_expense'), $d['method'], $d['spent_on'], $d['rid'] ?? null, $r->user());
+        } catch (DomainException $e) {
+            return back()->withInput()->withErrors(['qty' => $e->getMessage()]);
+        }
 
-        if ($this->seen($d['rid'] ?? null)) return back()->with('ok', 'Pembelian ini sudah tercatat.');
-
-        $stock->in($item, (int) $d['qty'], (int) ($d['total_cost'] ?? 0), $r->boolean('as_expense'), $d['method'], $d['spent_on'], $d['rid'] ?? null, $r->user());
-        $booked = $r->boolean('as_expense') && (int) ($d['total_cost'] ?? 0) > 0;
-
-        return back()->with('ok', 'Stok bertambah' . ($booked ? ' dan pembelian dicatat di pengeluaran.' : '.'));
+        return $this->done('Stok bertambah'.($r->boolean('as_expense') ? ' dan pembelian dicatat di Buku Kas.' : '.'), $item);
     }
 
     public function stockOut(Request $r, InventoryItem $item, Stock $stock)
     {
         $pid = $this->pid();
-        $d = $r->validate(['rid' => ['nullable', 'string', 'max:40'], 'qty' => ['required', 'integer', 'min:1', 'max:100000'], 'reason' => ['required', Rule::in(self::OUT_REASONS)],
-            'room_id' => ['nullable', Rule::exists('rooms', 'id')->where('property_id', $pid)]]);
-
-        if ($this->seen($d['rid'] ?? null)) return back()->with('ok', 'Pemakaian ini sudah tercatat.');
-
+        $d = $r->validate(['rid' => ['nullable', 'string', 'max:40'], 'qty' => ['required', 'integer', 'min:1', 'max:100000'],
+            'reason' => ['required', Rule::in(self::OUT_REASONS)], 'note' => ['nullable', 'string', 'max:80'],
+            'moved_on' => $this->dateRules(), 'room_id' => ['nullable', Rule::exists('rooms', 'id')->where('property_id', $pid)]]);
+        if ($this->seen($d['rid'] ?? null)) return $this->done('Pemakaian ini sudah tercatat.', $item);
         try {
-            $stock->out($item, (int) $d['qty'], $d['reason'], $d['room_id'] ?? null, null, $d['rid'] ?? null, $r->user());
+            $reason = $d['reason'].(! empty($d['note']) ? ' — '.$d['note'] : '');
+            $stock->out($item, (int) $d['qty'], $reason, $d['room_id'] ?? null, null, $d['rid'] ?? null, $r->user(), $d['moved_on'] ?? null);
         } catch (DomainException $e) {
-            return back()->withErrors(['qty' => $e->getMessage()]);
+            return back()->withInput()->withErrors(['qty' => $e->getMessage()]);
         }
 
-        return back()->with('ok', 'Stok dikurangi.');
+        return $this->done('Stok dikurangi. Tidak ada pengeluaran kas baru.', $item);
     }
 
     public function adjust(Request $r, InventoryItem $item, Stock $stock)
     {
-        $d = $r->validate(['rid' => ['nullable', 'string', 'max:40'], 'counted' => ['required', 'integer', 'min:0', 'max:100000'], 'reason' => ['required', 'string', 'max:120']]);
-
-        if ($this->seen($d['rid'] ?? null)) return back()->with('ok', 'Penyesuaian ini sudah tercatat.');
-
+        $this->pid();
+        $d = $r->validate(['rid' => ['nullable', 'string', 'max:40'], 'counted' => ['required', 'integer', 'min:0', 'max:100000'],
+            'reason' => ['required', 'string', 'max:120'], 'moved_on' => $this->dateRules()]);
+        if ($this->seen($d['rid'] ?? null)) return $this->done('Penyesuaian ini sudah tercatat.', $item);
         try {
-            $stock->adjust($item, (int) $d['counted'], $d['reason'], $d['rid'] ?? null, $r->user());
+            $stock->adjust($item, (int) $d['counted'], $d['reason'], $d['rid'] ?? null, $r->user(), $d['moved_on'] ?? null);
         } catch (DomainException $e) {
-            return back()->withErrors(['counted' => $e->getMessage()]);
+            return back()->withInput()->withErrors(['counted' => $e->getMessage()]);
         }
 
-        return back()->with('ok', 'Stok disesuaikan dengan hasil hitung.');
+        return $this->done('Stok disesuaikan dengan hasil hitung.', $item);
     }
 }

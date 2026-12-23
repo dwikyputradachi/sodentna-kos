@@ -56,12 +56,12 @@ class CheckoutController extends Controller
         $rental = $checkout->rental;
 
         $imported = $checkout->damages->pluck('maintenance_record_id')->filter()->all();
-        $tickets = MaintenanceRecord::where('rental_id', $rental->id)->where('cause', 'tenant')->where('status', '!=', 'cancelled')->where('cost', '>', 0)
+        $tickets = MaintenanceRecord::where('rental_id', $rental->id)->whereNull('charge_deposit')->where('cause', 'tenant')->where('status', '!=', 'cancelled')->where('cost', '>', 0)
             ->whereNotIn('id', $imported ?: [0])->orderBy('reported_on')->get();
         $end = $checkout->planned_end->toDateString();
 
         return view('owner.checkout', [
-            'c' => $checkout, 'rental' => $rental, 'calc' => $checkout->calc(), 'tickets' => $tickets, 's' => $checkout->settlement,
+            'c' => $checkout, 'rental' => $rental, 'calc' => $checkout->calc(), 'tickets' => $tickets, 'planned' => $checkout->status === 'draft' ? \App\Support\Finance\MaintenanceDeposit::pending($rental->id) : collect(), 's' => $checkout->settlement,
             'arrears' => Invoice::where('rental_id', $rental->id)->where('status', 'unpaid')->whereDate('due_date', '<=', $end)->orderBy('due_date')->get(),
             'today' => $this->today(),
         ]);
@@ -122,7 +122,7 @@ class CheckoutController extends Controller
         $d = $r->validate(['tickets' => ['required', 'array'], 'tickets.*' => ['integer']]);
 
         $n = 0;
-        foreach (MaintenanceRecord::whereIn('id', $d['tickets'])->where('rental_id', $checkout->rental_id)->where('cause', 'tenant')->where('status', '!=', 'cancelled')->where('cost', '>', 0)->get() as $t) {
+        foreach (MaintenanceRecord::whereIn('id', $d['tickets'])->where('rental_id', $checkout->rental_id)->whereNull('charge_deposit')->where('cause', 'tenant')->where('status', '!=', 'cancelled')->where('cost', '>', 0)->get() as $t) {
             if (CheckoutDamage::where('checkout_id', $checkout->id)->where('maintenance_record_id', $t->id)->exists()) continue;
             CheckoutDamage::create(['property_id' => $checkout->property_id, 'checkout_id' => $checkout->id, 'maintenance_record_id' => $t->id,
                 'description' => $t->title . ' (' . $t->code() . ')', 'cost' => $t->cost, 'created_by' => $r->user()->id]);

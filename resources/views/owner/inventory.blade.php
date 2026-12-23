@@ -1,232 +1,159 @@
 @php
     use App\Support\Owner\Fmt;
-
-    $in = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 transition focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20';
+    $input = 'block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800';
+    $primary = 'rounded-lg bg-brand-700 px-4 py-2.5 text-sm font-semibold text-white hover:bg-navy';
+    $secondary = 'rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-navy hover:bg-slate-50';
+    $dialog = 'm-auto w-11/12 max-w-md rounded-xl border border-slate-200 p-5 text-slate-800 shadow-xl backdrop:bg-slate-900/50 max-h-[90dvh] overflow-y-auto';
+    $today = now('Asia/Jakarta')->toDateString();
 @endphp
-
 <x-owner.layout title="Persediaan Barang" active="inventory">
-    <div class="space-y-6">
-        {{-- Header --}}
-        <x-owner.header title="Persediaan Barang" subtitle="Catat stok perlengkapan kos, restok pembelian, dan pantau pengeluaran persediaan." />
-
-        {{-- Notifikasi --}}
-        @if (session('ok'))
-            <div class="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-                <svg class="h-4 w-4 shrink-0 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
-                <span>{{ session('ok') }}</span>
-            </div>
-        @endif
-
-        @if (session('err'))
-            <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">{{ session('err') }}</div>
-        @endif
-
-        @if ($errors->any())
-            <div class="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
-                <ul class="list-disc pl-5">@foreach ($errors->all() as $e)<li>{{ $e }}</li>@endforeach</ul>
-            </div>
-        @endif
-
-        {{-- Ringkasan Statistik --}}
-        <div class="grid gap-3 sm:grid-cols-3">
-            <x-owner.stat label="Jenis barang" :value="$items->count() . ' item'" />
-            <x-owner.stat label="Stok menipis / habis" :value="$low . ' item'" :hint="$low > 0 ? 'Perlu segera dibeli ulang' : 'Semua stok aman'" />
-            <x-owner.stat label="Perkiraan nilai stok" :value="Fmt::rp($value)" />
-        </div>
-
-        {{-- Baris Cari & Tambah Barang Baru --}}
-        <div class="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-            <form method="GET" action="{{ route('owner.inventory') }}" class="flex w-full gap-2 sm:w-auto">
-                <input type="search" name="q" value="{{ $q }}" placeholder="Cari nama barang..." class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:w-72 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20">
-                <button class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-navy transition hover:bg-slate-50">Cari</button>
-                @if ($q !== '')
-                    <a href="{{ route('owner.inventory') }}" class="rounded-lg px-3 py-2 text-xs font-medium text-slate-500 hover:text-navy">Reset</a>
-                @endif
-            </form>
-
-            <button type="button" onclick="document.getElementById('box-new-item').classList.toggle('hidden')" class="inline-flex items-center justify-center gap-1.5 rounded-lg bg-brand px-4 py-2.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-brand-700">
-                <span>+ Tambah Barang Baru</span>
-            </button>
-        </div>
-
-        {{-- Form Tambah Barang Baru --}}
-        <div id="box-new-item" class="{{ $errors->any() ? '' : 'hidden' }} rounded-xl border border-slate-200 bg-white p-5 shadow-2xs">
-            <div class="mb-3 flex items-center justify-between">
-                <h2 class="text-sm font-bold text-navy">Tambah Jenis Barang Baru</h2>
-                <button type="button" onclick="document.getElementById('box-new-item').classList.add('hidden')" class="text-xs text-slate-400 hover:text-slate-600">Tutup ✕</button>
-            </div>
-
-            <form method="POST" action="{{ route('owner.inventory.store') }}" class="grid gap-3.5 text-sm sm:grid-cols-5">
-                @csrf
-                <label class="sm:col-span-2">
-                    <span class="mb-1 block text-xs font-semibold text-slate-700">Nama barang <span class="text-red-500">*</span></span>
-                    <input name="name" required maxlength="80" value="{{ old('name') }}" placeholder="Mis. Lampu LED Philips 12W" class="{{ $in }}">
-                </label>
-
-                <label>
-                    <span class="mb-1 block text-xs font-semibold text-slate-700">Satuan <span class="text-red-500">*</span></span>
-                    <input name="unit" required maxlength="20" value="{{ old('unit', 'pcs') }}" placeholder="pcs / unit" class="{{ $in }}">
-                </label>
-
-                <label>
-                    <span class="mb-1 block text-xs font-semibold text-slate-700">Stok awal</span>
-                    <input type="number" name="initial" min="0" value="{{ old('initial', 0) }}" class="{{ $in }}">
-                </label>
-
-                <label>
-                    <span class="mb-1 block text-xs font-semibold text-slate-700">Batas minimum</span>
-                    <input type="number" name="min_stock" min="0" value="{{ old('min_stock', 2) }}" class="{{ $in }}">
-                </label>
-
-                <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3 sm:col-span-5">
-                    <label class="flex items-center gap-2 text-xs text-slate-600">
-                        <span>Lokasi simpan:</span>
-                        <input name="location" maxlength="60" value="{{ old('location', 'Gudang') }}" placeholder="Gudang" class="w-44 rounded-lg border border-slate-300 px-2.5 py-1.5 text-xs">
-                    </label>
-                    <button class="rounded-lg bg-brand px-5 py-2 text-xs font-semibold text-white shadow-2xs transition hover:bg-brand-700">
-                        Simpan Barang
-                    </button>
-                </div>
-            </form>
-        </div>
-
-        {{-- Daftar Barang + Restok Cepat 1 Klik --}}
-        <x-owner.card title="Daftar persediaan barang" note="Klik '+ Restok' untuk langsung mencatat pembelian barang baru (otomatis masuk pengeluaran Keuangan).">
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm">
-                    <thead class="border-b border-slate-200/80 bg-slate-50/80 text-xs text-slate-500">
-                        <tr>
-                            <th class="px-4 py-2.5 text-left font-semibold">Nama Barang</th>
-                            <th class="px-4 py-2.5 text-left font-semibold">Sisa Stok</th>
-                            <th class="px-4 py-2.5 text-left font-semibold">Harga Satuan Terakhir</th>
-                            <th class="px-4 py-2.5 text-left font-semibold">Status</th>
-                            <th class="px-4 py-2.5 text-right font-semibold">Aksi Cepat</th>
-                        </tr>
-                    </thead>
-                    <tbody class="divide-y divide-slate-100">
-                        @forelse ($items as $i)
-                            @php $isLow = $i->stock <= $i->min_stock; @endphp
-                            <tr class="transition {{ $isLow ? 'bg-red-50/40 hover:bg-red-50/70' : 'hover:bg-slate-50/60' }}">
-                                <td class="px-4 py-3">
-                                    <a href="{{ route('owner.inventory.show', $i) }}" class="font-semibold text-navy hover:text-brand-700">
-                                        {{ $i->name }}
-                                    </a>
-                                    <div class="text-[11px] text-slate-400">
-                                        {{ $i->location ? 'Lokasi: ' . $i->location . ' · ' : '' }}Min: {{ $i->min_stock }} {{ $i->unit }}
-                                    </div>
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-3 font-semibold tabular-nums {{ $isLow ? 'text-red-700' : 'text-slate-800' }}">
-                                    {{ $i->stock }} {{ $i->unit }}
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-3 text-slate-700 tabular-nums">
-                                    {{ $i->last_cost ? Fmt::rp($i->last_cost) : '—' }}
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-3">
-                                    <x-owner.badge :label="$i->status()" />
-                                </td>
-                                <td class="whitespace-nowrap px-4 py-3 text-right">
-                                    <div class="inline-flex items-center gap-2">
-                                        <button type="button" onclick="document.getElementById('restock-{{ $i->id }}').classList.toggle('hidden')" class="rounded-lg bg-brand-50 px-3 py-1.5 text-xs font-semibold text-brand-700 transition hover:bg-brand-100">
-                                            + Restok
-                                        </button>
-                                        <a href="{{ route('owner.inventory.show', $i) }}" class="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition hover:border-slate-300 hover:text-navy">
-                                            Kelola
-                                        </a>
-                                    </div>
-                                </td>
-                            </tr>
-
-                            {{-- Baris Form Restok Cepat (Hitung Otomatis & Masuk Keuangan) --}}
-                            <tr id="restock-{{ $i->id }}" class="hidden bg-emerald-50/60">
-                                <td colspan="5" class="px-4 py-3.5">
-                                    <form method="POST" action="{{ route('owner.inventory.in', $i) }}" class="flex flex-wrap items-end gap-3 text-xs">
-                                        @csrf
-                                        <input type="hidden" name="as_expense" value="1">
-                                        <input type="hidden" name="spent_on" value="{{ now('Asia/Jakarta')->toDateString() }}">
-
-                                        <div class="w-full font-semibold text-emerald-900 sm:w-auto sm:pb-2">
-                                            Beli Stok {{ $i->name }}:
-                                        </div>
-
-                                        <label>
-                                            <span class="mb-1 block text-slate-600">Jumlah ({{ $i->unit }})</span>
-                                            <input type="number" id="qty-{{ $i->id }}" name="qty" min="1" value="1" required oninput="calcRestock({{ $i->id }})" class="w-20 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
-                                        </label>
-
-                                        <label>
-                                            <span class="mb-1 block text-slate-600">Harga satuan (Rp)</span>
-                                            <input type="number" id="unit-{{ $i->id }}" min="0" value="{{ $i->last_cost }}" placeholder="0" oninput="calcRestock({{ $i->id }})" class="w-32 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
-                                        </label>
-
-                                        <label>
-                                            <span class="mb-1 block font-semibold text-emerald-900">Total bayar (Rp)</span>
-                                            <input type="number" id="total-{{ $i->id }}" name="total_cost" min="0" value="{{ $i->last_cost }}" placeholder="0" required class="w-36 rounded-lg border border-emerald-400 bg-white px-2.5 py-1.5 text-sm font-semibold text-navy">
-                                        </label>
-
-                                        <label>
-                                            <span class="mb-1 block text-slate-600">Metode</span>
-                                            <select name="method" class="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm">
-                                                <option value="cash">Tunai</option>
-                                                <option value="transfer">Transfer</option>
-                                            </select>
-                                        </label>
-
-                                        <button class="rounded-lg bg-emerald-600 px-4 py-2 font-semibold text-white transition hover:bg-emerald-700">
-                                            Simpan &amp; Catat Pengeluaran
-                                        </button>
-                                        <button type="button" onclick="document.getElementById('restock-{{ $i->id }}').classList.add('hidden')" class="px-2 py-2 text-slate-500 hover:text-navy">
-                                            Batal
-                                        </button>
-                                    </form>
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="5" class="px-4 py-8 text-center text-sm text-slate-500">Belum ada data barang persediaan.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </x-owner.card>
-
-        {{-- Riwayat Keluar Masuk Barang --}}
-        <x-owner.card title="Riwayat keluar-masuk barang terbaru">
-            <div class="overflow-x-auto">
-                <table class="w-full text-sm">
-                    <tbody class="divide-y divide-slate-100">
-                        @forelse ($moves as $m)
-                            <tr class="hover:bg-slate-50/60">
-                                <td class="whitespace-nowrap px-4 py-2.5 text-xs text-slate-500">
-                                    {{ Fmt::date($m->created_at->copy()->timezone('Asia/Jakarta')) }}
-                                </td>
-                                <td class="px-4 py-2.5 font-medium text-navy">{{ $m->item->name }}</td>
-                                <td class="whitespace-nowrap px-4 py-2.5 font-semibold tabular-nums {{ $m->delta > 0 ? 'text-emerald-600' : 'text-red-600' }}">
-                                    {{ $m->delta > 0 ? '+' : '' }}{{ $m->delta }} {{ $m->item->unit }}
-                                </td>
-                                <td class="px-4 py-2.5 text-xs text-slate-500">
-                                    {{ $m->reason }}@if ($m->room) · Kamar {{ $m->room->code }}@endif
-                                </td>
-                            </tr>
-                        @empty
-                            <tr>
-                                <td colspan="4" class="px-4 py-6 text-center text-sm text-slate-500">Belum ada riwayat keluar-masuk barang.</td>
-                            </tr>
-                        @endforelse
-                    </tbody>
-                </table>
-            </div>
-        </x-owner.card>
+    <x-owner.header title="Persediaan Barang" subtitle="Catat pembelian dan pemakaian barang kos." />
+    @if (session('ok'))<p role="status" class="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{{ session('ok') }}</p>@endif
+    @if ($errors->any())<div role="alert" class="rounded-lg bg-red-50 p-3 text-sm text-red-700">@foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
+    <div class="grid grid-cols-2 gap-3">
+        <x-owner.stat label="Jenis barang aktif" :value="$count.' barang'" />
+        <x-owner.stat label="Stok habis" :value="$empty.' barang'" />
     </div>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <form method="GET" action="{{ route('owner.inventory') }}" class="flex w-full gap-2 sm:w-auto">
+            @if ($archived)<input type="hidden" name="arsip" value="1">@endif
+            <input name="q" type="search" value="{{ $q }}" placeholder="Cari nama barang" aria-label="Cari nama barang" class="{{ $input }}">
+            <button class="{{ $secondary }}">Cari</button>
+        </form>
+        <button type="button" onclick="document.getElementById('new-item').showModal()" class="{{ $primary }}">+ Tambah Barang</button>
+    </div>
+    <div class="flex gap-4 border-b border-slate-200 text-sm font-semibold">
+        <a href="{{ route('owner.inventory') }}" class="pb-2 {{ !$archived ? 'border-b-2 border-brand-700 text-brand-700' : 'text-slate-500' }}">Barang aktif</a>
+        <a href="{{ route('owner.inventory', ['arsip' => 1]) }}" class="pb-2 {{ $archived ? 'border-b-2 border-brand-700 text-brand-700' : 'text-slate-500' }}">Barang diarsipkan</a>
+    </div>
+    <section class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <div class="hidden grid-cols-[2fr_1fr_1fr_2fr] gap-3 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-600 lg:grid">
+            <span>Nama barang</span><span>Sisa stok</span><span>Harga satuan terakhir</span><span>Tindakan</span>
+        </div>
+        @forelse ($items as $item)
+            <article id="barang-{{ $item->id }}" class="border-t border-slate-100">
+                <div class="grid items-center gap-3 p-4 lg:grid-cols-[2fr_1fr_1fr_2fr]">
+                    <button type="button" aria-controls="history-{{ $item->id }}" aria-expanded="{{ $selected === $item->id ? 'true' : 'false' }}" onclick="toggleInventoryHistory(this)" class="flex items-start gap-2 text-left font-semibold text-navy hover:text-brand-700">
+                        <span aria-hidden="true">▾</span><span class="min-w-0 break-words">{{ $item->name }}<span class="block text-xs font-normal text-brand-700">Lihat riwayat ({{ $item->movements_count }})</span></span>
+                    </button>
+                    <div class="flex justify-between gap-2 text-sm lg:block"><span class="text-slate-500 lg:hidden">Sisa stok</span><strong class="{{ $item->stock <= 0 ? 'text-red-700' : 'text-navy' }}">{{ $item->stock }} {{ $item->unit }}{{ $item->stock <= 0 ? ' · Habis' : '' }}</strong></div>
+                    <div class="flex justify-between gap-2 text-sm lg:block"><span class="text-slate-500 lg:hidden">Harga / {{ $item->unit }}</span><span>{{ Fmt::rp($item->last_cost) }}</span></div>
+                    <div class="flex flex-wrap gap-2">
+                        @if (!$archived)
+                            <button type="button" onclick="document.getElementById('add-{{ $item->id }}').showModal()" class="{{ $primary }}">+ Tambah Stok</button>
+                            <button type="button" onclick="document.getElementById('out-{{ $item->id }}').showModal()" class="{{ $secondary }}">− Kurangi</button>
+                            <button type="button" onclick="document.getElementById('edit-{{ $item->id }}').showModal()" class="px-2 py-2 text-xs font-semibold text-slate-600">Ubah nama</button>
+                            <button type="button" onclick="document.getElementById('archive-{{ $item->id }}').showModal()" class="px-2 py-2 text-xs font-semibold text-red-700">Arsipkan</button>
+                        @else
+                            <form method="POST" action="{{ route('owner.inventory.restore', $item) }}">@csrf<button class="{{ $secondary }}">Aktifkan kembali</button></form>
+                        @endif
+                    </div>
+                </div>
+                <div id="history-{{ $item->id }}" @if ($selected !== $item->id) hidden @endif class="border-t border-slate-100 bg-slate-50 p-3">
+                    <h3 class="mb-2 text-sm font-semibold">Riwayat {{ $item->name }}</h3>
+                    @include('owner._inventory-history', ['moves' => $item->movements])
+                    @if ($item->movements_count > 15)<a href="{{ route('owner.inventory.show', $item) }}" class="mt-3 inline-block text-sm font-semibold text-brand-700">Lihat seluruh riwayat</a>@endif
+                </div>
+            </article>
+        @empty
+            <p class="p-6 text-center text-sm text-slate-600">Belum ada barang {{ $archived ? 'diarsipkan' : 'aktif' }}.</p>
+        @endforelse
+        @if ($items->hasPages())<div class="p-3">{{ $items->links() }}</div>@endif
+    </section>
 
+    <dialog id="new-item" class="{{ $dialog }}" aria-labelledby="new-title">
+        <div class="mb-4 flex items-center justify-between gap-2"><h2 id="new-title" class="text-lg font-semibold">Tambah Barang</h2><button type="button" onclick="this.closest('dialog').close()" class="{{ $secondary }}">Tutup</button></div>
+        <form method="POST" action="{{ route('owner.inventory.store') }}" class="space-y-3" data-stock-form>
+            @csrf
+            <input type="hidden" name="_modal" value="new-item">@if ($errors->any() && old('_modal') === 'new-item')<div role="alert" class="rounded-lg bg-red-50 p-2 text-sm text-red-700">@foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
+            <input type="hidden" name="rid" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
+            <label class="block text-sm font-semibold">Nama barang<input name="name" required maxlength="80" value="{{ old('_modal') === 'new-item' ? old('name') : '' }}" class="{{ $input }}" placeholder="Nama perlengkapan"></label>
+            <div class="grid grid-cols-2 gap-2">
+                <label class="text-sm font-semibold">Jumlah sekarang<input type="number" name="initial" min="0" max="100000" required value="{{ old('_modal') === 'new-item' ? old('initial', 0) : 0 }}" class="{{ $input }}" data-qty></label>
+                <label class="text-sm font-semibold">Satuan<input name="unit" maxlength="20" value="{{ old('_modal') === 'new-item' ? old('unit', 'pcs') : 'pcs' }}" class="{{ $input }}"></label>
+            </div>
+            <label class="block text-sm font-semibold">Harga satuan (Rp)<input type="number" name="unit_cost" min="0" max="1000000000" required value="{{ old('_modal') === 'new-item' ? old('unit_cost', 0) : 0 }}" class="{{ $input }}" data-price></label>
+            <label class="block text-sm font-semibold">Asal barang<select name="source" class="{{ $input }}" data-source>
+                <option value="existing" @selected(old('_modal') === 'new-item' && old('source') === 'existing')>Stok lama / sudah ada</option><option value="purchase" @selected(old('_modal') === 'new-item' && old('source') === 'purchase')>Pembelian baru</option>
+            </select></label>
+            <label class="block text-sm font-semibold">Tanggal<input type="date" name="spent_on" max="{{ $today }}" required value="{{ old('_modal') === 'new-item' ? old('spent_on', $today) : $today }}" class="{{ $input }}"></label>
+            <div data-purchase hidden>
+                <label class="block text-sm font-semibold">Metode bayar<select name="method" class="{{ $input }}"><option value="cash">Tunai</option><option value="transfer" @selected(old('_modal') === 'new-item' && old('method') === 'transfer')>Transfer</option></select></label>
+                <p class="mt-2 rounded-lg bg-emerald-50 p-3 text-sm">Pengeluaran kas: <strong data-total>Rp 0</strong></p>
+            </div>
+            <button class="w-full {{ $primary }}">Simpan Barang</button>
+        </form>
+    </dialog>
+    @if (!$archived)
+        @foreach ($items as $item)
+            @php $add = 'add-'.$item->id; $out = 'out-'.$item->id; $edit = 'edit-'.$item->id; @endphp
+            <dialog id="{{ $add }}" class="{{ $dialog }}" aria-labelledby="{{ $add }}-title">
+                <div class="mb-3 flex justify-between gap-2"><h2 id="{{ $add }}-title" class="text-lg font-semibold">Tambah Stok</h2><button type="button" onclick="this.closest('dialog').close()" class="{{ $secondary }}">Tutup</button></div>
+                <p class="mb-3 text-sm">{{ $item->name }} · Tersisa {{ $item->stock }} {{ $item->unit }}</p>
+                <form method="POST" action="{{ route('owner.inventory.in', $item) }}" class="space-y-3" data-stock-form>
+                    @csrf
+                    <input type="hidden" name="_modal" value="{{ $add }}">@if ($errors->any() && old('_modal') === $add)<div role="alert" class="rounded-lg bg-red-50 p-2 text-sm text-red-700">@foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif<input type="hidden" name="rid" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
+                    <label class="block text-sm font-semibold">Jumlah ditambah ({{ $item->unit }})<input name="qty" type="number" min="1" max="100000" required value="{{ old('_modal') === $add ? old('qty', 1) : 1 }}" class="{{ $input }}" data-qty></label>
+                    <label class="block text-sm font-semibold">Harga satuan (Rp)<input name="unit_cost" type="number" min="0" max="1000000000" required value="{{ old('_modal') === $add ? old('unit_cost', $item->last_cost) : $item->last_cost }}" class="{{ $input }}" data-price></label>
+                    <label class="block text-sm font-semibold">Tanggal pembelian / masuk<input name="spent_on" type="date" max="{{ $today }}" required value="{{ old('_modal') === $add ? old('spent_on', $today) : $today }}" class="{{ $input }}"></label>
+                    <label class="block text-sm font-semibold">Jenis penambahan<select name="as_expense" class="{{ $input }}" data-source><option value="1" @selected(old('_modal') === $add && old('as_expense') == 1)>Pembelian baru (masuk Buku Kas)</option><option value="0" @selected(old('_modal') === $add && old('as_expense') === '0')>Stok lama / koreksi tambah (tanpa kas)</option></select></label>
+                    <div data-purchase>
+                        <label class="block text-sm font-semibold">Metode bayar<select name="method" class="{{ $input }}"><option value="cash">Tunai</option><option value="transfer" @selected(old('_modal') === $add && old('method') === 'transfer')>Transfer</option></select></label>
+                        <p class="mt-2 rounded-lg bg-emerald-50 p-3 text-sm">Total pembelian: <strong data-total>Rp 0</strong></p>
+                    </div>
+                    <button class="w-full {{ $primary }}">Simpan Penambahan</button>
+                </form>
+            </dialog>
+            <dialog id="{{ $out }}" class="{{ $dialog }}" aria-labelledby="{{ $out }}-title">
+                <div class="mb-3 flex justify-between gap-2"><h2 id="{{ $out }}-title" class="text-lg font-semibold">Kurangi Stok</h2><button type="button" onclick="this.closest('dialog').close()" class="{{ $secondary }}">Tutup</button></div>
+                <p class="mb-3 text-sm">{{ $item->name }} · Tersisa {{ $item->stock }} {{ $item->unit }}</p>
+                <form method="POST" action="{{ route('owner.inventory.out', $item) }}" class="space-y-3">
+                    @csrf
+                    <input type="hidden" name="_modal" value="{{ $out }}">@if ($errors->any() && old('_modal') === $out)<div role="alert" class="rounded-lg bg-red-50 p-2 text-sm text-red-700">@foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif<input type="hidden" name="rid" value="{{ (string) \Illuminate\Support\Str::uuid() }}">
+                    <label class="block text-sm font-semibold">Jumlah keluar ({{ $item->unit }})<input name="qty" type="number" required min="1" max="{{ max(1, $item->stock) }}" value="{{ old('_modal') === $out ? old('qty', 1) : 1 }}" class="{{ $input }}"></label>
+                    <label class="block text-sm font-semibold">Tanggal keluar<input name="moved_on" type="date" required max="{{ $today }}" value="{{ old('_modal') === $out ? old('moved_on', $today) : $today }}" class="{{ $input }}"></label>
+                    <label class="block text-sm font-semibold">Untuk kamar<select name="room_id" class="{{ $input }}"><option value="">Umum / Kos</option>@foreach ($rooms as $room)<option value="{{ $room->id }}" @selected(old('_modal') === $out && old('room_id') == $room->id)>Kamar {{ $room->code }}</option>@endforeach</select></label>
+                    <label class="block text-sm font-semibold">Alasan<select name="reason" class="{{ $input }}">@foreach ($reasons as $reason)<option @selected(old('_modal') === $out && old('reason') === $reason)>{{ $reason }}</option>@endforeach</select></label>
+                    <label class="block text-sm font-semibold">Catatan (opsional)<input name="note" maxlength="80" value="{{ old('_modal') === $out ? old('note') : '' }}" class="{{ $input }}"></label>
+                    <p class="text-xs text-slate-500">Pemakaian barang tidak mengurangi kas lagi.</p>
+                    <button class="w-full {{ $primary }}" @disabled($item->stock <= 0)>Simpan Pengurangan</button>
+                </form>
+            </dialog>
+            <dialog id="{{ $edit }}" class="{{ $dialog }}" aria-labelledby="{{ $edit }}-title">
+                <div class="mb-3 flex justify-between gap-2"><h2 id="{{ $edit }}-title" class="text-lg font-semibold">Ubah nama barang</h2><button type="button" onclick="this.closest('dialog').close()" class="{{ $secondary }}">Tutup</button></div>
+                <form method="POST" action="{{ route('owner.inventory.update', $item) }}" class="space-y-3">@csrf @method('PUT')
+                    <input type="hidden" name="_modal" value="{{ $edit }}">@if ($errors->any() && old('_modal') === $edit)<div role="alert" class="rounded-lg bg-red-50 p-2 text-sm text-red-700">@foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach</div>@endif
+                    <label class="block text-sm font-semibold">Nama barang<input name="name" maxlength="80" required value="{{ old('_modal') === $edit ? old('name', $item->name) : $item->name }}" class="{{ $input }}"></label>
+                    <button class="w-full {{ $primary }}">Simpan</button>
+                </form>
+            </dialog>
+            <dialog id="archive-{{ $item->id }}" class="{{ $dialog }}">
+                <h2 class="text-lg font-semibold">Arsipkan {{ $item->name }}?</h2>
+                <p class="my-3 text-sm">Barang akan disembunyikan dari daftar aktif. Riwayat dan sisa stok {{ $item->stock }} {{ $item->unit }} tetap tersimpan. Tidak ada perubahan pada Buku Kas.</p>
+                <form method="POST" action="{{ route('owner.inventory.archive', $item) }}" class="flex justify-end gap-2">@csrf @method('DELETE')
+                    <button type="button" onclick="this.closest('dialog').close()" class="{{ $secondary }}">Batal</button><button class="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white">Arsipkan</button>
+                </form>
+            </dialog>
+        @endforeach
+    @endif
     <script>
-        function calcRestock(id) {
-            const qty = parseInt(document.getElementById('qty-' + id)?.value || '0', 10);
-            const unit = parseInt(document.getElementById('unit-' + id)?.value || '0', 10);
-            const totalEl = document.getElementById('total-' + id);
-            if (totalEl && !isNaN(qty) && !isNaN(unit)) {
-                totalEl.value = qty * unit;
-            }
+        function toggleInventoryHistory(button) {
+            const row = document.getElementById(button.getAttribute('aria-controls'));
+            row.hidden = !row.hidden;
+            button.setAttribute('aria-expanded', String(!row.hidden));
         }
+        document.querySelectorAll('[data-stock-form]').forEach(form => {
+            const refresh = () => {
+                const purchase = ['purchase', '1'].includes(form.querySelector('[data-source]').value);
+                form.querySelector('[data-purchase]').hidden = !purchase;
+                form.querySelector('[data-total]').textContent = 'Rp ' + (Number(form.querySelector('[data-qty]').value || 0) * Number(form.querySelector('[data-price]').value || 0)).toLocaleString('id-ID');
+            };
+            form.addEventListener('input', refresh);
+            form.addEventListener('change', refresh);
+            refresh();
+        });
+        @if ($errors->any() && old('_modal'))
+            document.getElementById({{ \Illuminate\Support\Js::from(old('_modal')) }})?.showModal();
+        @endif
     </script>
 </x-owner.layout>

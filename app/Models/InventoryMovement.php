@@ -12,6 +12,16 @@ class InventoryMovement extends Model
 
     protected $guarded = ['id'];
 
+    protected function casts(): array
+    {
+        return ['moved_on' => 'date'];
+    }
+
+    protected static function booted(): void
+    {
+        static::creating(fn ($movement) => $movement->moved_on ??= now('Asia/Jakarta')->toDateString());
+    }
+
     public function item(): BelongsTo
     {
         return $this->belongsTo(InventoryItem::class, 'inventory_item_id');

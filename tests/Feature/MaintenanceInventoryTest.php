@@ -207,7 +207,7 @@ class MaintenanceInventoryTest extends TestCase
             $this->assertSame($want, $item->status());
         }
         $item->update(['stock' => 4]);
-        $this->get(route('owner.inventory'))->assertSee('Menipis');
+        $this->get(route('owner.inventory'))->assertSee('Stok habis')->assertDontSee('Menipis');
     }
 
     public function test_item_names_are_unique_per_property_and_initial_stock_is_recorded(): void
@@ -297,6 +297,101 @@ class MaintenanceInventoryTest extends TestCase
         $this->item($p, 'Keran air', 2, 3);
         $this->actingAs($owner)->post(route('owner.maintenance.store'), $this->ticket(['room_id' => $occupied->id]));
 
-        $this->get(route('owner.dashboard'))->assertOk()->assertSee('Perbaikan terbuka')->assertSee('Stok menipis');
+        $this->get(route('owner.dashboard'))->assertOk()->assertSee('Perbaikan terbuka')->assertSee('Stok habis');
+    }
+
+    public function test_stock_popup_records_dates_cash_and_archive_without_deleting_history(): void
+    {
+        [$p, $owner, $room] = $this->world();
+        $this->actingAs($owner)->post(route('owner.inventory.store'), [
+            'name' => 'Lampu ECOLINK 7 Watt', 'initial' => 3, 'unit_cost' => 45000,
+            'source' => 'existing', 'spent_on' => '2026-10-30',
+        ])->assertSessionHasNoErrors();
+        $item = InventoryItem::sole();
+        $this->assertSame(45000, (int) $item->last_cost);
+        $this->assertDatabaseCount('expenses', 0);
+        $this->assertSame('2026-10-30', InventoryMovement::sole()->moved_on->toDateString());
+        $buy = ['qty' => 2, 'unit_cost' => 45000, 'as_expense' => 1, 'method' => 'transfer', 'spent_on' => '2026-11-05', 'rid' => 'buy8'];
+        $this->post(route('owner.inventory.in', $item), $buy)->assertSessionHasNoErrors();
+        $this->post(route('owner.inventory.in', $item), $buy)->assertSessionHasNoErrors();
+        $this->assertSame(90000, (int) Expense::sole()->amount);
+        $this->post(route('owner.inventory.out', $item), ['qty' => 1, 'reason' => 'Dipakai untuk perbaikan', 'room_id' => $room->id, 'moved_on' => '2026-11-09', 'rid' => 'out8'])->assertSessionHasNoErrors();
+        $this->assertSame(4, $item->fresh()->stock);
+        $this->assertDatabaseCount('expenses', 1);
+        $this->post(route('owner.inventory.out', $item), ['qty' => 10, 'reason' => 'Habis terpakai'])->assertSessionHasErrors('qty');
+        $this->get(route('owner.inventory'))->assertOk()->assertSee('Lihat riwayat (3)')->assertSee('9 Nov 2026');
+        $this->get(route('owner.reports', ['bulan' => '2026-11']))->assertOk()->assertSee('Lampu ECOLINK 7 Watt')->assertSee('9 Nov 2026')->assertDontSee('30 Okt 2026');
+        $excel = $this->get(route('owner.reports.excel', ['bulan' => '2026-11']))->assertOk();
+        $zip = new \ZipArchive();
+        $this->assertTrue($zip->open($excel->baseResponse->getFile()->getPathname()) === true);
+        $this->assertStringContainsString('Keluar Masuk Barang', $zip->getFromName('xl/workbook.xml'));
+        $this->assertStringContainsString('Lampu ECOLINK 7 Watt', $zip->getFromName('xl/worksheets/sheet4.xml'));
+        $zip->close();
+        $this->delete(route('owner.inventory.archive', $item))->assertSessionHas('ok');
+        $this->assertFalse($item->fresh()->is_active);
+        $this->get(route('owner.inventory'))->assertDontSee('Lampu ECOLINK 7 Watt');
+        $this->get(route('owner.inventory', ['arsip' => 1]))->assertSee('Lampu ECOLINK 7 Watt')->assertSee('Aktifkan kembali');
+        $this->post(route('owner.inventory.in', $item), array_merge($buy, ['rid' => 'buy9']))->assertSessionHasErrors('qty');
+        $this->assertDatabaseCount('inventory_movements', 3);
+        $this->assertDatabaseCount('expenses', 1);
+        $this->post(route('owner.inventory.restore', $item))->assertSessionHas('ok');
+        $this->assertTrue($item->fresh()->is_active);
+        $this->assertSame(4, $item->fresh()->stock);
+    }
+
+    public function test_new_purchase_and_approval_choice_are_atomic_and_checkout_deducts_snapshot_only_once(): void
+    {
+        [$p, $owner, $room, , $tenant, $rental] = $this->world();
+        $this->actingAs($owner)->post(route('owner.inventory.store'), [
+            'name' => 'Lampu 7 Watt', 'initial' => 4, 'unit_cost' => 45000,
+            'source' => 'purchase', 'method' => 'cash', 'spent_on' => '2026-11-02',
+        ])->assertSessionHasNoErrors();
+        $item = InventoryItem::sole();
+        $this->assertSame(180000, (int) Expense::sole()->amount);
+        $this->post(route('owner.maintenance.store'), $this->ticket(['room_id' => $room->id]));
+        $first = MaintenanceRecord::sole();
+        $start = ['source' => 'stock', 'item_id' => $item->id, 'qty' => 1, 'charge_deposit' => 1, 'rid' => 'repair8'];
+        $this->post(route('owner.maintenance.transition', [$first, 'start']), $start)->assertSessionHas('ok');
+        $this->post(route('owner.maintenance.transition', [$first, 'start']), $start)->assertSessionHas('err');
+        $this->assertSame(3, $item->fresh()->stock);
+        $this->assertSame(45000, \App\Support\Finance\MaintenanceDeposit::pending($rental->id)->sum('amount'));
+        $this->assertSame('active', $rental->fresh()->status);
+        $this->post(route('owner.maintenance.store'), $this->ticket(['room_id' => $room->id, 'title' => 'Lampu lain']));
+        $second = MaintenanceRecord::latest('id')->first();
+        $this->post(route('owner.maintenance.transition', [$second, 'start']), array_merge($start, ['charge_deposit' => 0, 'rid' => 'repair9']))->assertSessionHas('ok');
+        $this->assertSame(2, $item->fresh()->stock);
+        $this->assertDatabaseCount('expenses', 1);
+        // Later restock at different price must not change the original deduction.
+        $this->post(route('owner.inventory.in', $item), ['qty' => 1, 'unit_cost' => 60000, 'method' => 'cash', 'as_expense' => 1, 'spent_on' => '2026-11-20'])->assertSessionHasNoErrors();
+        $this->get(route('owner.tenants.show', $tenant))->assertSee('Rp 455.000');
+        $this->post(route('owner.checkout.start', $tenant))->assertRedirect();
+        $checkout = \App\Models\Checkout::sole();
+        $this->assertSame(45000, $checkout->calc()['deducted']);
+        $this->get(route('owner.checkout.show', $checkout))->assertOk()->assertSee('Potongan otomatis dari tiket pemeliharaan')->assertSee('Rp 455.000');
+        $this->post(route('owner.checkout.finalize', $checkout), ['end_date' => '2026-11-20', 'settled_on' => '2026-11-20', 'room_status' => 'available', 'method' => 'transfer'])->assertSessionHas('ok');
+        $settlement = \App\Models\DepositSettlement::sole();
+        $this->assertSame(45000, (int) $settlement->deducted);
+        $this->assertSame(455000, (int) $settlement->refund);
+        $this->assertDatabaseCount('checkout_damages', 1);
+        $this->assertDatabaseCount('expenses', 2);
+        $this->post(route('owner.maintenance.cost', $first), ['amount' => 10000, 'method' => 'cash', 'spent_on' => '2026-11-20'])->assertSessionHasErrors('amount');
+    }
+
+    public function test_cancelled_deposit_ticket_no_longer_reduces_refund_and_insufficient_stock_rolls_back(): void
+    {
+        [$p, $owner, $room, , $tenant, $rental] = $this->world();
+        $item = $this->item($p, 'Lampu', 1);
+        $item->update(['last_cost' => 45000]);
+        $this->actingAs($owner)->post(route('owner.maintenance.store'), $this->ticket(['room_id' => $room->id]));
+        $record = MaintenanceRecord::sole();
+        $this->post(route('owner.maintenance.transition', [$record, 'start']), ['source' => 'stock', 'item_id' => $item->id, 'qty' => 2, 'charge_deposit' => 1])->assertSessionHasErrors('qty');
+        $this->assertNull($record->fresh()->charge_deposit);
+        $this->assertSame('reported', $record->fresh()->status);
+        $this->assertDatabaseCount('inventory_movements', 0);
+        $this->post(route('owner.maintenance.transition', [$record, 'start']), ['source' => 'stock', 'item_id' => $item->id, 'qty' => 1, 'charge_deposit' => 1])->assertSessionHas('ok');
+        $this->post(route('owner.maintenance.transition', [$record, 'cancel']))->assertSessionHas('ok');
+        $this->assertTrue(\App\Support\Finance\MaintenanceDeposit::pending($rental->id)->isEmpty());
+        $this->assertSame(0, $item->fresh()->stock);
+        $this->assertDatabaseCount('inventory_movements', 1);
     }
 }

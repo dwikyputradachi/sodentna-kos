@@ -2,7 +2,7 @@
     use App\Support\Owner\Fmt;
 
     $in = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 transition focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20';
-    $canDelete = ($rec->cost ?? 0) === 0 && $used->isEmpty() && $expenses->where('status', '!=', 'void')->isEmpty();
+    $canDelete = ! $rec->charge_deposit && ($rec->cost ?? 0) === 0 && $used->isEmpty() && $expenses->where('status', '!=', 'void')->isEmpty();
 @endphp
 
 <x-owner.layout :title="$rec->code()" active="maintenance">
@@ -114,7 +114,7 @@
                                 <label class="cursor-pointer">
                                     <input type="radio" name="source" value="manual" class="peer sr-only" @checked(old('source') === 'manual') onchange="toggleMaintSource('manual')">
                                     <span class="block rounded-lg py-2 text-center text-slate-600 transition peer-checked:bg-white peer-checked:text-navy peer-checked:shadow-2xs">
-                                        Custom
+                                        Beli barang / jasa
                                     </span>
                                 </label>
                             </div>
@@ -126,7 +126,7 @@
                                     <select name="item_id" class="{{ $in }}">
                                         <option value="">— Tanpa ambil barang stok —</option>
                                         @foreach ($items as $it)
-                                            <option value="{{ $it->id }}" @selected(old('item_id') == $it->id)>
+                                            <option value="{{ $it->id }}" data-price="{{ $it->last_cost }}" @selected(old('item_id') == $it->id)>
                                                 {{ $it->name }} (Stok: {{ $it->stock }} {{ $it->unit }}{{ $it->last_cost ? ' · ' . Fmt::rp($it->last_cost) : '' }})
                                             </option>
                                         @endforeach
@@ -163,6 +163,16 @@
                                 <p class="text-[11px] text-slate-400">Total biaya otomatis dicatat sebagai pengeluaran perbaikan di menu Keuangan.</p>
                             </div>
 
+                            <fieldset class="space-y-2 rounded-lg border border-slate-200 p-3">
+                                <legend class="px-1 font-semibold">Siapa menanggung biaya?</legend>
+                                <label class="flex items-center gap-2"><input type="radio" name="charge_deposit" value="0" @checked(!old('charge_deposit'))> Ditanggung kos (deposit tetap utuh)</label>
+                                @if ($rec->rental && in_array($rec->rental->status, ['active', 'pending_checkout'], true))
+                                    <label class="flex items-center gap-2"><input type="radio" name="charge_deposit" value="1" @checked(old('charge_deposit'))> Potong deposit penghuni</label>
+                                    <p class="text-xs text-slate-600">Perkiraan biaya barang/jasa: <strong id="maint-estimate">Rp 0</strong>. Potongan mengikuti harga saat barang dipakai.</p>
+                                @else
+                                    <p class="text-xs text-slate-500">Tidak ada sewa aktif untuk dipotong depositnya.</p>
+                                @endif
+                            </fieldset>
                             <div class="pt-1">
                                 <button class="rounded-lg bg-brand px-4 py-2.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-brand-700">
                                     Setujui &amp; Mulai Dikerjakan
@@ -216,6 +226,14 @@
                         </div>
                     @endif
 
+                    @if ($rec->charge_deposit !== null)
+                        <div class="rounded-lg bg-slate-50 p-3 text-sm">
+                            <strong>{{ $rec->charge_deposit ? 'Dibebankan ke deposit' : 'Ditanggung kos' }}</strong>
+                            @if ($rec->charge_deposit)
+                                <p>{{ Fmt::rp(\App\Support\Finance\MaintenanceDeposit::amount($rec)) }} · {{ $rec->status === 'cancelled' ? 'Tiket dibatalkan; tidak dipotong' : 'Diperhitungkan saat checkout' }}</p>
+                            @endif
+                        </div>
+                    @endif
                     {{-- Ringkasan Barang Stok / Jasa Manual yang Digunakan --}}
                     @if ($used->isNotEmpty() || $rec->vendor || $rec->cost > 0)
                         <div class="space-y-2 border-t border-slate-100 pt-4">
@@ -237,7 +255,7 @@
                                             <tr>
                                                 <td class="py-1.5 font-medium text-slate-800">{{ $u->item->name }}</td>
                                                 <td class="py-1.5 text-slate-500">
-                                                    {{ $u->item->last_cost ? Fmt::rp($u->item->last_cost) . ' / ' . $u->item->unit : '' }}
+                                                    {{ $u->unit_cost !== null ? Fmt::rp($u->unit_cost) . ' / ' . $u->item->unit : '' }}
                                                 </td>
                                                 <td class="py-1.5 text-right font-semibold text-navy">
                                                     {{ abs($u->delta) }} {{ $u->item->unit }}
@@ -273,6 +291,20 @@
     </div>
 
     <script>
+        const approveForm = document.getElementById('approve-maint-form');
+        function updateMaintEstimate() {
+            if (!approveForm) return;
+            const dst = document.getElementById('maint-estimate');
+            if (!dst) return;
+            const manual = approveForm.querySelector('[name=source]:checked')?.value === 'manual';
+            const amount = manual
+                ? Number(approveForm.elements.manual_price.value || 0) * Number(approveForm.elements.manual_qty.value || 0)
+                : Number(approveForm.elements.item_id.selectedOptions[0]?.dataset.price || 0) * Number(approveForm.elements.qty.value || 0);
+            dst.textContent = 'Rp ' + amount.toLocaleString('id-ID');
+        }
+        approveForm?.addEventListener('input', updateMaintEstimate);
+        approveForm?.addEventListener('change', updateMaintEstimate);
+        updateMaintEstimate();
         function toggleMaintSource(mode) {
             document.getElementById('panel-stock')?.classList.toggle('hidden', mode !== 'stock');
             document.getElementById('panel-manual')?.classList.toggle('hidden', mode !== 'manual');

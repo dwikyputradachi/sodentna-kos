@@ -16,7 +16,7 @@
             td,th { padding:4px;border-bottom:1px solid #e2e8f0; vertical-align:top; overflow-wrap:break-word; }
             .text-right { text-align:right; } .font-semibold { font-weight:bold; }
             thead { display:table-header-group; } tr { page-break-inside:avoid; }
-            section:last-of-type table th:first-child { width:16%; } section:last-of-type table th:nth-child(2) { width:36%; }
+            section.transactions table th:first-child { width:16%; } section.transactions table th:nth-child(2) { width:36%; }
         </style>
     @else
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -43,9 +43,10 @@
                 <tr><td class="py-1">Kas keluar — pengembalian deposit</td><td class="py-1 text-right">-{{ Fmt::rp($t['refund']) }}</td></tr>
                 <tr class="font-semibold"><td class="py-1">Saldo akhir</td><td class="py-1 text-right">{{ Fmt::rp($st['closing']) }}</td></tr>
             </tbody></table></section>
-        <section><h2 class="mb-1 font-semibold">Rincian transaksi</h2>
+        <section class="transactions"><h2 class="mb-1 font-semibold">Rincian transaksi</h2>
             <table class="w-full text-xs"><thead><tr class="border-b border-slate-300 text-left">@foreach (['Tanggal', 'Keterangan', 'Masuk', 'Keluar', 'Saldo'] as $h)<th class="py-1">{{ $h }}</th>@endforeach</tr></thead>
                 <tbody class="divide-y divide-slate-100">@foreach ($live as $e)<tr><td class="py-1">{{ Fmt::date($e['date']) }}</td><td class="py-1">{{ $e['desc'] }}</td><td class="py-1">{{ $e['in'] ? Fmt::rp($e['in']) : '' }}</td><td class="py-1">{{ $e['out'] ? Fmt::rp($e['out']) : '' }}</td><td class="py-1">{{ Fmt::rp($e['balance']) }}</td></tr>@endforeach</tbody></table></section>
+        <section><h2>Keluar-masuk barang</h2>@include('owner._stock-report')</section>
         @empty($pdf)
             <a href="{{ route('owner.reports.print', array_merge(request()->only(['bulan','tahun']), ['unduh' => 1])) }}" class="block rounded-md bg-brand px-4 py-2.5 text-center font-medium text-white print:hidden">Unduh PDF</a>
             <button onclick="window.print()" class="w-full rounded-md border px-4 py-2.5 font-medium print:hidden">Cetak</button>

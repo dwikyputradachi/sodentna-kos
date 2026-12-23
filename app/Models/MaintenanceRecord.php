@@ -20,7 +20,7 @@ class MaintenanceRecord extends Model
 
     protected function casts(): array
     {
-        return ['reported_on' => 'date', 'started_on' => 'date', 'completed_on' => 'date', 'photos' => 'array', 'blocked_room' => 'boolean'];
+        return ['reported_on' => 'date', 'started_on' => 'date', 'completed_on' => 'date', 'photos' => 'array', 'blocked_room' => 'boolean', 'charge_deposit' => 'boolean'];
     }
 
     public function room(): BelongsTo

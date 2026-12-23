@@ -135,4 +135,7 @@
             </table>
         </div>
     </x-owner.card>
+    <x-owner.card title="Keluar-masuk barang" note="Jumlah fisik per periode. Pembelian masuk kas; pemakaian tidak dicatat ulang sebagai pengeluaran uang.">
+        @include('owner._stock-report')
+    </x-owner.card>
 </x-owner.layout>

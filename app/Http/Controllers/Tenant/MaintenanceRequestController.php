@@ -31,7 +31,7 @@ class MaintenanceRequestController extends Controller
 
         return view('tenant.maintenance', [
             'tenant' => $t, 'rental' => $this->current($t), 'categories' => MaintenanceRecord::CATEGORIES, 'rid' => (string) Str::uuid(),
-            'records' => MaintenanceRecord::whereIn('rental_id', Rental::where('tenant_id', $t->id)->pluck('id'))->orderByDesc('id')->get(),
+            'records' => MaintenanceRecord::with(['movements', 'rental.depositSettlement'])->whereIn('rental_id', Rental::where('tenant_id', $t->id)->pluck('id'))->orderByDesc('id')->get(),
         ]);
     }
 

@@ -135,6 +135,8 @@ Route::middleware(['web', 'auth', EnsureRole::class . ':owner,admin'])
         Route::put('persediaan-barang/{item}', [IV::class, 'update'])->name('inventory.update');
         Route::post('persediaan-barang/{item}/masuk', [IV::class, 'stockIn'])->name('inventory.in');
         Route::post('persediaan-barang/{item}/keluar', [IV::class, 'stockOut'])->name('inventory.out');
+        Route::delete('persediaan-barang/{item}', [IV::class, 'archive'])->name('inventory.archive');
+        Route::post('persediaan-barang/{item}/aktifkan', [IV::class, 'restore'])->name('inventory.restore');
         Route::post('persediaan-barang/{item}/sesuaikan', [IV::class, 'adjust'])->name('inventory.adjust');
 
         // Pengiriman WhatsApp & Broadcast Pengumuman

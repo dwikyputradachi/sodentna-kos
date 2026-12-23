@@ -30,6 +30,11 @@ class Rental extends Model
         return $this->belongsTo(Tenant::class);
     }
 
+    public function depositSettlement(): \Illuminate\Database\Eloquent\Relations\HasOne
+    {
+        return $this->hasOne(DepositSettlement::class);
+    }
+
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class);

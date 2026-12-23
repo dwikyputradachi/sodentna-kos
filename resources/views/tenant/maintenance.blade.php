@@ -91,6 +91,13 @@
                                 <div class="text-xs text-slate-500">
                                     <span class="font-mono">{{ $m->code() }}</span> · {{ Fmt::date($m->reported_on) }}
                                 </div>
+                                @if ($m->charge_deposit !== null && $m->status !== 'cancelled')
+                                    @if ($m->charge_deposit)
+                                        <p class="text-xs text-amber-800">Biaya {{ Fmt::rp(\App\Support\Finance\MaintenanceDeposit::amount($m)) }} · {{ $m->rental?->depositSettlement ? 'Deposit telah diselesaikan' : 'Diperhitungkan dari deposit saat checkout' }}</p>
+                                    @else
+                                        <p class="text-xs text-emerald-700">Biaya ditanggung kos</p>
+                                    @endif
+                                @endif
                             </div>
                             <div class="shrink-0"><x-owner.badge :label="$m->statusLabel()" /></div>
                         </div>

@@ -82,8 +82,8 @@ class MonthlyDocuments
                 $entry['void'] ? 0 : $entry['in'], $entry['void'] ? 0 : $entry['out'], $entry['balance'], $entry['void'] ? 'Dibatalkan' : 'Sah', $entry['void_reason']];
         }
 
-        return (new SimpleXlsx())->addSheet('Ringkasan', $summary, [43, 65])
+        return InventoryReport::addSheets((new SimpleXlsx())->addSheet('Ringkasan', $summary, [43, 65])
             ->addSheet('Pembayaran', $rows, [15, 23, 23, 32, 12, 23, 14, 17, 17, 17, 16, 24, 42, 40])
-            ->addSheet('Mutasi Kas', $ledger, [15, 65, 28, 23, 17, 17, 17, 16, 42]);
+            ->addSheet('Mutasi Kas', $ledger, [15, 65, 28, 23, 17, 17, 17, 16, 42]), InventoryReport::movements($property->id, $month));
     }
 }

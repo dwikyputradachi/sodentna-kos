@@ -94,7 +94,13 @@
                     {{-- 2. KERUSAKAN YANG DIBEBANKAN --}}
                     <x-owner.card id="kerusakan" title="2. Kerusakan yang dibebankan ke penghuni" note="Hanya kerusakan akibat kelalaian penghuni (bukan keausan pemakaian wajar).">
                         <div class="divide-y divide-slate-100">
-                            @forelse ($c->damages as $dm)
+                            @foreach ($planned as $entry)
+                                <div class="flex justify-between gap-3 px-5 py-3 text-sm">
+                                    <span>{{ $entry['record']->title }} · {{ $entry['record']->code() }}<span class="block text-xs text-slate-500">Potongan otomatis dari tiket pemeliharaan</span></span>
+                                    <strong class="text-red-700">{{ Fmt::rp($entry['amount']) }}</strong>
+                                </div>
+                            @endforeach
+                            @forelse ($c->damages->whereNotIn('maintenance_record_id', $planned->pluck('record.id')) as $dm)
                                 <div class="flex items-center justify-between gap-3 px-5 py-3 text-sm">
                                     <span class="font-medium text-navy">{{ $dm->description }}</span>
                                     <div class="flex shrink-0 items-center gap-4">
@@ -108,7 +114,7 @@
                                 </div>
                             @empty
                                 <div class="px-5 py-6 text-center text-xs text-slate-500">
-                                    Belum ada item kerusakan. Deposit akan dikembalikan utuh 100%.
+                                    @if ($planned->isEmpty()) Belum ada item kerusakan. Deposit akan dikembalikan utuh 100%. @else Tidak ada tambahan kerusakan manual. @endif
                                 </div>
                             @endforelse
                         </div>
