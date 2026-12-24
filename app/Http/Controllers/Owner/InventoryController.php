@@ -42,7 +42,6 @@ class InventoryController extends Controller
         $pid = $this->pid();
         $q = trim((string) $r->query('q'));
         $archived = $r->boolean('arsip');
-        $direction = in_array($r->query('jenis'), ['masuk', 'keluar'], true) ? $r->query('jenis') : 'semua';
         $today = Carbon::today('Asia/Jakarta');
         $monthInput = (string) $r->query('bulan', $today->format('Y-m'));
         $month = preg_match('/^\d{4}-(0[1-9]|1[0-2])$/D', $monthInput)
@@ -65,19 +64,12 @@ class InventoryController extends Controller
             ->whereNull('expenses.voided_at')->where('expenses.spent_on', '>=', $from)->where('expenses.spent_on', '<', $until)
             ->selectRaw('movement.item_ref, SUM(expenses.amount) as total')->groupBy('movement.item_ref')->pluck('total', 'item_ref');
 
-        $history = InventoryMovement::where('moved_on', '>=', $from)->where('moved_on', '<', $until)
-            ->when($direction === 'masuk', fn ($m) => $m->where('delta', '>', 0))
-            ->when($direction === 'keluar', fn ($m) => $m->where('delta', '<', 0))
-            ->when($q !== '', fn ($m) => $m->where(fn ($x) => $x->where('item_name', 'like', "%$q%")->orWhereHas('item', fn ($i) => $i->where('name', 'like', "%$q%"))))
-            ->with(['item', 'room', 'record', 'user'])->withSum(['expenses as cash_spent' => fn ($e) => $e->whereNull('voided_at')], 'amount')
-            ->orderByDesc('moved_on')->orderByDesc('id')->paginate(15, ['*'], 'riwayat')->withQueryString();
-
         return view('owner.inventory', [
             'items' => $items, 'q' => $q, 'archived' => $archived, 'selected' => $selected,
             'count' => (clone $active)->count(), 'empty' => (clone $active)->where('stock', '<=', 0)->count(),
             'archivedCount' => InventoryItem::where('is_active', false)->count(),
-            'history' => $history, 'costs' => $costs, 'spent' => (int) $costs->sum(),
-            'month' => $month->format('Y-m'), 'direction' => $direction,
+            'costs' => $costs, 'spent' => (int) $costs->sum(),
+            'month' => $month->format('Y-m'),
             'rooms' => Room::orderBy('code')->get(['id', 'code']), 'reasons' => self::OUT_REASONS,
         ]);
     }

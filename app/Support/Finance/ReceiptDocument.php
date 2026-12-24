@@ -26,6 +26,13 @@ class ReceiptDocument
 
         $property = Property::findOrFail($receipt->property_id);
         $isSodentna = $property->slug === 'kartini-6' || str_contains(strtolower($property->name), 'sodentna');
+        $address = $property->address;
+        // The original live property was imported with only city/province.
+        // Preserve complete addresses, and do not replace another property's address.
+        $shortAddress = strtolower(trim(preg_replace('/[\s,]+/', ' ', (string) $address)));
+        if ($isSodentna && in_array($shortAddress, ['', 'batam', 'kota batam', 'batam kepulauan riau', 'kota batam kepulauan riau'], true)) {
+            $address = DemoSite::ADDRESS;
+        }
         $phone = $property->phone ?: ($isSodentna ? DemoSite::WA : null);
         if ($phone === DemoSite::WA) {
             $phone = '0813 6444 9270';
@@ -48,7 +55,7 @@ class ReceiptDocument
         return [
             'r' => $receipt, 'p' => $payment, 'i' => $invoice,
             'property' => $property,
-            'receiptAddress' => $property->address ?: ($isSodentna ? DemoSite::ADDRESS : null),
+            'receiptAddress' => $address,
             'receiptPhone' => $phone,
             'receiptPropertyName' => $isSodentna ? 'Kos Sodentna' : $property->name,
             'receiptPeriod' => $period,

@@ -68,13 +68,13 @@ class MonthlyDocuments
             ['Titipan deposit', $statement['totals']['deposit']],
         ];
         $rows = [[['b', 'Tanggal bayar'], ['b', 'Kuitansi'], ['b', 'Tagihan'], ['b', 'Penghuni'], ['b', 'Kamar'], ['b', 'Periode sewa'],
-            ['b', 'Metode'], ['b', 'Sewa'], ['b', 'Deposit'], ['b', 'Jumlah'], ['b', 'Status'], ['b', 'Tanggal pembatalan (WIB)'], ['b', 'Alasan pembatalan'], ['b', 'Bukti transfer']]];
+            ['b', 'Metode'], ['b', 'Sewa'], ['b', 'Deposit'], ['b', 'Jumlah'], ['b', 'Status'], ['b', 'Tanggal pembatalan (WIB)'], ['b', 'Alasan pembatalan'], ['b', 'Bukti transfer'], ['b', 'Catatan kuitansi']]];
         foreach ($payments as $payment) {
             $invoice = $payment->invoice;
             $rows[] = [$payment->paid_on, $payment->receipt?->number ?? 'Tidak tersedia', $invoice->number, $invoice->rental->tenant->name,
                 (string) $invoice->rental->room->code, $invoice->periodLabel(), $payment->methodLabel(), (int) $payment->rent_amount,
                 (int) $payment->deposit_amount, (int) $payment->amount, $payment->voided_at ? 'Dibatalkan' : 'Lunas',
-                $payment->voided_at?->copy()->timezone(BillingSchedule::TZ)->format('d/m/Y H:i'), $payment->void_reason, self::proofStatus($payment)];
+                $payment->voided_at?->copy()->timezone(BillingSchedule::TZ)->format('d/m/Y H:i'), $payment->void_reason, self::proofStatus($payment), $payment->receipt?->note];
         }
         $ledger = [[['b', 'Tanggal'], ['b', 'Keterangan'], ['b', 'Kategori'], ['b', 'Referensi'], ['b', 'Masuk'], ['b', 'Keluar'], ['b', 'Saldo'], ['b', 'Status'], ['b', 'Alasan pembatalan']]];
         foreach ($statement['entries'] as $entry) {
@@ -83,7 +83,7 @@ class MonthlyDocuments
         }
 
         return InventoryReport::addSheets((new SimpleXlsx())->addSheet('Ringkasan', $summary, [43, 65])
-            ->addSheet('Pembayaran', $rows, [15, 23, 23, 32, 12, 23, 14, 17, 17, 17, 16, 24, 42, 40])
+            ->addSheet('Pembayaran', $rows, [15, 23, 23, 32, 12, 23, 14, 17, 17, 17, 16, 24, 42, 40, 60])
             ->addSheet('Mutasi Kas', $ledger, [15, 65, 28, 23, 17, 17, 17, 16, 42]), InventoryReport::movements($property->id, $month));
     }
 }

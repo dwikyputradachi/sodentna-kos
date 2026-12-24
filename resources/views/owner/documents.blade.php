@@ -86,6 +86,7 @@
                                 <p class="text-xs text-slate-500">{{ \App\Support\Finance\MonthlyDocuments::proofStatus($payment) }}.</p>
                             @endif
                             @if ($payment->receipt && ! $payment->voided_at)
+                                @include('owner._receipt-note-form', ['payment' => $payment])
                                 <form method="POST" action="{{ route('owner.billing.send', [$invoice, 'receipt']) }}" target="_blank">@csrf
                                     <button class="text-xs font-semibold text-brand-700 hover:underline">Kirim via WhatsApp</button>
                                 </form>

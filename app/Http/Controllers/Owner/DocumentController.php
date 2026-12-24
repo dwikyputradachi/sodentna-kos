@@ -72,6 +72,23 @@ class DocumentController extends Controller
         return $archive->download(Property::findOrFail($pid), $month);
     }
 
+    /** Only the public receipt annotation changes; internal payment notes and amounts remain untouched. */
+    public function updateNote(Request $request, Payment $payment)
+    {
+        $pid = CurrentProperty::id() ?? abort(403);
+        abort_unless((int) $payment->property_id === $pid, 403);
+        $data = $request->validate(['receipt_note' => ['present', 'nullable', 'string', 'max:200']]);
+
+        DB::transaction(function () use ($payment, $pid, $data) {
+            $locked = Payment::where('property_id', $pid)->lockForUpdate()->findOrFail($payment->id);
+            abort_if($locked->voided_at, 422, 'Kuitansi dibatalkan tidak dapat diubah.');
+            $receipt = $locked->receipt()->where('property_id', $pid)->lockForUpdate()->firstOrFail();
+            $receipt->update(['note' => $data['receipt_note'] ?? null]);
+        });
+
+        return back()->with('ok', 'Catatan kuitansi disimpan. Unduh kembali PDF untuk melihat perubahan.');
+    }
+
     public function destroy(Payment $payment)
     {
         CurrentProperty::id() ?? abort(403, 'Akun Anda belum terhubung ke properti.');

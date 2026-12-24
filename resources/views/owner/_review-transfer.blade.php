@@ -18,6 +18,9 @@
             <label class="block">Tanggal dana masuk
                 <input required type="date" name="paid_on" value="{{ $today->toDateString() }}" max="{{ $today->toDateString() }}" class="{{ $in }}">
             </label>
+            <label class="block">Catatan kuitansi (opsional)
+                <textarea name="receipt_note" maxlength="200" rows="2" placeholder="Contoh: panjar sewa bulan depan" class="{{ $in }}"></textarea>
+            </label>
             <label class="flex items-start gap-2">
                 <input type="checkbox" name="checked" value="1" required class="mt-1 h-4 w-4 shrink-0">
                 <span>Saya sudah cek rekening tujuan dan mutasi. Dana {{ Fmt::rp($i->total_amount) }} masuk dan sesuai.</span>

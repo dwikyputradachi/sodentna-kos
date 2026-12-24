@@ -72,6 +72,7 @@ class BillingController extends Controller
             'paid_on' => ['required', 'date', 'before_or_equal:' . Carbon::today(BillingSchedule::TZ)->toDateString()],
             'method' => ['required', 'in:cash,transfer'],
             'note' => ['nullable', 'string', 'max:200'],
+            'receipt_note' => ['nullable', 'string', 'max:200'],
         ]);
 
         try {

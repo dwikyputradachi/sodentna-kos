@@ -237,8 +237,12 @@
                                                         </select>
                                                     </div>
                                                     <div>
-                                                        <label class="mb-1 block text-[11px] font-semibold text-slate-600">Catatan</label>
-                                                        <input name="note" maxlength="200" placeholder="Opsional" class="{{ $in }}">
+                                                        <label class="mb-1 block text-[11px] font-semibold text-slate-600">Catatan kuitansi (opsional)</label>
+                                                        <textarea name="receipt_note" maxlength="200" rows="2" placeholder="Contoh: panjar sewa bulan depan" class="{{ $in }}"></textarea>
+                                                        <details class="mt-2">
+                                                            <summary class="cursor-pointer text-xs text-slate-600">Catatan internal</summary>
+                                                            <input name="note" maxlength="200" aria-label="Catatan internal" placeholder="Tidak tercetak di kuitansi" class="{{ $in }} mt-1">
+                                                        </details>
                                                     </div>
                                                     <button class="w-full rounded-lg bg-navy px-3 py-2 text-xs font-semibold text-white transition hover:bg-navy-800">
                                                         Simpan Pembayaran
@@ -277,6 +281,7 @@
                                                         Kuitansi {{ $i->payment->receipt->number }} →
                                                     </a>
                                                     <a href="{{ route('receipt.pdf', $i->payment->receipt->token) }}" class="mt-2 block font-semibold text-brand-700 underline">Unduh Kuitansi PDF</a>
+                                                    @include('owner._receipt-note-form', ['payment' => $i->payment])
                                                     @if ($i->payment->proof)
                                                         <a class="mt-2 block font-semibold text-brand-700 underline" target="_blank" rel="noopener" href="{{ route('transfer.show', $i->payment->proof) }}">Lihat bukti transfer</a>
                                                     @endif

@@ -96,6 +96,7 @@ class TransferProofController extends Controller
             'decision' => ['required', 'in:approve,reject'],
             'paid_on' => ['exclude_unless:decision,approve', 'required', 'date_format:Y-m-d', 'before_or_equal:'.Carbon::today(BillingSchedule::TZ)->toDateString()],
             'checked' => ['exclude_unless:decision,approve', 'accepted'],
+            'receipt_note' => ['exclude_unless:decision,approve', 'nullable', 'string', 'max:200'],
             'reason' => ['exclude_unless:decision,reject', 'required', 'string', 'max:200'],
         ], ['checked.accepted' => 'Cocokkan dana masuk di mutasi rekening terlebih dahulu.',
             'reason.required' => 'Tuliskan alasan agar penghuni tahu apa yang perlu diperbaiki.',
@@ -117,7 +118,7 @@ class TransferProofController extends Controller
                 if (! $approve) {
                     return null;
                 }
-                $payment = $action->handle($invoice, ['paid_on' => $data['paid_on'], 'method' => 'transfer'], $request->user());
+                $payment = $action->handle($invoice, ['paid_on' => $data['paid_on'], 'method' => 'transfer', 'receipt_note' => $data['receipt_note'] ?? null], $request->user());
                 $row->update(['payment_id' => $payment->id]);
 
                 return $payment;

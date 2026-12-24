@@ -112,6 +112,7 @@ Route::middleware(['web', 'auth', EnsureRole::class . ':owner,admin'])
         Route::get('dokumen-kuitansi', [DC::class, 'index'])->name('documents');
         Route::get('dokumen-kuitansi/excel', [DC::class, 'excel'])->middleware('throttle:6,1,document-excel')->name('documents.excel');
         Route::get('dokumen-kuitansi/arsip', [DC::class, 'archive'])->middleware([EnsureRole::class . ':owner', 'throttle:2,1,document-archive'])->name('documents.archive');
+        Route::put('dokumen-kuitansi/{payment}/catatan', [DC::class, 'updateNote'])->name('documents.note');
         Route::delete('dokumen-kuitansi/{payment}', [DC::class, 'destroy'])->name('documents.destroy');
 
         // Pemeliharaan

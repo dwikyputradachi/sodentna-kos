@@ -1,7 +1,7 @@
 @php
     use App\Support\Owner\Fmt;
     $recipientName = $i->rental->tenant->name.($i->rental->co_occupant_name ? ' & '.$i->rental->co_occupant_name : '');
-    $compactReceipt = $voided || mb_strlen($recipientName) > 85 || mb_strlen($receiptWords) > 65;
+    $compactReceipt = filled($r->note) || $voided || mb_strlen($recipientName) > 85 || mb_strlen($receiptWords) > 65;
 @endphp
 
 <table class="receipt-sheet{{ $compactReceipt ? ' receipt-compact' : '' }}" role="presentation">
@@ -65,6 +65,10 @@
                         </tr>
                     </tbody>
                 </table>
+
+                @if (filled($r->note))
+                    <div class="receipt-note"><strong>Catatan:</strong> {{ $r->note }}</div>
+                @endif
 
                 <table class="receipt-footer" role="presentation">
                     <tbody>

@@ -34,7 +34,7 @@ class RecordPayment
 
             Receipt::create([
                 'property_id' => $inv->property_id, 'payment_id' => $payment->id, 'number' => sprintf('%03d/KSA/%s', $payment->id, $paidOn->format('m/Y')),
-                'token' => Str::random(40), 'issued_on' => $paidOn,
+                'token' => Str::random(40), 'issued_on' => $paidOn, 'note' => $d['receipt_note'] ?? null,
             ]);
 
             return $payment;

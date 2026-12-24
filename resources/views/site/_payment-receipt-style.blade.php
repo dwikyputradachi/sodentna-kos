@@ -39,6 +39,7 @@
     .receipt-amounts .total-row td { background:#f0f0f0; border-top:1px solid #111; border-bottom:1px solid #111; font-size:14pt; font-weight:bold; }
     .receipt-amounts .total-row td:first-child { padding-left:2mm; border-left:1px solid #111; }
     .receipt-amounts .total-row td:last-child { border-right:1px solid #111; }
+    .receipt-note { border-bottom:1px solid #111; padding:2mm 0; font-size:10pt; line-height:1.25; white-space:pre-line; word-wrap:break-word; }
     .receipt-footer { margin-top:2mm; }
     .receipt-footer > tbody > tr > td { vertical-align:top; }
     .receipt-details { width:66%; }

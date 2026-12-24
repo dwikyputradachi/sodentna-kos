@@ -100,7 +100,11 @@ class TransferProofTest extends TestCase
         $this->post(route('owner.billing.pay', $bill), ['method' => 'cash', 'paid_on' => '2026-12-21'])->assertSessionHasErrors();
         $this->post(route('owner.billing.void', $bill), ['reason' => 'Test'])->assertSessionHas('err');
         $this->post(route('owner.transfer.review', $proof), ['decision' => 'approve', 'paid_on' => '2026-12-21'])->assertSessionHasErrors('checked');
-        $this->approve($proof)->assertSessionHas('ok');
+        $this->post(route('owner.transfer.review', $proof), [
+            'decision' => 'approve', 'checked' => '1', 'paid_on' => '2026-12-21',
+            'receipt_note' => 'Panjar bulan berikutnya',
+        ])->assertSessionHas('ok');
+        $this->assertDatabaseHas('receipts', ['note' => 'Panjar bulan berikutnya']);
         $this->approve($proof)->assertSessionHas('err');
         $this->assertSame('paid', $bill->fresh()->status);
         $this->assertDatabaseCount('payments', 1);

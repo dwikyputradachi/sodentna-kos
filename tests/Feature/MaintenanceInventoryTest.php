@@ -334,7 +334,7 @@ class MaintenanceInventoryTest extends TestCase
         $this->assertDatabaseHas('inventory_movements', ['item_ref' => $reference, 'inventory_item_id' => null, 'item_name' => 'Lampu ECOLINK 7 Watt', 'delta' => -4, 'stock_after' => 0]);
         $this->assertDatabaseCount('expenses', 1);
         $this->assertNotNull(Expense::sole()->inventory_movement_id);
-        $this->get(route('owner.inventory', ['bulan' => '2026-11']))->assertOk()->assertSee('Barang dihapus dari persediaan')->assertSee('Rp 90.000')->assertSee('Tidak ada barang.');
+        $this->get(route('owner.inventory', ['bulan' => '2026-11']))->assertOk()->assertDontSee('Barang dihapus dari persediaan')->assertSee('Rp 90.000')->assertSee('Tidak ada barang.')->assertDontSee('Riwayat masuk &amp; keluar', false);
         $this->get(route('owner.inventory.show', $item))->assertNotFound();
         $this->get(route('owner.reports', ['bulan' => '2026-11']))->assertOk()->assertSee('Lampu ECOLINK 7 Watt');
         $this->get(route('owner.reports.excel', ['bulan' => '2026-11']))->assertOk();
@@ -389,13 +389,26 @@ class MaintenanceInventoryTest extends TestCase
         Expense::where('amount', 99000)->update(['voided_at' => now()]);
         $this->post(route('owner.inventory.out', $item), ['qty' => 1, 'reason' => 'Habis terpakai', 'moved_on' => '2026-11-03'])->assertSessionHasNoErrors();
         $this->get(route('owner.inventory', ['bulan' => '2026-11']))->assertOk()
-            ->assertViewHas('spent', 100000)->assertViewHas('history', fn ($moves) => $moves->count() === 3);
-        $this->get(route('owner.inventory', ['bulan' => '2026-10']))->assertOk()->assertViewHas('spent', 100000)
-            ->assertViewHas('history', fn ($moves) => $moves->count() === 1);
-        $this->get(route('owner.inventory', ['bulan' => '2026-11', 'jenis' => 'keluar']))->assertOk()
-            ->assertViewHas('history', fn ($moves) => $moves->count() === 1 && $moves->first()->delta === -1);
-        $this->get(route('owner.inventory', ['bulan' => '2026-11', 'jenis' => 'masuk']))->assertOk()
-            ->assertViewHas('history', fn ($moves) => $moves->count() === 2);
+            ->assertViewHas('spent', 100000)->assertViewHas('items', fn ($items) => $items->first()->movements->count() === 4)
+            ->assertDontSee('id="riwayat-barang"', false);
+        $this->get(route('owner.inventory', ['bulan' => '2026-10']))->assertOk()->assertViewHas('spent', 100000);
+    }
+
+    public function test_inventory_history_is_grouped_only_under_its_item(): void
+    {
+        [$p, $owner] = $this->world();
+        $a = $this->item($p, 'Lampu A', 0);
+        $b = $this->item($p, 'Kran B', 0);
+        $this->actingAs($owner);
+        $this->post(route('owner.inventory.in', $a), ['qty' => 3, 'unit_cost' => 45000, 'as_expense' => 1, 'method' => 'cash', 'spent_on' => '2026-11-01'])->assertSessionHasNoErrors();
+        $this->post(route('owner.inventory.in', $b), ['qty' => 2, 'unit_cost' => 50000, 'as_expense' => 1, 'method' => 'cash', 'spent_on' => '2026-11-02'])->assertSessionHasNoErrors();
+        $this->get(route('owner.inventory'))->assertOk()
+            ->assertSee('aria-controls="history-'.$a->id.'"', false)
+            ->assertSee('aria-controls="history-'.$b->id.'"', false)
+            ->assertDontSee('id="riwayat-barang"', false)
+            ->assertViewHas('items', fn ($items) => $items->every(fn ($item) => $item->movements->count() === 1
+                && $item->movements->first()->inventory_item_id === $item->id));
+        $this->get(route('owner.inventory.show', $a))->assertOk()->assertSee('Rp 135.000')->assertDontSee('Rp 100.000');
     }
 
     public function test_new_purchase_and_approval_choice_are_atomic_and_checkout_deducts_snapshot_only_once(): void

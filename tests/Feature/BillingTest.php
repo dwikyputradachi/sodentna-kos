@@ -261,6 +261,50 @@ class BillingTest extends TestCase
         $this->get(route('receipt.show', $receipt->token))->assertSee('KUITANSI INI TELAH DIBATALKAN')->assertSee('Koreksi pembayaran');
     }
 
+    public function test_receipt_note_is_public_but_internal_note_and_financial_values_are_preserved(): void
+    {
+        [$p, $owner, $room] = $this->world();
+        $p->update(['name' => 'Kos Sodentna', 'slug' => 'kartini-6', 'address' => 'Batam, Kepulauan Riau']);
+        $inv = $this->invoice($this->rental($p, $room), 0, [
+            'rent_amount' => 3000000, 'total_amount' => 3000000,
+        ]);
+        $this->actingAs($owner)->post(route('owner.billing.pay', $inv), [
+            'paid_on' => Carbon::today('Asia/Jakarta')->toDateString(), 'method' => 'cash',
+            'note' => 'Catatan internal rahasia', 'receipt_note' => 'Panjar Rp1 juta untuk Januari sd Februari 2027',
+        ])->assertSessionHas('ok');
+        $payment = Payment::sole();
+        $receipt = $payment->receipt;
+        $before = $payment->getAttributes();
+        $beforeInvoice = $inv->fresh()->getAttributes();
+        $this->get(route('owner.documents'))->assertOk()->assertSee('Ubah catatan kuitansi');
+        $this->get(route('owner.billing', ['tab' => 'lunas']))->assertOk()->assertSee('Ubah catatan kuitansi');
+        $this->get(route('receipt.show', $receipt->token))->assertOk()
+            ->assertSee('Jl. Kartini VI No. A4, Sungai Harapan, Sekupang, Kota Batam')
+            ->assertSee('Panjar Rp1 juta untuk Januari sd Februari 2027')
+            ->assertDontSee('Catatan internal rahasia');
+        $newNote = 'Panjar Rp1 juta untuk TMT 3 Januari sd 3 Februari 2027';
+        $this->put(route('owner.documents.note', $payment), ['receipt_note' => $newNote])->assertSessionHas('ok');
+        $this->assertSame($newNote, $receipt->fresh()->note);
+        $this->assertSame($before, $payment->fresh()->getAttributes());
+        $this->assertSame($beforeInvoice, $inv->fresh()->getAttributes());
+        $this->assertSame($receipt->number, $receipt->fresh()->number);
+        $this->assertSame($receipt->token, $receipt->fresh()->token);
+        $this->put(route('owner.documents.note', $payment), ['receipt_note' => str_repeat('A', 201)])->assertSessionHasErrors('receipt_note');
+        $html = view('site.receipt-pdf', ReceiptDocument::data($receipt->fresh()) + ['pdfLogo' => null])->render();
+        $this->assertStringContainsString($newNote, $html);
+        $this->assertStringNotContainsString('Catatan internal rahasia', $html);
+        $this->get(route('receipt.pdf', $receipt->token))->assertOk()->assertHeader('Content-Type', 'application/pdf');
+
+        $outsider = User::create(['name' => 'Pemilik lain', 'phone' => '6281200000099', 'role' => 'owner', 'password' => 'rahasia123']);
+        $other = Property::create(['name' => 'Kos lain', 'slug' => 'other-note-test', 'address' => 'Jl. Lain']);
+        $outsider->properties()->attach($other->id);
+        $this->actingAs($outsider)->put(route('owner.documents.note', $payment), ['receipt_note' => 'Tidak berhak'])->assertNotFound();
+        $this->actingAs($owner)->put(route('owner.documents.note', $payment), ['receipt_note' => ''])->assertSessionHas('ok');
+        $this->assertNull($receipt->fresh()->note);
+        app(VoidPayment::class)->handle($payment, 'Koreksi', $owner);
+        $this->put(route('owner.documents.note', $payment), ['receipt_note' => 'Dilarang'])->assertStatus(422);
+    }
+
     public function test_first_month_and_daily_receipts_use_correct_tmt_and_deposit(): void
     {
         [$property, $owner, $room] = $this->world();
