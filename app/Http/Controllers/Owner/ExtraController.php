@@ -13,8 +13,9 @@ use Illuminate\Support\Facades\File;
 class ExtraController extends Controller
 {
     public const MEDIA_SLOTS = [
+        'photo_hero' => ['label' => 'Foto Utama Beranda', 'is_video' => false],
         'tour_video' => ['label' => 'Video Tur Kamar (MP4/WebM)', 'is_video' => true],
-        'photo_main' => ['label' => 'Foto Utama Kamar (Tampil di Beranda & Tentang Kos)', 'is_video' => false],
+        'photo_main' => ['label' => 'Foto Utama Kamar (Tentang Kos)', 'is_video' => false],
         'photo_bath' => ['label' => 'Foto Kamar Mandi Dalam', 'is_video' => false],
         'photo_hall' => ['label' => 'Foto Bangunan & Area Parkir', 'is_video' => false],
     ];
@@ -86,6 +87,42 @@ class ExtraController extends Controller
     public function uploadMedia(Request $r)
     {
         $slot = (string)$r->input('slot');
+
+        if ($slot === 'photo_hero') {
+            $r->validate([
+                'file' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:5120'],
+            ], [
+                'file.required' => 'Pilih foto beranda terlebih dahulu.',
+                'file.image' => 'Pilih file gambar yang valid.',
+                'file.mimes' => 'Format foto harus JPG, PNG, atau WebP.',
+                'file.max' => 'Ukuran foto beranda maksimal 5 MB.',
+            ]);
+
+            $file = $r->file('file');
+
+            // Use a trusted extension, never the filename supplied by the browser.
+            $ext = match ($file->getMimeType()) {
+                'image/jpeg' => 'jpg',
+                'image/png' => 'png',
+                'image/webp' => 'webp',
+                default => null,
+            };
+            if ($ext === null) {
+                return back()->withErrors(['file' => 'Format foto harus JPG, PNG, atau WebP.']);
+            }
+
+            $dir = public_path('media/kos');
+            File::ensureDirectoryExists($dir);
+            $previous = glob("{$dir}/photo_hero.*") ?: [];
+            $name = 'photo_hero.'.bin2hex(random_bytes(12)).'.'.$ext;
+
+            // Save first: a failed upload must not remove the previous image.
+            // A new filename also avoids stale browser/CDN caches.
+            $file->move($dir, $name);
+            File::delete($previous);
+
+            return back()->with('ok', 'Foto utama beranda berhasil diperbarui.');
+        }
 
         // Upload foto tambahan (more, maks 5 foto)
         if ($slot === 'more') {$r->validate([

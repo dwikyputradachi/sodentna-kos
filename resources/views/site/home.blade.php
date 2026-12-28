@@ -6,7 +6,8 @@
 
     $waLink = 'https://wa.me/' . Billing::phone(DemoSite::WA) . '?text=' . rawurlencode('Halo Pengelola, saya tertarik dengan Kos Sodentna Kartini 6 dan ingin bertanya seputar ketersediaan kamar.');
     $mapsUrl = 'https://www.google.com/maps/search/?api=1&query=1.1038092203240129,103.95077725246963';
-    $heroPhoto = ExtraController::currentMedia()['photo_main'] ?? null;
+    $media = ExtraController::currentMedia();
+    $heroPhoto = $media['photo_hero'] ?? $media['photo_main'] ?? null;
 @endphp
 
 <x-site.layout title="Beranda" active="home">
@@ -59,9 +60,10 @@
                 </div>
             </div>
 
+            <div class="lg:col-span-5">
                 <div class="relative flex aspect-4/3 flex-col justify-between overflow-hidden rounded-2xl bg-linear-to-br from-navy via-[#17355e] to-brand p-6 text-white sm:p-7">
                     @if ($heroPhoto)
-                        <img src="{{ $heroPhoto }}" alt="Kos Sodentna" class="absolute inset-0 h-full w-full object-cover">
+                        <img src="{{ $heroPhoto }}" alt="Kos Sodentna" fetchpriority="high" class="absolute inset-0 h-full w-full object-cover">
                         <div class="absolute inset-0 bg-linear-to-t from-navy/85 via-navy/25 to-navy/45"></div>
                     @endif
 

@@ -95,13 +95,17 @@
                 <div class="rounded-xl border border-slate-200 bg-white p-5">
                     <div class="mb-4 border-b border-slate-100 pb-3">
                         <h2 class="text-base font-semibold text-navy">Foto &amp; Video Halaman Publik</h2>
-                        <p class="text-xs text-slate-500">Unggah video tur kamar atau foto bangunan. File yang diunggah langsung tampil di halaman Beranda dan Tentang Kos.</p>
+                        <p class="text-xs text-slate-500">Pilih foto atau video yang ingin diganti. Perubahan langsung tampil di website.</p>
                     </div>
 
-                    {{-- 4 SLOT UTAMA --}}
+                    {{-- SLOT MEDIA UTAMA --}}
                     <div class="grid gap-5 md:grid-cols-2">
                         @foreach ($mediaSlots as $key => $meta)
-                            @php $url = $media[$key] ?? null; @endphp
+                            @php
+                                $url = $media[$key] ?? null;
+                                $isHero = $key === 'photo_hero';
+                                $preview = $url ?? ($isHero ? ($media['photo_main'] ?? null) : null);
+                            @endphp
                             <div class="flex flex-col justify-between rounded-xl border border-slate-200/80 bg-slate-50/50 p-4">
                                 <div class="space-y-3">
                                     <div class="flex items-center justify-between gap-2">
@@ -109,17 +113,21 @@
                                         @if ($url)
                                             <span class="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">Terpasang</span>
                                         @else
-                                            <span class="rounded-full bg-slate-200/70 px-2 py-0.5 text-[11px] text-slate-600">Belum ada</span>
+                                            <span class="rounded-full bg-slate-200/70 px-2 py-0.5 text-[11px] text-slate-600">{{ $preview ? 'Pakai foto kamar' : 'Belum ada' }}</span>
                                         @endif
                                     </div>
 
+                                    @if ($isHero)
+                                        <p class="text-xs text-slate-600">Foto besar di halaman depan. JPG, PNG, atau WebP, maksimal 5 MB. Sebaiknya foto mendatar (4:3).</p>
+                                    @endif
+
                                     {{-- Pratinjau Media --}}
-                                    @if ($url)
+                                    @if ($preview)
                                         <div class="overflow-hidden rounded-lg border border-slate-200 bg-slate-900">
                                             @if ($meta['is_video'])
                                                 <video src="{{ $url }}" controls preload="metadata" class="aspect-video w-full object-cover"></video>
                                             @else
-                                                <img src="{{ $url }}" alt="{{ $meta['label'] }}" class="aspect-video w-full object-cover">
+                                                <img src="{{ $preview }}" alt="{{ $meta['label'] }}" class="{{ $isHero ? 'aspect-[4/3]' : 'aspect-video' }} w-full object-cover">
                                             @endif
                                         </div>
                                     @endif
@@ -138,12 +146,12 @@
                                             class="min-w-0 flex-1 text-xs text-slate-600 file:mr-2 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-1.5 file:text-xs file:font-semibold file:text-brand-700 hover:file:bg-brand-100"
                                         >
                                         <button class="shrink-0 rounded-lg bg-brand px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-brand-700">
-                                            Unggah
+                                            {{ $isHero ? ($url ? 'Ganti foto' : 'Unggah foto') : 'Unggah' }}
                                         </button>
                                     </form>
 
                                     @if ($url)
-                                        <form method="POST" action="{{ route('owner.settings.media.delete', $key) }}" onsubmit="return confirm('Hapus file ini dari halaman publik?')">
+                                        <form method="POST" action="{{ route('owner.settings.media.delete', $key) }}" onsubmit="return confirm('{{ $isHero ? 'Hapus foto khusus beranda? Beranda akan kembali memakai foto utama kamar jika tersedia.' : 'Hapus file ini dari halaman publik?' }}')">
                                             @csrf
                                             @method('DELETE')
                                             <button class="text-xs font-medium text-red-600 hover:underline">Hapus file terpasang</button>
