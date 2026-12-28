@@ -130,7 +130,7 @@
                     <label class="block text-sm font-semibold">Jumlah ditambah ({{ $item->unit }})<input name="qty" type="number" min="1" max="100000" required value="{{ old('_modal') === $add ? old('qty', 1) : 1 }}" class="{{ $input }}" data-qty></label>
                     <label class="block text-sm font-semibold">Harga satuan (Rp)<input name="unit_cost" type="number" min="0" max="1000000000" required value="{{ old('_modal') === $add ? old('unit_cost', $item->last_cost) : $item->last_cost }}" class="{{ $input }}" data-price></label>
                     <label class="block text-sm font-semibold">Tanggal pembelian / masuk<input name="spent_on" type="date" max="{{ $today }}" required value="{{ old('_modal') === $add ? old('spent_on', $today) : $today }}" class="{{ $input }}"></label>
-                    <label class="block text-sm font-semibold">Jenis penambahan<select name="as_expense" class="{{ $input }}" data-source><option value="1" @selected(old('_modal') === $add && old('as_expense') == 1)>Pembelian baru (masuk Buku Kas)</option><option value="0" @selected(old('_modal') === $add && old('as_expense') === '0')>Stok lama / koreksi tambah (tanpa kas)</option></select></label>
+                    <label class="block text-sm font-semibold">Jenis penambahan<select name="as_expense" class="{{ $input }}" data-source><option value="1" @selected(old('_modal') === $add && old('as_expense') == 1)>Pembelian baru (masuk Cashflow)</option><option value="0" @selected(old('_modal') === $add && old('as_expense') === '0')>Stok lama / koreksi tambah (tanpa kas)</option></select></label>
                     <div data-purchase>
                         <label class="block text-sm font-semibold">Metode bayar<select name="method" class="{{ $input }}"><option value="cash">Tunai</option><option value="transfer" @selected(old('_modal') === $add && old('method') === 'transfer')>Transfer</option></select></label>
                         <p class="mt-2 rounded-lg bg-emerald-50 p-3 text-sm">Total pembelian: <strong data-total>Rp 0</strong></p>
@@ -166,7 +166,7 @@
     @foreach ($items as $item)
         <dialog id="delete-{{ $item->id }}" class="{{ $dialog }}" aria-labelledby="delete-title-{{ $item->id }}">
             <h2 id="delete-title-{{ $item->id }}" class="text-lg font-semibold">Hapus {{ $item->name }}?</h2>
-            <p class="my-3 text-sm text-slate-600">Barang dan sisa stok ({{ $item->stock }} {{ $item->unit }}) dihapus dari daftar. Riwayat pembelian, pemakaian dan Buku Kas tetap tersimpan.</p>
+            <p class="my-3 text-sm text-slate-600">Barang dan sisa stok ({{ $item->stock }} {{ $item->unit }}) dihapus dari daftar. Riwayat pembelian, pemakaian dan Cashflow tetap tersimpan.</p>
             <form method="POST" action="{{ route('owner.inventory.destroy', $item) }}" class="flex justify-end gap-2">@csrf @method('DELETE') <input type="hidden" name="bulan" value="{{ $month }}">
                 <button type="button" onclick="this.closest('dialog').close()" class="{{ $secondary }}">Batal</button>
                 <button class="rounded-lg bg-red-700 px-4 py-2 text-sm font-semibold text-white">Hapus barang</button>

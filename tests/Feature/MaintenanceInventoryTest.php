@@ -324,8 +324,11 @@ class MaintenanceInventoryTest extends TestCase
         $excel = $this->get(route('owner.reports.excel', ['bulan' => '2026-11']))->assertOk();
         $zip = new \ZipArchive();
         $this->assertTrue($zip->open($excel->baseResponse->getFile()->getPathname()) === true);
-        $this->assertStringContainsString('Keluar Masuk Barang', $zip->getFromName('xl/workbook.xml'));
-        $this->assertStringContainsString('Lampu ECOLINK 7 Watt', $zip->getFromName('xl/worksheets/sheet4.xml'));
+        $this->assertStringContainsString('Cashflow', $zip->getFromName('xl/workbook.xml'));
+        $this->assertFalse($zip->getFromName('xl/worksheets/sheet2.xml'));
+        $this->assertStringContainsString('Logistik / perlengkapan', $zip->getFromName('xl/worksheets/sheet1.xml'));
+        $this->assertStringContainsString('<v>90000</v>', $zip->getFromName('xl/worksheets/sheet1.xml'));
+        $this->assertStringNotContainsString('Lampu ECOLINK 7 Watt', $zip->getFromName('xl/worksheets/sheet1.xml'));
         $zip->close();
         $reference = $item->id;
         $this->delete(route('owner.inventory.destroy', $item))->assertSessionHas('ok');

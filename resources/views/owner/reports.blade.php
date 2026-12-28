@@ -1,11 +1,11 @@
 @php
     use App\Support\Owner\Fmt;
     $t = $st['totals'];
-    $q = request()->only(['bulan', 'tahun']);
+    $q = $p['query'];
 @endphp
 
-<x-owner.layout title="Laporan" active="reports">
-    <x-owner.header title="Laporan Keuangan" :subtitle="$property->name . ' · ' . $p['label']">
+<x-owner.layout title="Laporan Cashflow" active="reports">
+    <x-owner.header title="Laporan Cashflow" :subtitle="$property->name . ' · ' . $p['label']">
         <div class="flex flex-wrap gap-2">
             <a
                 href="{{ route('owner.reports.excel', $q) }}"
@@ -17,94 +17,73 @@
                 href="{{ route('owner.reports.print', $q + ['unduh' => 1]) }}"
                 class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
             >
-                Unduh PDF
+                Unduh PDF detail
             </a>
-            <a href="{{ route('owner.reports.print', $q) }}" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Lihat / Cetak</a>
+            <a href="{{ route('owner.reports.print', $q) }}" target="_blank" rel="noopener noreferrer" class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Lihat / Cetak detail</a>
         </div>
     </x-owner.header>
 
+    @if ($errors->any())
+        <div role="alert" class="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+            @foreach ($errors->all() as $error)<p>{{ $error }}</p>@endforeach
+        </div>
+    @endif
+
     @include('owner._period', ['route' => 'owner.reports', 'p' => $p])
 
-    {{-- 2 Kartu Laporan Utama --}}
+    @if ($coverageNote)
+        <p role="status" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{{ $coverageNote }}</p>
+    @endif
+
     <div class="grid gap-4 lg:grid-cols-2">
-        {{-- Kartu 1: Hasil Operasional --}}
-        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            <div class="border-b border-slate-100 bg-slate-50/70 px-4 py-3">
-                <h2 class="text-sm font-semibold text-navy">Hasil operasional</h2>
-            </div>
+        <section class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <h2 class="border-b border-slate-100 px-4 py-3 font-semibold text-navy">Ringkasan Cashflow</h2>
             <table class="w-full text-sm">
                 <tbody class="divide-y divide-slate-100">
                     <tr>
-                        <td class="px-4 py-2.5 font-medium text-slate-700">Pendapatan sewa</td>
-                        <td class="px-4 py-2.5 text-right font-medium text-emerald-600">+ {{ Fmt::rp($t['rent']) }}</td>
+                        <td class="px-4 py-3 text-slate-600">Saldo awal</td>
+                        <td class="px-4 py-3 text-right font-medium">{{ $balanceAvailable ? Fmt::rp($st['opening']) : 'Belum tersedia' }}</td>
                     </tr>
-                    @if ($t['other'] > 0)
+                    <tr>
+                        <td class="px-4 py-3 font-medium">Total uang masuk <span class="block text-xs font-normal text-slate-500">Sewa + deposit</span></td>
+                        <td class="px-4 py-3 text-right font-semibold text-emerald-700">{{ Fmt::rp($t['in']) }}</td>
+                    </tr>
+                    <tr>
+                        <td class="px-4 py-3 font-medium">Total uang keluar</td>
+                        <td class="px-4 py-3 text-right font-semibold text-red-700">{{ Fmt::rp($t['out']) }}</td>
+                    </tr>
+                    <tr class="bg-brand-50/40">
+                        <td class="px-4 py-3 font-semibold">Saldo akhir</td>
+                        <td class="px-4 py-3 text-right text-base font-bold text-navy">{{ $balanceAvailable ? Fmt::rp($st['closing']) : 'Belum tersedia' }}</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <section class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+            <h2 class="border-b border-slate-100 px-4 py-3 font-semibold text-navy">Rincian uang keluar</h2>
+            <table class="w-full text-sm">
+                <tbody class="divide-y divide-slate-100">
+                    @forelse ($outgoing as $category => $amount)
                         <tr>
-                            <td class="px-4 py-2.5 font-medium text-slate-700">Potongan deposit</td>
-                            <td class="px-4 py-2.5 text-right font-medium text-emerald-600">+ {{ Fmt::rp($t['other']) }}</td>
-                        </tr>
-                    @endif
-                    @forelse ($byCategory as $cat => $amt)
-                        <tr>
-                            <td class="px-4 py-2 pl-7 text-slate-600">{{ $cat }}</td>
-                            <td class="px-4 py-2 text-right text-red-600">− {{ Fmt::rp($amt) }}</td>
+                            <td class="px-4 py-3 text-slate-600">{{ $category }}</td>
+                            <td class="px-4 py-3 text-right font-medium">{{ Fmt::rp($amount) }}</td>
                         </tr>
                     @empty
-                        <tr>
-                            <td class="px-4 py-2.5 pl-7 text-slate-400" colspan="2">Tidak ada pengeluaran</td>
-                        </tr>
+                        <tr><td colspan="2" class="px-4 py-4 text-slate-500">Tidak ada pengeluaran.</td></tr>
                     @endforelse
-                    <tr class="border-t-2 border-slate-200 bg-slate-50">
-                        <td class="px-4 py-3 font-semibold text-slate-800">Hasil operasional</td>
-                        <td class="px-4 py-3 text-right text-base font-bold text-navy">{{ Fmt::rp($t['operating']) }}</td>
-                    </tr>
                 </tbody>
+                <tfoot class="border-t border-slate-200">
+                    <tr><td class="px-4 py-3 font-semibold">Total uang keluar</td><td class="px-4 py-3 text-right font-semibold text-red-700">{{ Fmt::rp($t['out']) }}</td></tr>
+                </tfoot>
             </table>
-        </div>
-
-        {{-- Kartu 2: Arus Kas --}}
-        <div class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            <div class="border-b border-slate-100 bg-slate-50/70 px-4 py-3">
-                <h2 class="text-sm font-semibold text-navy">Rekap Arus Kas</h2>
-            </div>
-            <table class="w-full text-sm">
-                <tbody class="divide-y divide-slate-100">
-                    <tr>
-                        <td class="px-4 py-2.5 text-slate-600">Saldo awal</td>
-                        <td class="px-4 py-2.5 text-right font-medium text-slate-800">{{ Fmt::rp($st['opening']) }}</td>
-                    </tr>
-                    <tr>
-                        <td class="px-4 py-2.5 text-slate-600">Sewa masuk</td>
-                        <td class="px-4 py-2.5 text-right font-medium text-emerald-600">+ {{ Fmt::rp($t['rent']) }}</td>
-                    </tr>
-                    <tr>
-                        <td class="px-4 py-2.5 text-slate-600">Titipan deposit masuk</td>
-                        <td class="px-4 py-2.5 text-right font-medium text-emerald-600">+ {{ Fmt::rp($t['deposit']) }}</td>
-                    </tr>
-                    <tr>
-                        <td class="px-4 py-2.5 text-slate-600">Pengeluaran operasional</td>
-                        <td class="px-4 py-2.5 text-right font-medium text-red-600">− {{ Fmt::rp($t['expense']) }}</td>
-                    </tr>
-                    <tr>
-                        <td class="px-4 py-2.5 text-slate-600">Pengembalian deposit</td>
-                        <td class="px-4 py-2.5 text-right font-medium text-red-600">− {{ Fmt::rp($t['refund']) }}</td>
-                    </tr>
-                    <tr class="border-t-2 border-slate-200 bg-brand-50/40">
-                        <td class="px-4 py-3 font-semibold text-slate-800">Saldo akhir kas</td>
-                        <td class="px-4 py-3 text-right text-base font-bold text-navy">{{ Fmt::rp($st['closing']) }}</td>
-                    </tr>
-                    <tr class="bg-amber-50/40">
-                        <td class="px-4 py-2.5 text-xs font-medium text-amber-900">Titipan deposit dipegang</td>
-                        <td class="px-4 py-2.5 text-right text-xs font-semibold text-amber-900">{{ Fmt::rp($depositHeld) }}</td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+        </section>
     </div>
 
     {{-- Tabel Rincian Transaksi --}}
-    <x-owner.card title="Rincian Transaksi">
-        <div class="overflow-x-auto">
+    <details class="rounded-xl border border-slate-200 bg-white">
+        <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-navy">Rincian transaksi</summary>
+        <div class="overflow-x-auto border-t border-slate-100">
             <table class="w-full min-w-[680px] text-sm">
                 <thead class="border-b border-slate-200 bg-slate-50/80 text-xs uppercase tracking-wider text-slate-500">
                     <tr>
@@ -134,8 +113,11 @@
                 </tbody>
             </table>
         </div>
-    </x-owner.card>
-    <x-owner.card title="Keluar-masuk barang" note="Jumlah fisik per periode. Pembelian masuk kas; pemakaian tidak dicatat ulang sebagai pengeluaran uang.">
-        @include('owner._stock-report')
-    </x-owner.card>
+    </details>
+    <details class="rounded-xl border border-slate-200 bg-white">
+        <summary class="cursor-pointer px-4 py-3 text-sm font-semibold text-navy">Riwayat keluar-masuk barang</summary>
+        <div class="border-t border-slate-100 p-4">
+            @include('owner._stock-report')
+        </div>
+    </details>
 </x-owner.layout>

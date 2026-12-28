@@ -144,7 +144,7 @@
                 </form>
 
                 <a href="{{ route('owner.finance', ['bulan' => sprintf('%04d-%02d', $selectedYear, $selectedMonth)]) }}" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-navy transition hover:bg-slate-50">
-                    <span>Buku Kas</span>
+                    <span>Cashflow</span>
                 </a>
                 <a href="{{ route('owner.reports', ['bulan' => sprintf('%04d-%02d', $selectedYear, $selectedMonth)]) }}" class="inline-flex items-center gap-1.5 rounded-lg bg-navy px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-navy-800">
                     <span>Laporan &amp; Excel</span>
@@ -217,7 +217,7 @@
         {{-- 3. GRAFIK NAIK-TURUN & REKAP PER MINGGU --}}
         <section class="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {{-- Grafik Tren Arus Kas Mingguan --}}
-            <x-owner.card :title="'Grafik Arus Kas · ' . $monthLabel" note="Perbandingan tren kas masuk dan kas keluar per pekan." class="lg:col-span-6">
+            <x-owner.card :title="'Grafik Cashflow · ' . $monthLabel" note="Perbandingan tren kas masuk dan kas keluar per pekan." class="lg:col-span-6">
                 <div class="space-y-4 p-5">
                     <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
                         <div class="flex items-center gap-4">
@@ -329,7 +329,7 @@
                 </div>
             </x-owner.card>
 
-            <x-owner.card :title="'Riwayat transaksi · ' . $monthLabel" note="Catatan arus kas terkini pada periode terpilih." class="lg:col-span-8">
+            <x-owner.card :title="'Riwayat transaksi · ' . $monthLabel" note="Catatan cashflow terkini pada periode terpilih." class="lg:col-span-8">
                 <div class="overflow-x-auto">
                     <table class="w-full text-sm">
                         <tbody class="divide-y divide-slate-100">

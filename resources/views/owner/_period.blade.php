@@ -1,15 +1,20 @@
 @php
-$today = \Carbon\Carbon::today('Asia/Jakarta');
-$ctl = 'rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-sm';
+    $ctl = 'block w-full min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-navy';
 @endphp
-<div class="flex flex-wrap items-center gap-2">
-    <a href="{{ route($route, $p['prev']) }}" class="{{ $ctl }}" aria-label="Sebelumnya">‹</a>
-    <span class="min-w-[8rem] text-center text-sm font-medium text-navy">{{ $p['label'] }}</span>
-    <a href="{{ route($route, $p['next']) }}" class="{{ $ctl }}" aria-label="Berikutnya">›</a>
-    <form method="GET" action="{{ route($route) }}" class="flex gap-1">
-        @if ($p['mode'] === 'year')<input type="number" name="tahun" value="{{ $p['key'] }}" min="2000" max="2100" class="{{ $ctl }} w-24">
-        @else<input type="month" name="bulan" value="{{ $p['key'] }}" class="{{ $ctl }}">@endif
-        <button class="{{ $ctl }}">Lihat</button>
-    </form>
-    <a href="{{ route($route, $p['mode'] === 'year' ? ['bulan' => $today->format('Y-m')] : ['tahun' => substr($p['key'], 0, 4)]) }}" class="px-1 text-sm text-brand-700">{{ $p['mode'] === 'year' ? 'Per bulan' : 'Per tahun' }}</a>
-</div>
+<form method="GET" action="{{ route($route) }}" class="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4">
+    @foreach (($filters ?? []) as $name => $value)
+        @if (filled($value))
+            <input type="hidden" name="{{ $name }}" value="{{ $value }}">
+        @endif
+    @endforeach
+    <label class="w-full min-w-0 sm:max-w-48 sm:flex-1">
+        <span class="mb-1 block text-sm font-medium text-navy">Dari tanggal</span>
+        <input type="date" name="dari" value="{{ $p['query']['dari'] }}" min="2000-01-01" max="2100-12-31" required class="{{ $ctl }}">
+    </label>
+    <label class="w-full min-w-0 sm:max-w-48 sm:flex-1">
+        <span class="mb-1 block text-sm font-medium text-navy">Sampai tanggal</span>
+        <input type="date" name="sampai" value="{{ $p['query']['sampai'] }}" min="2000-01-01" max="2100-12-31" required class="{{ $ctl }}">
+    </label>
+    <button class="w-full rounded-lg bg-brand px-5 py-2 text-sm font-semibold text-white hover:bg-brand-700 sm:w-auto">Tampilkan</button>
+    <a href="{{ route($route, $filters ?? []) }}" class="text-sm text-brand-700 hover:underline">Reset tanggal</a>
+</form>

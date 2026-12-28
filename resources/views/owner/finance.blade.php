@@ -9,10 +9,10 @@
     ];
 @endphp
 
-<x-owner.layout title="Keuangan" active="finance">
-    <x-owner.header title="Buku Kas" :subtitle="'Saldo awal: ' . Fmt::rp($st['opening'])">
+<x-owner.layout title="Cashflow" active="finance">
+    <x-owner.header title="Cashflow" :subtitle="$p['label']">
         <a
-            href="{{ route('owner.reports', request()->only(['bulan', 'tahun'])) }}"
+            href="{{ route('owner.reports', $p['query']) }}"
             class="rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50"
         >
             Laporan & Excel
@@ -35,55 +35,36 @@
         </div>
     @endif
 
-    @include('owner._period', ['route' => 'owner.finance', 'p' => $p])
+    @include('owner._period', ['route' => 'owner.finance', 'p' => $p, 'filters' => ['tab' => $tab, 'q' => $q]])
 
-    {{-- Ringkasan Kas --}}
-    <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-        <div class="rounded-xl border-2 border-brand/30 bg-brand-50/40 p-4 shadow-sm">
-            <p class="text-xs font-medium text-slate-600">Saldo akhir kas</p>
-            <p class="mt-1 text-2xl font-bold tracking-tight text-navy">{{ Fmt::rp($st['closing']) }}</p>
-            <div class="mt-2 flex flex-wrap gap-x-3 border-t border-brand/15 pt-2 text-xs text-slate-600">
-                <span>Tunai <strong class="text-slate-800">{{ Fmt::rp($t['cash']) }}</strong></span>
-                <span>•</span>
-                <span>Transfer <strong class="text-slate-800">{{ Fmt::rp($t['transfer']) }}</strong></span>
-            </div>
-        </div>
+    @if ($coverageNote)
+        <p role="status" class="rounded-lg bg-amber-50 p-3 text-sm text-amber-900">{{ $coverageNote }}</p>
+    @endif
 
-        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p class="text-xs font-medium text-slate-500">Pendapatan Sewa</p>
-            <p class="mt-1 text-xl font-bold text-emerald-600">+ {{ Fmt::rp($t['rent']) }}</p>
+    <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <div class="rounded-xl border border-slate-200 bg-white p-3 sm:p-4">
+            <p class="text-sm text-slate-600">Saldo awal</p>
+            <p class="mt-1 break-words text-lg font-bold text-navy sm:text-xl">{{ $balanceAvailable ? Fmt::rp($st['opening']) : 'Belum tersedia' }}</p>
         </div>
-
-        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p class="text-xs font-medium text-slate-500">Pengeluaran</p>
-            <p class="mt-1 text-xl font-bold text-red-600">− {{ Fmt::rp($t['expense']) }}</p>
+        <div class="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 sm:p-4">
+            <p class="text-sm text-slate-600">Total uang masuk</p>
+            <p class="mt-1 break-words text-lg font-bold text-emerald-700 sm:text-xl">{{ Fmt::rp($t['in']) }}</p>
+            <p class="mt-1 text-xs text-slate-600">Sewa + deposit</p>
         </div>
-
-        <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-            <p class="text-xs font-medium text-slate-500">Keuntungan Bersih</p>
-            <p class="mt-1 text-xl font-bold text-navy">{{ Fmt::rp($t['operating']) }}</p>
+        <div class="rounded-xl border border-red-200 bg-red-50/40 p-3 sm:p-4">
+            <p class="text-sm text-slate-600">Total uang keluar</p>
+            <p class="mt-1 break-words text-lg font-bold text-red-700 sm:text-xl">{{ Fmt::rp($t['out']) }}</p>
+            <p class="mt-1 text-xs text-slate-600">Termasuk pengembalian deposit</p>
         </div>
-    </div>
-
-    {{-- Ringkasan Deposit --}}
-    <div class="grid grid-cols-3 gap-3 rounded-xl border border-amber-200/80 bg-amber-50/50 px-4 py-3 text-sm">
-        <div>
-            <span class="block text-xs text-amber-800">Deposit Masuk</span>
-            <span class="font-semibold text-amber-950">{{ Fmt::rp($t['deposit']) }}</span>
-        </div>
-        <div>
-            <span class="block text-xs text-amber-800">Deposit Keluar</span>
-            <span class="font-semibold text-amber-950">{{ Fmt::rp($t['refund']) }}</span>
-        </div>
-        <div>
-            <span class="block text-xs text-amber-800">Deposit Dipegang</span>
-            <span class="font-bold text-amber-950">{{ Fmt::rp($depositHeld) }}</span>
+        <div class="rounded-xl border-2 border-brand/30 bg-brand-50/40 p-3 sm:p-4">
+            <p class="text-sm text-slate-600">Saldo akhir</p>
+            <p class="mt-1 break-words text-lg font-bold text-navy sm:text-xl">{{ $balanceAvailable ? Fmt::rp($st['closing']) : 'Belum tersedia' }}</p>
         </div>
     </div>
 
     {{-- Form Pengeluaran & Saldo Awal --}}
     <div class="grid gap-4 lg:grid-cols-2">
-        <details id="pengeluaran" class="group rounded-xl border border-slate-200 bg-white shadow-sm" @if (request()->query('catat') === 'biaya' || session('open_form') || $errors->any()) open @endif>
+        <details id="pengeluaran" class="group rounded-xl border border-slate-200 bg-white shadow-sm" @if (request()->query('catat') === 'biaya' || session('open_form') || ($errors->any() && ! $errors->has('dari') && ! $errors->has('sampai'))) open @endif>
             <summary class="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-navy hover:bg-slate-50/70">
                 <span>+ Catat Pengeluaran</span>
                 <span class="text-xs font-normal text-slate-400 group-open:hidden">Buka</span>
@@ -151,7 +132,7 @@
         <details class="group rounded-xl border border-slate-200 bg-white shadow-sm">
             <summary class="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-navy hover:bg-slate-50/70">
                 <div>
-                    <span>Saldo Awal Kas</span>
+                    <span>Saldo Awal</span>
                     @if ($opening['date'])
                         <span class="ml-1.5 text-xs font-normal text-slate-500">· {{ Fmt::rp($opening['balance']) }} ({{ Fmt::date(\Carbon\Carbon::parse($opening['date'])) }})</span>
                     @endif
@@ -165,7 +146,7 @@
                 @method('PUT')
 
                 <label>
-                    <span class="mb-1 block text-xs font-medium text-slate-700">Saldo Kas (Rp)</span>
+                    <span class="mb-1 block text-xs font-medium text-slate-700">Saldo awal (Rp)</span>
                     <input type="number" name="opening_balance" min="0" value="{{ $opening['balance'] }}" required class="{{ $in }}">
                 </label>
 
@@ -186,7 +167,7 @@
         <div class="inline-flex rounded-lg border border-slate-200 bg-slate-100/80 p-1 text-xs font-medium">
             @foreach ($tabs as $k => $l)
                 <a
-                    href="{{ route('owner.finance', array_merge(request()->only(['bulan', 'tahun']), ['tab' => $k, 'q' => $q ?: null])) }}"
+                    href="{{ route('owner.finance', array_merge($p['query'], ['tab' => $k, 'q' => $q ?: null])) }}"
                     class="rounded-md px-3 py-1.5 transition {{ $tab === $k ? 'bg-white text-navy shadow-sm' : 'text-slate-600 hover:text-navy' }}"
                 >
                     {{ $l }}
@@ -195,7 +176,7 @@
         </div>
 
         <form method="GET" action="{{ route('owner.finance') }}" class="flex w-full gap-2 sm:w-auto">
-            @foreach (request()->only(['bulan', 'tahun']) as $k => $v)
+            @foreach ($p['query'] as $k => $v)
                 <input type="hidden" name="{{ $k }}" value="{{ $v }}">
             @endforeach
             <input type="hidden" name="tab" value="{{ $tab }}">
@@ -216,7 +197,7 @@
         editPayModal: false, payUrl: '', payTitle: '', payDate: '', payRent: 0, payDeposit: 0, payMethod: 'transfer', payNote: '',
         editExpModal: false, expUrl: '', expDate: '', expCat: '', expAmount: 0, expMethod: 'cash', expDesc: '', expRoom: ''
     }">
-        <x-owner.card title="Mutasi Kas">
+        <x-owner.card title="Riwayat uang masuk &amp; keluar">
             <div class="overflow-x-auto">
                 <table class="w-full min-w-[780px] text-sm">
                     <thead class="border-b border-slate-200 bg-slate-50/80 text-xs uppercase tracking-wider text-slate-500">
@@ -235,7 +216,7 @@
                         <tr class="bg-slate-50/50 text-slate-600">
                             <td class="whitespace-nowrap px-4 py-2.5 text-xs">{{ Fmt::date($p['from']) }}</td>
                             <td class="px-4 py-2.5 font-medium" colspan="4">Saldo awal periode</td>
-                            <td class="whitespace-nowrap px-4 py-2.5 text-right font-semibold text-slate-800">{{ Fmt::rp($st['opening']) }}</td>
+                            <td class="whitespace-nowrap px-4 py-2.5 text-right font-semibold text-slate-800">{{ $balanceAvailable ? Fmt::rp($st['opening']) : 'Belum tersedia' }}</td>
                             <td></td>
                         </tr>
 
@@ -356,7 +337,7 @@
                             <td class="px-4 py-3 text-slate-700" colspan="3">Total periode</td>
                             <td class="whitespace-nowrap px-4 py-3 text-right text-emerald-600">+ {{ Fmt::rp($t['in']) }}</td>
                             <td class="whitespace-nowrap px-4 py-3 text-right text-red-600">− {{ Fmt::rp($t['out']) }}</td>
-                            <td class="whitespace-nowrap px-4 py-3 text-right text-base text-navy">{{ Fmt::rp($st['closing']) }}</td>
+                            <td class="whitespace-nowrap px-4 py-3 text-right text-base text-navy">{{ $balanceAvailable ? Fmt::rp($st['closing']) : 'Belum tersedia' }}</td>
                             <td></td>
                         </tr>
                     </tbody>
@@ -364,7 +345,6 @@
             </div>
         </x-owner.card>
 
-        {{-- Modal Edit Pembayaran Masuk --}}
         <div
             x-show="editPayModal"
             x-cloak

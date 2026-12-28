@@ -3,7 +3,7 @@
 $groups = [
     'Kamar & Penghuni' => ['rooms' => 'Kamar & Lantai', 'tenants' => 'Penghuni', 'deposits' => 'Deposit dan Pengembalian'],
     'Pendaftaran' => ['applications' => 'Pengajuan Sewa', 'waitlist' => 'Daftar Tunggu'],
-    'Keuangan' => ['billing' => 'Tagihan & Pembayaran', 'finance' => 'Buku Kas', 'reports' => 'Laporan & Excel'],
+    'Keuangan' => ['billing' => 'Tagihan & Pembayaran', 'finance' => 'Cashflow', 'reports' => 'Laporan & Excel'],
     'Operasional' => ['maintenance' => 'Pemeliharaan', 'inventory' => 'Persediaan Barang'],
     'Lainnya' => ['documents' => 'Dokumen & Kuitansi', 'whatsapp' => 'Pengiriman WhatsApp', 'settings' => 'Pengaturan'],
 ];

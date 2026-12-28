@@ -106,7 +106,7 @@ class InventoryController extends Controller
             return $item;
         });
 
-        return $this->done($buy ? 'Barang ditambahkan dan pembelian masuk Buku Kas.' : 'Barang ditambahkan.', $item);
+        return $this->done($buy ? 'Barang ditambahkan dan pembelian masuk Cashflow.' : 'Barang ditambahkan.', $item);
     }
 
     public function show(InventoryItem $item)
@@ -146,7 +146,7 @@ class InventoryController extends Controller
             $item->delete(); // FK clears the item link; movement snapshots and expense links stay intact.
         });
 
-        return $this->done('Barang dihapus. Riwayat dan Buku Kas tetap tersimpan.');
+        return $this->done('Barang dihapus. Riwayat dan Cashflow tetap tersimpan.');
     }
 
     public function restore(InventoryItem $item)
@@ -179,7 +179,7 @@ class InventoryController extends Controller
             return back()->withInput()->withErrors(['qty' => $e->getMessage()]);
         }
 
-        return $this->done('Stok bertambah'.($r->boolean('as_expense') ? ' dan pembelian dicatat di Buku Kas.' : '.'), $item);
+        return $this->done('Stok bertambah'.($r->boolean('as_expense') ? ' dan pembelian dicatat di Cashflow.' : '.'), $item);
     }
 
     public function stockOut(Request $r, InventoryItem $item, Stock $stock)

@@ -4,6 +4,8 @@ namespace Tests\Feature;
 
 use App\Actions\RecordPayment;
 use App\Models\Expense;
+use App\Models\Checkout;
+use App\Models\DepositSettlement;
 use App\Models\Floor;
 use App\Models\Invoice;
 use App\Models\Payment;
@@ -192,10 +194,10 @@ class FinanceTest extends TestCase
         Expense::create(['property_id' => $p->id, 'spent_on' => '2026-11-06', 'category' => 'Kebersihan', 'amount' => 300000, 'method' => 'cash', 'description' => 'Kebersihan']);
         $this->actingAs($owner);
 
-        $this->get(route('owner.reports', ['bulan' => '2026-11']))->assertOk()->assertSee('Hasil operasional')->assertSee('Rp 1.200.000')->assertSee('Rp 1.700.000'); // operating (1,5jt sewa - 0,3jt pengeluaran), closing (2,0jt masuk - 0,3jt keluar)
-        $this->get(route('owner.reports.print', ['bulan' => '2026-11']))->assertOk()->assertSee('Laporan Keuangan');
+        $this->get(route('owner.reports', ['bulan' => '2026-11']))->assertOk()->assertSee('Ringkasan Cashflow')->assertSee('Rp 2.000.000')->assertSee('Rp 1.700.000');
+        $this->get(route('owner.reports.print', ['bulan' => '2026-11']))->assertOk()->assertSee('Laporan Cashflow');
         $pdf = $this->get(route('owner.reports.print', ['bulan' => '2026-11', 'unduh' => 1]))
-            ->assertOk()->assertDownload('Laporan-Keuangan-2026-11.pdf');
+            ->assertOk()->assertDownload('Laporan-Cashflow-2026-11-01_sampai_2026-11-30.pdf');
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
 
 
@@ -204,11 +206,13 @@ class FinanceTest extends TestCase
         $zip = new ZipArchive();
         $this->assertTrue($zip->open($res->baseResponse->getFile()->getPathname()));
         $summary = $zip->getFromName('xl/worksheets/sheet1.xml');
-        $ledger = $zip->getFromName('xl/worksheets/sheet2.xml');
-        $this->assertStringContainsString('Pendapatan sewa', $summary);
-        $this->assertStringContainsString('<v>1200000</v>', $summary);   // operating result is a real number Excel can sum
-        $this->assertStringContainsString('Sewa — Alma Rikhafinata', $ledger);
-        $this->assertStringContainsString('<v>300000</v>', $ledger);
+        $this->assertFalse($zip->getFromName('xl/worksheets/sheet2.xml'));
+        $this->assertStringContainsString('Total uang masuk (sewa + deposit)', $summary);
+        $this->assertStringContainsString('<c r="B6" s="3"><v>2000000</v></c>', $summary);
+        $this->assertStringContainsString('<c r="B7" s="3"><v>300000</v></c>', $summary);
+        $this->assertStringContainsString('<c r="B8" s="3"><v>1700000</v></c>', $summary);
+        $this->assertStringNotContainsString('Alma Rikhafinata', $summary);
+        $zip->close();
     }
 
     public function test_documents_page_lists_receipts_and_searches(): void
@@ -247,11 +251,103 @@ class FinanceTest extends TestCase
         Expense::create(['property_id' => $p->id, 'spent_on' => '2026-11-06', 'category' => 'Kebersihan', 'amount' => 300000, 'method' => 'cash', 'description' => 'Sapu dan pel']);
         $this->actingAs($owner);
 
-        $this->get(route('owner.finance', ['tahun' => 2026]))->assertOk()->assertSee('Tahun 2026');
-        $this->get(route('owner.finance', ['bulan' => '2026-13']))->assertOk()->assertSee('November 2026'); // invalid month falls back to this month
+        $this->get(route('owner.finance', ['tahun' => 2026]))->assertOk()->assertSee('01/01/2026 – 31/12/2026');
+        $this->get(route('owner.finance', ['bulan' => '2026-13']))->assertOk()->assertSee('01/11/2026 – 20/11/2026'); // invalid legacy month falls back to this month through today
         $this->get(route('owner.finance', ['tab' => 'keluar']))->assertSee('Sapu dan pel')->assertDontSee('Sewa — Alma');
         $this->get(route('owner.finance', ['tab' => 'masuk']))->assertSee('Sewa — Alma')->assertDontSee('Sapu dan pel');
         $this->get(route('owner.finance', ['q' => 'sapu']))->assertSee('Sapu dan pel')->assertDontSee('Sewa — Alma');
+    }
+
+    public function test_custom_range_across_years_uses_actual_cash_dates_and_one_summary_sheet(): void
+    {
+        Carbon::setTestNow(Carbon::parse('2027-01-20 10:00:00', 'Asia/Jakarta'));
+        [$p, $owner, $r] = $this->world();
+
+        $this->pay($this->inv($r, '2026-11-05'), '2026-12-28', $owner);
+        $this->pay($this->inv($r, '2026-12-05', 1500000, 500000, 'first'), '2026-12-29', $owner);
+        $this->pay($this->inv($r, '2027-01-05', 1500000), '2027-01-03', $owner);
+        $this->pay($this->inv($r, '2027-02-05', 1500000), '2027-01-04', $owner);
+
+        foreach ([
+            ['2026-12-28', 'Internet', 100000, 'Di luar sebelum', null],
+            ['2026-12-29', 'Perlengkapan', 45000, 'Lampu', null],
+            ['2027-01-01', 'Perlengkapan', 55000, 'Kran', null],
+            ['2027-01-03', 'Kebersihan', 200000, 'Bersih', null],
+            ['2027-01-03', 'Perlengkapan', 999999, 'Batal', now()],
+            ['2027-01-04', 'Lainnya', 900000, 'Di luar sesudah', null],
+        ] as [$date, $category, $amount, $desc, $voided]) {
+            Expense::create(['property_id' => $p->id, 'spent_on' => $date, 'category' => $category, 'amount' => $amount,
+                'method' => 'cash', 'description' => $desc, 'voided_at' => $voided]);
+        }
+        $checkout = Checkout::create(['property_id' => $p->id, 'rental_id' => $r->id, 'planned_end' => '2027-01-03', 'status' => 'done']);
+        DepositSettlement::create(['property_id' => $p->id, 'rental_id' => $r->id, 'checkout_id' => $checkout->id,
+            'deposit_amount' => 500000, 'deducted' => 50000, 'refund' => 450000, 'method' => 'cash',
+            'settled_on' => '2027-01-03', 'token' => str_repeat('a', 40)]);
+
+        $q = ['dari' => '2026-12-29', 'sampai' => '2027-01-03'];
+        $this->actingAs($owner);
+        $this->get(route('owner.finance', $q))->assertOk()
+            ->assertSee('29/12/2026 – 03/01/2027')->assertSee('Rp 3.500.000')
+            ->assertSee('Rp 750.000')->assertSee('Rp 4.150.000')
+            ->assertSee('name="dari" value="2026-12-29"', false)
+            ->assertSee('name="sampai" value="2027-01-03"', false)
+            ->assertDontSee('Di luar sebelum')->assertDontSee('Di luar sesudah');
+        $this->get(route('owner.finance', $q + ['tab' => 'keluar', 'q' => 'Kran']))
+            ->assertOk()->assertSee('Kran')->assertDontSee('Sewa — Alma')
+            ->assertSee('dari=2026-12-29&amp;sampai=2027-01-03', false);
+        $this->get(route('owner.reports', $q))->assertOk()->assertSee('Logistik / perlengkapan')
+            ->assertSee('Rp 100.000')->assertSee('Rp 450.000')->assertSee('Rp 4.150.000')
+            ->assertSee('dari=2026-12-29&amp;sampai=2027-01-03', false);
+        $this->get(route('owner.reports.print', $q))->assertOk()->assertSee('29/12/2026 – 03/01/2027');
+
+        $response = $this->get(route('owner.reports.excel', $q))
+            ->assertOk()->assertDownload('Cashflow-2026-12-29_sampai_2027-01-03.xlsx');
+        $zip = new ZipArchive();
+        $path = $response->baseResponse->getFile()->getPathname();
+        $this->assertTrue($zip->open($path) === true);
+        $summary = $zip->getFromName('xl/worksheets/sheet1.xml');
+        $this->assertFalse($zip->getFromName('xl/worksheets/sheet2.xml'));
+        $this->assertStringContainsString('sheet name="Cashflow"', $zip->getFromName('xl/workbook.xml'));
+        foreach (['B5' => 1400000, 'B6' => 3500000, 'B7' => 750000, 'B8' => 4150000] as $cell => $amount) {
+            $this->assertStringContainsString('<c r="'.$cell.'" s="3"><v>'.$amount.'</v></c>', $summary);
+        }
+        foreach (['Logistik / perlengkapan', 'Pengembalian deposit', '<v>100000</v>', '<v>450000</v>'] as $value) {
+            $this->assertStringContainsString($value, $summary);
+        }
+        foreach (['Lampu', 'Kran', 'Alma Rikhafinata', 'Potongan deposit', '999999', '900000'] as $value) {
+            $this->assertStringNotContainsString($value, $summary);
+        }
+        $zip->close();
+        @unlink($path);
+    }
+
+    public function test_invalid_date_range_is_rejected_and_same_day_is_allowed(): void
+    {
+        [, $owner] = $this->world();
+        $this->actingAs($owner);
+        foreach ([
+            ['dari' => '2026-11-09', 'sampai' => '2026-11-01'],
+            ['dari' => '2026-02-30', 'sampai' => '2026-11-20'],
+            ['dari' => '2026-11-09'],
+        ] as $q) {
+            $this->get(route('owner.reports.excel', $q))->assertRedirect(route('owner.reports'))->assertSessionHasErrors();
+            $this->get(route('owner.finance', $q))->assertRedirect(route('owner.finance'))->assertSessionHasErrors();
+        }
+        $this->get(route('owner.reports', ['dari' => '2026-11-09', 'sampai' => '2026-11-09']))
+            ->assertOk()->assertSee('09/11/2026 – 09/11/2026');
+    }
+
+    public function test_ranges_before_the_recorded_opening_balance_are_explained(): void
+    {
+        [$p, $owner] = $this->world();
+        Settings::set($p->id, 'opening_balance', '2500000');
+        Settings::set($p->id, 'opening_date', '2026-11-10');
+        $this->actingAs($owner);
+        $q = ['dari' => '2026-11-01', 'sampai' => '2026-11-09'];
+        $this->get(route('owner.finance', $q))->assertOk()->assertSee('Saldo belum tersedia')->assertSee('Belum tersedia');
+        $this->get(route('owner.reports', $q))->assertOk()->assertSee('Saldo belum tersedia')->assertDontSee('Rp 2.500.000');
+        $this->get(route('owner.reports', ['dari' => '2026-11-01', 'sampai' => '2026-11-20']))
+            ->assertOk()->assertSee('Perhitungan dimulai dari saldo awal')->assertSee('Rp 2.500.000');
     }
 
     public function test_finance_is_isolated_per_property_and_locked_for_tenants(): void

@@ -7,6 +7,7 @@ use App\Models\Expense;
 use App\Models\Room;
 use App\Support\CurrentProperty;
 use App\Support\Finance\Ledger;
+use App\Support\Finance\CashflowSummary;
 use App\Support\Finance\Period;
 use App\Support\Settings;
 use Carbon\Carbon;
@@ -38,12 +39,13 @@ class FinanceController extends Controller
             ->when($q !== '', fn ($c) => $c->filter(fn ($x) => stripos($x['desc'] . ' ' . $x['category'] . ' ' . $x['ref'], $q) !== false))
             ->values();
 
+        $openingDate = Settings::get($pid, 'opening_date');
+
         return view('owner.finance', [
             'p' => $p, 'st' => $st, 'rows' => $rows, 'tab' => $tab, 'q' => $q, 'categories' => Expense::CATEGORIES,
             'rooms' => Room::orderBy('code')->get(['id', 'code']), 'rid' => (string) Str::uuid(),
-            'depositHeld' => Ledger::depositHeld($pid, $p['to']),
-            'opening' => ['balance' => (int) Settings::get($pid, 'opening_balance', 0), 'date' => Settings::get($pid, 'opening_date')],
-        ]);
+            'opening' => ['balance' => (int) Settings::get($pid, 'opening_balance', 0), 'date' => $openingDate],
+        ] + CashflowSummary::coverage($p, $openingDate));
     }
 
     public function storeExpense(Request $r)

@@ -68,7 +68,7 @@ class DemoSeederTest extends TestCase
             $this->get(route($route))->assertOk();
         }
         $this->get(route('owner.tenants', ['tab' => 'alumni']))->assertOk()->assertSee('Ahmad Fauzi');
-        $this->get(route('owner.finance'))->assertSee('Listrik & air')->assertSee('Saldo akhir kas');
+        $this->get(route('owner.finance'))->assertSee('Listrik & air')->assertSee('Saldo akhir');
         $this->get(route('owner.maintenance'))->assertSee('AC tidak dingin')->assertSee('Keran kamar mandi menetes');
         $this->get(route('owner.inventory'))->assertSee('Keran air')->assertSee('Stok habis');
         $this->get(route('owner.deposits', ['tab' => 'selesai']))->assertSee('Ahmad Fauzi')->assertSee('Rp 450.000');
