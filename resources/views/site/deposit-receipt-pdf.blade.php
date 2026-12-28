@@ -31,7 +31,8 @@
     <tr><td>Deposit diterima</td><td class="amount">{{ Fmt::rp($s->deposit_amount) }}</td></tr>
     @foreach ($damages as $damage)<tr><td>Kerusakan: {{ $damage->description }}</td><td class="amount">{{ Fmt::rp($damage->cost) }}</td></tr>@endforeach
     <tr><td>Total potongan deposit</td><td class="amount">-{{ Fmt::rp($s->deducted) }}</td></tr>
-    @if ($s->shortfall > 0)<tr><td colspan="2">Biaya kerusakan melebihi deposit sebesar {{ Fmt::rp($s->shortfall) }}; deposit digunakan seluruhnya.</td></tr>@endif
+    @if ($s->adjustment_note)<tr><td colspan="2">Penyesuaian: {{ $s->adjustment_note }}</td></tr>@endif
+    @if ($s->shortfall > 0)<tr><td colspan="2">Biaya kerusakan melebihi deposit sebesar {{ Fmt::rp($s->shortfall) }}; biaya di luar deposit dicatat terpisah.</td></tr>@endif
     <tr class="total"><td>DEPOSIT DIKEMBALIKAN</td><td class="amount">{{ Fmt::rp($s->refund) }}</td></tr>
 </table>
 <div class="signature">

@@ -37,7 +37,11 @@ class Checkout extends Model
     /** Settlement maths in one place: refund = deposit minus damage, never below zero. */
     public function calc(): array
     {
-        $deposit = (int) $this->rental->deposit_amount;
+        if ($this->status === 'done' && $this->settlement) {
+            $s = $this->settlement;
+            return ['deposit' => (int) $s->deposit_amount, 'damage' => (int) $this->damages->sum('cost'), 'deducted' => (int) $s->deducted, 'refund' => (int) $s->refund, 'shortfall' => (int) $s->shortfall];
+        }
+        $deposit = \App\Support\Finance\DepositBalance::received($this->rental);
         $damage = (int) $this->damages->sum('cost');
         if ($this->status === 'draft') {
             $pending = \App\Support\Finance\MaintenanceDeposit::pending($this->rental_id);

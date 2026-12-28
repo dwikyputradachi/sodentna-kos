@@ -88,7 +88,7 @@ class ApplicationFlowTest extends TestCase
         $this->assertSame('6281234567890', $app->phone);
         Storage::assertExists($app->id_doc_path);
         Storage::assertExists($app->signature_path);                                  // the drawn signature is kept privately
-        $this->assertCount(18, json_decode($app->rules_text, true));                  // the rules shown at that moment are kept as evidence
+        $this->assertCount(19, json_decode($app->rules_text, true));                  // the rules shown at that moment are kept as evidence
         $this->assertNotNull($app->consent_ip);
         $this->assertNotSame('3171000000000001', DB::table('rental_applications')->value('id_number')); // encrypted at rest
     }
@@ -109,14 +109,13 @@ class ApplicationFlowTest extends TestCase
         $this->post(route('site.apply.store'), $this->payload('daily', $single))->assertSessionHasErrors('room_id'); // no daily rental
     }
 
-    public function test_two_person_application_needs_second_name_and_acknowledgement(): void
+    public function test_two_person_application_needs_second_name_but_not_couples_acknowledgement(): void
     {
         Storage::fake();
         [, , , $room] = $this->base();
 
         $this->post(route('site.apply.store'), $this->payload('two', $room, ['name_2' => '']))->assertSessionHasErrors('name_2');
-        $this->post(route('site.apply.store'), $this->payload('two', $room, ['couple_ack' => null]))->assertSessionHasErrors('couple_ack');
-        $this->post(route('site.apply.store'), $this->payload('two', $room))->assertSessionHasNoErrors();
+        $this->post(route('site.apply.store'), $this->payload('two', $room, ['couple_ack' => null]))->assertSessionHasNoErrors();
 
         $app = RentalApplication::withoutGlobalScopes()->firstOrFail();
         $this->assertSame(2, $app->occupants);

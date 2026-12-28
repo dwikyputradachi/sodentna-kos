@@ -106,8 +106,8 @@
                                 </div>
 
                                 @if (($t['cap'] ?? 1) >= 2)
-                                    <span class="rounded-md bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800">
-                                        Bukan untuk pasutri
+                                    <span class="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">
+                                        Maks. 2 penghuni
                                     </span>
                                 @else
                                     <span class="rounded-md bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-600">

@@ -21,6 +21,7 @@
             <x-owner.header title="Penghuni" subtitle="Daftar penghuni aktif, reservasi kamar, dan riwayat alumni." />
 
             <div class="flex flex-wrap items-center gap-2">
+                <a href="{{ route('owner.tenants', ['tab'=>'riwayat']) }}" class="rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-semibold text-navy">Riwayat Bulanan</a>
                 @if ($tab === 'alumni')
                     <button
                         type="button"

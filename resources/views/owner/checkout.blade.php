@@ -15,21 +15,12 @@
             </a>
 
             <div class="mt-2">
-                <x-owner.header :title="'Keluar kamar & deposit'" :subtitle="$rental->tenant->name . ' · Kamar ' . $rental->room->code . ' · Deposit awal ' . Fmt::rp($calc['deposit'])">
+                <x-owner.header :title="'Deposit dan Pengembalian'" :subtitle="$rental->tenant->name . ' · Kamar ' . $rental->room->code . ' · Deposit awal ' . Fmt::rp($calc['deposit'])">
                     <x-owner.badge :label="$draft ? 'Proses Keluar' : 'Selesai'" />
                 </x-owner.header>
             </div>
         </div>
 
-        @if ($draft)
-            <nav aria-label="Langkah keluar kamar" class="grid grid-cols-2 gap-2 rounded-xl border border-slate-200 bg-white p-3 text-sm font-semibold text-brand-700 lg:grid-cols-4">
-                @foreach (['periksa' => 'Periksa kamar', 'kerusakan' => 'Cek kerusakan', 'hitung' => 'Cek deposit', 'selesai' => 'Selesaikan'] as $id => $step)
-                    <a href="#{{ $id }}" class="flex min-h-11 items-center gap-2 rounded-lg px-2 hover:bg-brand-50">
-                        <span class="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-brand-50">{{ $loop->iteration }}</span>{{ $step }}
-                    </a>
-                @endforeach
-            </nav>
-        @endif
         @if (session('ok'))
             <div class="flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
                 <svg class="h-4 w-4 shrink-0 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="m4.5 12.75 6 6 9-13.5"/></svg>
@@ -49,10 +40,12 @@
 
         <div class="grid gap-6 lg:grid-cols-12">
             {{-- KOLOM UTAMA (KIRI) --}}
-            <div class="space-y-6 lg:col-span-7">
+            <div class="order-2 space-y-4 lg:order-1 lg:col-span-7">
                 @if ($draft)
                     {{-- 1. PEMERIKSAAN KAMAR --}}
-                    <x-owner.card id="periksa" title="1. Pemeriksaan fisik kamar">
+                    <details class="rounded-xl border border-slate-200 bg-white" @if($c->inspection_date || $c->condition_notes || $c->photos) open @endif>
+                        <summary class="cursor-pointer px-5 py-4 font-semibold text-navy">Catatan pemeriksaan kamar (opsional)</summary>
+                        <div id="periksa">
                         <form method="POST" action="{{ route('owner.checkout.inspection', $c) }}" enctype="multipart/form-data" class="space-y-4 p-5 text-sm">
                             @csrf
                             @method('PUT')
@@ -89,10 +82,11 @@
                                 <button class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-navy transition hover:bg-slate-50">Simpan Pemeriksaan</button>
                             </div>
                         </form>
-                    </x-owner.card>
+                        </div>
+                    </details>
 
                     {{-- 2. KERUSAKAN YANG DIBEBANKAN --}}
-                    <x-owner.card id="kerusakan" title="2. Kerusakan yang dibebankan ke penghuni" note="Hanya kerusakan akibat kelalaian penghuni (bukan keausan pemakaian wajar).">
+                    <x-owner.card id="kerusakan" title="Potongan kerusakan" note="Hanya kerusakan akibat kelalaian penghuni (bukan keausan pemakaian wajar).">
                         <div class="divide-y divide-slate-100">
                             @foreach ($planned as $entry)
                                 <div class="flex justify-between gap-3 px-5 py-3 text-sm">
@@ -156,13 +150,7 @@
                     </x-owner.card>
 
                     {{-- 4. SELESAIKAN PROSES KELUAR --}}
-                    <x-owner.card id="selesai" title="4. Selesaikan proses keluar & buat kuitansi">
-                        @unless ($ended)
-                            <div class="mx-5 mt-4 space-y-2 rounded-lg bg-slate-50 p-4 text-sm">
-                                <p>Isi tanggal serah terima kunci meskipun berbeda dari tanggal jatuh tempo. Tagihan yang belum dibayar dan jatuh tempo setelah tanggal keluar akan dibatalkan.</p>
-                                <p>Periksa sisa sewa sesuai kesepakatan. Perhitungan deposit di sini hanya memotong biaya kerusakan.</p>
-                            </div>
-                        @endunless
+                    <x-owner.card id="selesai" title="Konfirmasi pengembalian">
                         @if ($arrears->isNotEmpty())
                             <div class="mx-5 mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-xs text-red-800">
                                 <div class="font-semibold">Perhatian: Ada tagihan sewa belum dibayar hingga tanggal keluar</div>
@@ -174,8 +162,10 @@
                             </div>
                         @endif
 
-                        <form method="POST" action="{{ route('owner.checkout.finalize', $c) }}" data-konfirmasi="Selesaikan proses untuk {{ $rental->tenant->name }}, kamar {{ $rental->room->code }}? Deposit dikembalikan {{ Fmt::rp($calc['refund']) }}. Setelah disimpan, penyelesaian ini tidak dapat diubah." onsubmit="return confirm(this.dataset.konfirmasi)" class="space-y-4 p-5 text-sm">
+                        <form method="POST" action="{{ route('owner.checkout.finalize', $c) }}" data-konfirmasi="Pastikan uang sudah benar-benar dikembalikan (jika ada) dan nominal serta tanggal sudah benar. Simpan pengembalian dan buat kuitansi?" onsubmit="return confirm(this.dataset.konfirmasi)" class="space-y-4 p-5 text-sm">
                             @csrf
+                            <input type="hidden" name="expected_deposit" value="{{ $calc['deposit'] }}">
+                            <input type="hidden" name="expected_damage" value="{{ $calc['damage'] }}">
                             <div class="grid gap-4 sm:grid-cols-2">
                                 @unless ($ended)
                                     <label class="block">
@@ -202,10 +192,11 @@
                                     <input type="date" name="settled_on" value="{{ old('settled_on', $today) }}" max="{{ $today }}" required class="{{ $in }}">
                                 </label>
 
-                                @if ($calc['refund'] > 0)
+                                @if ($calc['deposit'] > 0 || $legacyDeposit)
                                     <label class="block">
                                         <span class="{{ $lbl }}">Metode pengembalian</span>
                                         <select name="method" class="{{ $in }}">
+                                            <option value="">Pilih metode</option>
                                             <option value="cash">Tunai</option>
                                             <option value="transfer" @selected(old('method') === 'transfer')>Transfer Bank</option>
                                         </select>
@@ -213,6 +204,24 @@
                                 @endif
                             </div>
 
+                            <details class="rounded-lg border border-slate-200 p-3" @if(old('refund_amount') !== null || old('deposit_received') !== null) open @endif>
+                                <summary class="cursor-pointer font-semibold text-brand-700">Ubah nominal jika diperlukan</summary>
+                                <div class="mt-3 space-y-3">
+                                    @if ($legacyDeposit)
+                                        <label class="block"><span class="{{ $lbl }}">Deposit yang benar-benar diterima (Rp)</span>
+                                            <input type="number" name="deposit_received" min="0" max="1000000000" value="{{ old('deposit_received') }}" placeholder="{{ $calc['deposit'] }}" class="{{ $in }}">
+                                            <span class="text-xs text-slate-500">Khusus saldo awal penghuni yang dicatat manual. Kosongkan jika sudah benar.</span>
+                                        </label>
+                                    @endif
+                                    <label class="block"><span class="{{ $lbl }}">Nominal yang dikembalikan (Rp)</span>
+                                        <input type="number" name="refund_amount" min="0" max="1000000000" value="{{ old('refund_amount') }}" placeholder="Otomatis {{ Fmt::rp($calc['refund']) }}" class="{{ $in }}">
+                                        <span class="text-xs text-slate-500">Kosongkan untuk hitungan otomatis. Jika ingin mengurangi lagi, tambah rincian kerusakan di atas.</span>
+                                    </label>
+                                    <label class="block"><span class="{{ $lbl }}">Alasan penyesuaian (di kuitansi)</span>
+                                        <textarea name="adjustment_note" maxlength="500" rows="2" class="{{ $in }}">{{ old('adjustment_note') }}</textarea>
+                                    </label>
+                                </div>
+                            </details>
                             @if ($arrears->isNotEmpty())
                                 <label class="flex cursor-pointer items-start gap-2.5 rounded-lg border border-red-200/80 bg-red-50/40 p-3 text-xs text-red-900">
                                     <input type="checkbox" name="ack_arrears" value="1" class="mt-0.5 rounded border-red-300 text-red-600">
@@ -221,8 +230,8 @@
                             @endif
 
                             <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4">
-                                <strong class="text-base text-navy">Pengembalian {{ Fmt::rp($calc['refund']) }} untuk {{ $rental->tenant->name }}</strong>
-                                <button class="rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-2xs transition hover:bg-brand-700">Selesaikan &amp; Buat Kuitansi</button>
+                                <strong class="text-base text-navy">Perhitungan otomatis: {{ Fmt::rp($calc['refund']) }}</strong>
+                                <button class="rounded-lg bg-brand px-5 py-2.5 text-sm font-semibold text-white shadow-2xs transition hover:bg-brand-700">Konfirmasi &amp; Buat Kuitansi</button>
                             </div>
                         </form>
 
@@ -267,6 +276,7 @@
                                 </div>
                             @endif
 
+                            @if ($s->adjustment_note)<p class="text-sm text-slate-600">Penyesuaian: {{ $s->adjustment_note }}</p>@endif
                             <div class="flex flex-wrap gap-2.5 pt-1">
                                 <a href="{{ route('receipt.deposit.pdf', $s->token) }}" class="rounded-lg bg-brand-700 px-4 py-2 text-xs font-semibold text-white">Unduh Kuitansi PDF</a>
                                 <a href="{{ route('owner.checkout.pdf', $c) }}" class="rounded-lg border border-slate-300 px-4 py-2 text-xs font-semibold text-brand-700">Unduh Dokumen Keluar PDF</a>
@@ -286,12 +296,12 @@
             </div>
 
             {{-- KOLOM KANAN (STICKY): 3. RINGKASAN PERHITUNGAN DEPOSIT --}}
-            <div class="lg:col-span-5">
+            <div class="order-1 lg:order-2 lg:col-span-5">
                 <div class="lg:sticky lg:top-24">
-                    <x-owner.card id="hitung" :title="($draft ? '3. ' : '') . 'Perhitungan deposit'">
+                    <x-owner.card id="hitung" title="Perhitungan deposit">
                         <dl class="space-y-3 p-5 text-sm">
                             <div class="flex items-center justify-between">
-                                <dt class="text-slate-500">Deposit awal diterima</dt>
+                                <dt class="text-slate-500">Deposit tercatat diterima</dt>
                                 <dd class="font-semibold text-navy tabular-nums">{{ Fmt::rp($calc['deposit']) }}</dd>
                             </div>
                             <div class="flex items-center justify-between">
@@ -304,14 +314,14 @@
                             </div>
 
                             <div class="mt-2 flex items-center justify-between rounded-xl bg-brand-50/80 px-4 py-3.5 text-base font-bold text-navy">
-                                <dt>Deposit dikembalikan</dt>
+                                <dt>{{ $draft ? 'Perkiraan pengembalian' : 'Deposit dikembalikan' }}</dt>
                                 <dd class="text-lg text-brand-700 tabular-nums">{{ Fmt::rp($calc['refund']) }}</dd>
                             </div>
 
                             @if ($calc['shortfall'] > 0)
                                 <div class="rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs leading-relaxed text-amber-900">
                                     <span class="font-semibold">Kerusakan melebihi deposit sebesar {{ Fmt::rp($calc['shortfall']) }}.</span>
-                                    Deposit digunakan seluruhnya; nilai kekurangan ini dicatat terpisah dan tidak ditagihkan otomatis ke sistem.
+                                    Biaya di luar deposit tidak ditagihkan otomatis.
                                 </div>
                             @endif
                         </dl>

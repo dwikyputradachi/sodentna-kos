@@ -179,12 +179,11 @@ class TransferProofTest extends TestCase
         Http::assertSentCount(1);
     }
 
-    public function test_owner_digest_skips_waitlist_groups_new_items_and_observes_cooldown(): void
+    public function test_owner_digest_groups_new_items_and_observes_cooldown(): void
     {
         Http::fake();
         $digest = app(OwnerDigest::class);
         $bot = app(BotSender::class);
-        WaitingListEntry::create(['code' => 'UJI', 'name' => 'Tamu', 'phone' => '62811110000', 'desired_start' => '2027-01-01']);
         $this->assertNull($digest->run($bot));
         $this->assertDatabaseCount('owner_alerts', 0);
         RentalApplication::create([
@@ -203,6 +202,41 @@ class TransferProofTest extends TestCase
         $this->assertTrue($digest->run($bot));
         $this->assertNull($digest->run($bot));
         Http::assertSentCount(2);
+    }
+
+    public function test_waitlist_digest_prioritizes_oldest_and_repeats_only_unresolved_after_two_days(): void
+    {
+        Http::fake();
+        $a = WaitingListEntry::create(['code'=>'DT-1','name'=>'Pertama','phone'=>'62811110000','desired_start'=>'2027-01-01','status'=>'waiting']);
+        $b = WaitingListEntry::create(['code'=>'DT-2','name'=>'Kedua','phone'=>'62811110001','desired_start'=>'2027-01-01','status'=>'offered']);
+        $digest = app(OwnerDigest::class);
+        $bot = app(BotSender::class);
+        $this->assertTrue($digest->run($bot));
+        Http::assertSent(fn ($r) => str_contains($r['pesan'], '1. Pertama') && str_contains($r['pesan'], '2. Kedua'));
+        $this->travel(1)->days();
+        $this->assertNull($digest->run($bot));
+        $a->update(['status'=>'converted']);
+        $this->travel(1)->days();
+        $this->assertTrue($digest->run($bot));
+        Http::assertSent(fn ($r) => str_contains($r['pesan'], '1. Kedua') && ! str_contains($r['pesan'], 'Pertama'));
+        $b->update(['status'=>'cancelled']);
+        $this->travel(2)->days();
+        $this->assertNull($digest->run($bot));
+        Http::assertSentCount(2);
+    }
+
+    public function test_waitlist_digest_length_is_bounded_and_failure_does_not_loop(): void
+    {
+        Http::fake(['*' => Http::response('limit', 429)]);
+        for ($i = 1; $i <= 25; $i++) {
+            WaitingListEntry::create(['code'=>'DT-'.$i,'name'=>str_repeat('Nama ', 15).$i,'phone'=>'62811110000','desired_start'=>'2027-01-01','status'=>'waiting']);
+        }
+        $digest = app(OwnerDigest::class);
+        $this->assertFalse($digest->run(app(BotSender::class)));
+        Http::assertSent(fn ($r) => mb_strlen($r['pesan']) <= 300 && str_contains($r['pesan'], 'lainnya'));
+        $this->travel(2)->hours();
+        $this->assertNull($digest->run(app(BotSender::class)));
+        Http::assertSentCount(1);
     }
 
     public function test_owner_digest_waits_for_global_guard_without_losing_alerts(): void

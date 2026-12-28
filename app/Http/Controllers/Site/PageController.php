@@ -21,7 +21,7 @@ class PageController extends Controller
             'price' => $two ? Fmt::rp($t->rate_one) . ' – ' . Fmt::rp($t->rate_two) : Fmt::rp($t->rate_one),
             'daily' => $t->allows_daily ? (int) $t->daily_rate : null, 'deposit' => (int) $t->deposit_amount,
             'note' => $two ? 'Untuk 1–2 orang: 1 orang ' . Fmt::rp($t->rate_one) . ', 2 orang ' . Fmt::rp($t->rate_two) . ' per bulan.' : 'Satu penghuni per kamar.',
-            'rule' => $t->capacity >= 2 ? 'Tidak diperuntukkan bagi pasangan suami istri.' : ($t->allows_daily ? 'Sewa harian maksimal satu orang per kamar.' : 'Satu penghuni per kamar.'),
+            'rule' => $t->capacity >= 2 ? 'Maksimal 2 penghuni per kamar.' : ($t->allows_daily ? 'Sewa harian maksimal satu orang per kamar.' : 'Satu penghuni per kamar.'),
         ];
     }
 

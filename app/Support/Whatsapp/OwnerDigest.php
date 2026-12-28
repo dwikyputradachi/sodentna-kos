@@ -6,6 +6,8 @@ use App\Models\MessageLog;
 use App\Models\Property;
 use App\Models\RentalApplication;
 use App\Models\TransferProof;
+use App\Models\WaitingListEntry;
+use Illuminate\Support\Str;
 use App\Support\Owner\Billing;
 use App\Support\Settings;
 use Illuminate\Database\Eloquent\Model;
@@ -62,6 +64,43 @@ class OwnerDigest
         }
     }
 
+    /** The current unresolved queue, oldest first. Failed or uncertain sends are not retried
+     * immediately; the next 48-hour reminder is a new summary of the then-current queue. */
+    private function waitingSummary(int $pid): ?string
+    {
+        $query = WaitingListEntry::withoutGlobalScopes()->where('property_id', $pid)
+            ->whereIn('status', ['waiting', 'offered']);
+        $total = (clone $query)->count();
+        if ($total === 0) {
+            return null;
+        }
+        $last = MessageLog::withoutGlobalScopes()->where('property_id', $pid)
+            ->where('kind', 'waitlist_digest')->whereIn('status', ['sending', 'sent', 'failed', 'uncertain'])
+            ->latest('id')->first();
+        if ($last && $last->created_at->gt(now()->subDays(2))
+            && (clone $query)->where('created_at', '<=', $last->created_at)->exists()) {
+            return null;
+        }
+
+        $prefix = "Pengelola, daftar tunggu: {$total} belum selesai.\n";
+        $link = "\n".route('owner.waitlist');
+        $lines = [];
+        foreach ((clone $query)->orderBy('created_at')->orderBy('id')->limit(20)->get() as $entry) {
+            $name = Str::limit(trim(preg_replace('/[\x00-\x1F\x7F*_~`]+/u', ' ', $entry->name)), 35);
+            $line = (count($lines) + 1).'. '.$name.' ('.$entry->occupants.' org)';
+            $candidate = [...$lines, $line];
+            $remaining = $total - count($candidate);
+            $body = $prefix.implode("\n", $candidate).($remaining ? "\n+ {$remaining} lainnya" : '').$link;
+            if (strlen(mb_convert_encoding($body, 'UTF-16LE', 'UTF-8')) / 2 > 300) {
+                break;
+            }
+            $lines = $candidate;
+        }
+        $remaining = $total - count($lines);
+
+        return $prefix.implode("\n", $lines).($remaining ? "\n+ {$remaining} lainnya" : '').$link;
+    }
+
     public function run(BotSender $sender): ?bool
     {
         $pid = (int) config('sodentna.property_id');
@@ -77,13 +116,13 @@ class OwnerDigest
             }
             $alerts = DB::table('owner_alerts')->where('property_id', $pid);
             $gap = max(10, (int) config('sodentna.interval', 10));
-            if ((clone $alerts)->where('claimed_at', '>', now()->subMinutes($gap))->exists()) {
+            $recent = MessageLog::withoutGlobalScopes()->where('property_id', $pid)
+                ->whereIn('kind', ['owner_digest', 'waitlist_digest']);
+            if ((clone $alerts)->where('claimed_at', '>', now()->subMinutes($gap))->exists()
+                || (clone $recent)->where('created_at', '>', now()->subMinutes($gap))->exists()) {
                 return null;
             }
             $batch = (clone $alerts)->where('status', 'queued')->orderBy('id')->limit(500)->lockForUpdate()->get();
-            if ($batch->isEmpty()) {
-                return null;
-            }
             $lines = [];
             $ids = [];
             foreach (self::SOURCES as $kind => [$class, $status, $label, $route, $params]) {
@@ -100,12 +139,20 @@ class OwnerDigest
                 $lines[] = $active->count().' '.$label.' baru'.PHP_EOL.route($route, $params);
             }
             (clone $alerts)->whereIn('id', $batch->pluck('id')->diff($ids))->update(['status' => 'skipped', 'updated_at' => now()]);
+            // Existing payment and application notifications take precedence; a waiting list
+            // summary is sent at the next eligible run, not as a second HTTP request.
+            $kind = 'owner_digest';
             if (! $ids) {
-                return null;
+                $body = $this->waitingSummary($pid);
+                if ($body === null) {
+                    return null;
+                }
+                $kind = 'waitlist_digest';
+            } else {
+                $body = "Pengelola, ada yang perlu diperiksa di Kos Sodentna.\n\n".implode("\n\n", $lines);
             }
-            $body = "Pengelola, ada yang perlu diperiksa di Kos Sodentna.\n\n".implode("\n\n", $lines);
             (clone $alerts)->whereIn('id', $ids)->update(['status' => 'sending', 'claimed_at' => now(), 'updated_at' => now()]);
-            $log = MessageLog::withoutGlobalScopes()->create(['property_id' => $pid, 'kind' => 'owner_digest',
+            $log = MessageLog::withoutGlobalScopes()->create(['property_id' => $pid, 'kind' => $kind,
                 'channel' => 'whatsapp_bot', 'status' => 'sending', 'to_phone' => $phone, 'body' => $body]);
 
             return [$ids, $log];

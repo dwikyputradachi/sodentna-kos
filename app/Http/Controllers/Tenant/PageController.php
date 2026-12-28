@@ -83,11 +83,12 @@ class PageController extends Controller
         $t = $this->tenant();
         $acked = $t ? RentalApplication::where('tenant_id', $t->id)->latest('id')->value('consented_at') : null;
 
-        // Show the rules exactly as the tenant agreed to them when applying (falls back to the current rules).
+        // Show current rules; signed snapshots are retained on the original registration form.
         $snapshot = $t ? RentalApplication::where('tenant_id', $t->id)->latest('id')->value('rules_text') : null;
-        $rules = $snapshot ? (json_decode($snapshot, true) ?: DemoTenant::rules()) : DemoTenant::rules();
+        $rules = DemoTenant::rules();
+        $sameRules = $snapshot && json_decode($snapshot, true) === $rules;
 
-        return view('tenant.rules', ['rules' => $rules, 'acked' => $acked ? \Illuminate\Support\Carbon::parse($acked) : null]);
+        return view('tenant.rules', ['rules' => $rules, 'acked' => $sameRules && $acked ? \Illuminate\Support\Carbon::parse($acked) : null]);
     }
 
     public function updateProfile(Request $r)

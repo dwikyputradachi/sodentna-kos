@@ -223,28 +223,22 @@ class Ledger
     public static function depositHeld(int $pid, Carbon $upTo): int
     {
         $d = $upTo->toDateString();
-        $rentals = Rental::withoutGlobalScopes()->where('property_id', $pid)->where('deposit_amount', '>', 0)->get();
+        $rentals = Rental::withoutGlobalScopes()->where('property_id', $pid)->get();
         if ($rentals->isEmpty()) {
             return 0;
         }
 
-        $received = Payment::withoutGlobalScopes()->whereNull('voided_at')->where('deposit_amount', '>', 0)->whereIn('rental_id', $rentals->pluck('id'))->get()
-            ->groupBy('rental_id')->map(fn ($g) => $g->min('paid_on'));
         $settled = DepositSettlement::withoutGlobalScopes()->where('property_id', $pid)->get()->keyBy('rental_id');
 
+        $balances = DepositBalance::forRentals($rentals, $d);
         $sum = 0;
         foreach ($rentals as $r) {
-            $on = $received[$r->id] ?? (in_array($r->status, ['active', 'pending_checkout', 'ended'], true) ? $r->start_date : null);
-            if (! $on || $on->toDateString() > $d) {
-                continue;
-            }
-
             $s = $settled[$r->id] ?? null;
             if ($s && $s->settled_on->toDateString() <= $d) {
                 continue;
             }
 
-            $sum += (int) $r->deposit_amount;
+            $sum += $balances[$r->id];
         }
 
         return $sum;

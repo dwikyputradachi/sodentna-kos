@@ -53,13 +53,12 @@ class ApplicationController extends Controller
             $sel = collect($plans)->first(fn ($x) => $x['available'])['key'] ?? 'one';
         }
 
-        // The rules as printed on the owner's form: 1 person = 18 rules, 2 persons = 19 (couples rule follows the owner's switch).
-        $forbid = $p ? Settings::bool($p->id, 'couples_forbidden', true) : true;
+        // All plans use the new 19 rules.
         $dep = fn ($pl) => Terbilang::money((int) ($pl['deposit'] ?? $plans['one']['deposit'] ?? 0));
-        $rulesByPlan = ['one' => Rules::forOccupants(1, $dep($plans['one']), $forbid), 'two' => Rules::forOccupants(2, $dep($plans['two']), $forbid), 'daily' => Rules::forOccupants(1, $dep($plans['daily']), $forbid)];
+        $rulesByPlan = ['one' => Rules::forOccupants(1, $dep($plans['one'])), 'two' => Rules::forOccupants(2, $dep($plans['two'])), 'daily' => Rules::forOccupants(1, $dep($plans['daily']))];
 
         return view('site.apply', [
-            'rulesByPlan' => $rulesByPlan, 'pledge' => Rules::PLEDGE, 'couples' => $forbid, 'emergency' => $p ? Settings::get($p->id, 'emergency_phone', '081364449270') : '081364449270',
+            'rulesByPlan' => $rulesByPlan, 'pledge' => Rules::PLEDGE, 'emergency' => $p ? Settings::get($p->id, 'emergency_phone', '081364449270') : '081364449270',
             'plans' => $plans, 'sel' => $sel, 'floors' => $floors, 'rooms' => $rooms, 'selRoom' => $selRoom,
             'any' => $rooms->contains('available', true),
         ]);
@@ -99,7 +98,6 @@ class ApplicationController extends Controller
             'consent' => ['accepted'],
             'signature' => ['required', 'string'],
         ];
-        $forbid = Settings::bool($p->id, 'couples_forbidden', true);
 
         if ($monthly) {
             $rules += [
@@ -119,7 +117,6 @@ class ApplicationController extends Controller
             $rules += [
                 'name_2' => ['required', 'string', 'max:100'],
                 'id_doc_2' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:5120'],
-                ...($forbid ? ['couple_ack' => ['accepted']] : []),
             ];
         }
 
@@ -155,7 +152,6 @@ class ApplicationController extends Controller
             'id_doc_2.mimes' => 'File KTP penghuni ke-2 harus berformat JPG, JPEG, PNG, atau PDF.',
             'id_doc_2.max' => 'Ukuran file KTP penghuni ke-2 maksimal 5 MB.',
             'consent.accepted' => 'Anda harus mencentang persetujuan tata tertib kos terlebih dahulu.',
-            'couple_ack.accepted' => 'Anda harus mencentang pernyataan bukan pasangan suami-istri / non-muhrim untuk kamar 2 orang.',
             'signature.required' => 'Tanda tangan digital belum diisi. Silakan tanda tangan pada kotak yang disediakan.',
         ];
 
@@ -180,7 +176,7 @@ class ApplicationController extends Controller
         if (! $bin || ! str_starts_with($bin, "\x89PNG") || ! @getimagesizefromstring($bin)) {
             return back()->withInput()->withErrors(['signature' => 'Tanda tangan tidak valid. Silakan tanda tangani ulang.']);
         }
-        $rules = Rules::forOccupants($pl['occupants'], Terbilang::money((int) $t->deposit_amount), $forbid);
+        $rules = Rules::forOccupants($pl['occupants'], Terbilang::money((int) $t->deposit_amount));
 
         $phoneN = Billing::phone($d['phone']);
 

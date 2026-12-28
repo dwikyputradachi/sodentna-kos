@@ -1,7 +1,7 @@
 @php use App\Support\Owner\Fmt; @endphp
 @if ($i->pendingProof)
     <div class="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
-        <strong>Bukti sudah diterima.</strong> Bu Hesty akan memeriksa dana masuk. Tidak perlu transfer lagi.
+        <strong>Bukti sudah diterima.</strong> Pengelola akan memeriksa dana masuk. Tidak perlu transfer lagi.
         <a class="mt-2 block font-semibold underline" target="_blank" rel="noopener" href="{{ route('transfer.show', $i->pendingProof) }}">Lihat bukti transfer</a>
     </div>
 @elseif ($i->rental?->status === 'ended')
@@ -10,7 +10,7 @@
     @if ($i->latestProof?->status === 'rejected')
         <div class="mt-3 rounded-lg bg-amber-50 p-3 text-sm text-amber-950">
             <strong>Kirim ulang bukti.</strong> {{ $i->latestProof->reason }}
-            <p>Jika uang sudah terpotong, jangan transfer lagi. Periksa bukti atau temui Bu Hesty.</p>
+            <p>Jika uang sudah terpotong, jangan transfer lagi. Periksa bukti atau temui Pengelola.</p>
         </div>
     @endif
     <details class="mt-3 border-t border-slate-100 pt-3" data-payment>
@@ -25,7 +25,7 @@
                 @endforeach
             </div>
         </fieldset>
-        <p data-cash hidden class="mt-3 rounded-lg bg-slate-50 p-3">Serahkan uang langsung kepada Bu Hesty dan sebutkan nomor kamar. Bu Hesty akan mencatat pembayaran. Kuitansi muncul di sini setelah lunas.</p>
+        <p data-cash hidden class="mt-3 rounded-lg bg-slate-50 p-3">Serahkan uang langsung kepada Pengelola dan sebutkan nomor kamar. Pengelola akan mencatat pembayaran. Kuitansi muncul di sini setelah lunas.</p>
         <div data-transfer hidden class="mt-3">
             @php $account = \App\Models\PaymentAccount::current($i->property_id); @endphp
             @if ($account)
@@ -51,13 +51,13 @@
                     <p data-error role="alert" class="text-red-700"></p>
                     <div data-preview hidden>
                         <img alt="Pratinjau bukti transfer" class="mx-auto max-h-72 max-w-full rounded-lg border object-contain">
-                        <p class="my-3 rounded-lg bg-brand-50 p-3 text-sm text-navy">Bu Hesty, saya sudah transfer {{ Fmt::rp($i->total_amount) }} untuk tagihan {{ $i->number }}, {{ $i->periodLabel() }}. Mohon diperiksa.</p>
-                        <button disabled type="submit" class="w-full rounded-lg bg-brand-700 p-3 font-semibold text-white disabled:opacity-60">Kirim konfirmasi ke Bu Hesty</button>
+                        <p class="my-3 rounded-lg bg-brand-50 p-3 text-sm text-navy">Pengelola, saya sudah transfer {{ Fmt::rp($i->total_amount) }} untuk tagihan {{ $i->number }}, {{ $i->periodLabel() }}. Mohon diperiksa.</p>
+                        <button disabled type="submit" class="w-full rounded-lg bg-brand-700 p-3 font-semibold text-white disabled:opacity-60">Kirim konfirmasi ke Pengelola</button>
                         <p class="mt-2 text-xs text-slate-600">Dikirim melalui website. Status menjadi lunas setelah dana diperiksa.</p>
                     </div>
                 </form>
             @else
-                <p class="rounded-lg bg-amber-50 p-3">Rekening belum tersedia. Jangan transfer dulu. Hubungi Bu Hesty untuk memastikan rekening tujuan.</p>
+                <p class="rounded-lg bg-amber-50 p-3">Rekening belum tersedia. Jangan transfer dulu. Hubungi Pengelola untuk memastikan rekening tujuan.</p>
             @endif
         </div>
     </details>

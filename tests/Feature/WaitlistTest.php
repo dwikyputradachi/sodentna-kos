@@ -42,10 +42,10 @@ class WaitlistTest extends TestCase
         $this->assertDatabaseCount('waiting_list_entries', 1);
     }
 
-    public function test_two_occupants_need_acknowledgement_and_respect_capacity(): void
+    public function test_two_occupants_can_apply_without_acknowledgement_and_respect_capacity(): void
     {
         [, $t] = $this->setupProperty(2);
-        $this->post(route('site.waitlist.store'), $this->payload(['occupants' => 2, 'room_type_id' => $t->id]))->assertSessionHasErrors('couple_ack');
+        $this->post(route('site.waitlist.store'), $this->payload(['occupants' => 2, 'room_type_id' => $t->id]))->assertSessionHasNoErrors();
 
         [, $single] = [null, RoomType::create(['property_id' => Property::first()->id, 'name' => 'Single', 'capacity' => 1, 'rate_one' => 1500000])];
         $this->post(route('site.waitlist.store'), $this->payload(['occupants' => 2, 'couple_ack' => 1, 'room_type_id' => $single->id]))->assertSessionHasErrors('occupants');

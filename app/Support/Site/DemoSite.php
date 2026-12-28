@@ -22,7 +22,7 @@ class DemoSite
             ],
             'double' => [
                 'name' => 'Kamar Double', 'size' => '3 × 4 m', 'cap' => 2, 'monthly' => 2000000, 'daily' => null, 'deposit' => 500000,
-                'note' => 'Untuk dua penghuni. Hanya sewa bulanan.', 'rule' => 'Tidak diperuntukkan bagi pasangan suami istri.',
+                'note' => 'Untuk dua penghuni. Hanya sewa bulanan.', 'rule' => 'Maksimal 2 penghuni per kamar.',
             ],
         ];
     }

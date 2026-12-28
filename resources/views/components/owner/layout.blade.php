@@ -1,7 +1,7 @@
 @props(['title' => 'Dashboard', 'active' => 'dashboard'])
 @php
 $groups = [
-    'Kamar & Penghuni' => ['rooms' => 'Kamar & Lantai', 'tenants' => 'Penghuni', 'deposits' => 'Deposit & Keluar'],
+    'Kamar & Penghuni' => ['rooms' => 'Kamar & Lantai', 'tenants' => 'Penghuni', 'deposits' => 'Deposit dan Pengembalian'],
     'Pendaftaran' => ['applications' => 'Pengajuan Sewa', 'waitlist' => 'Daftar Tunggu'],
     'Keuangan' => ['billing' => 'Tagihan & Pembayaran', 'finance' => 'Buku Kas', 'reports' => 'Laporan & Excel'],
     'Operasional' => ['maintenance' => 'Pemeliharaan', 'inventory' => 'Persediaan Barang'],

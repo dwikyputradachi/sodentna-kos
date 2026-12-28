@@ -1,6 +1,6 @@
 @php use App\Support\Owner\Fmt; @endphp
 <x-owner.layout title="Daftar Tunggu" active="waitlist">
-    <x-owner.header title="Daftar Tunggu" subtitle="Nomor antrean dihitung per tipe kamar. Daftar memuat hingga 200 pendaftaran terbaru." />
+    <x-owner.header title="Daftar Tunggu" subtitle="Pemohon paling awal di bagian atas." />
 
     @if (session('ok'))<div class="rounded-md bg-emerald-50 p-3 text-sm text-emerald-700">{{ session('ok') }}</div>@endif
 
@@ -46,5 +46,5 @@
             </table>
         </div>
     </x-owner.card>
-    <p class="text-xs text-slate-400">Tombol WhatsApp hanya membuka chat; pesan dikirim manual. Masa berlaku tawaran belum ditetapkan (keputusan pemilik).</p>
+    <p class="text-xs text-slate-400">Tombol WhatsApp hanya membuka chat; pesan dikirim manual. Daftar belum selesai akan diingatkan melalui WA setiap 2 hari jika notifikasi aktif.</p>
 </x-owner.layout>

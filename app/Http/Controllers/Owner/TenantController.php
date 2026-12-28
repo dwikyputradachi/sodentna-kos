@@ -35,6 +35,9 @@ class TenantController extends Controller
     public function index(Request $r)
     {
         $this->pid();
+        if ($r->query('tab') === 'riwayat') {
+            return $this->monthlyHistory($r);
+        }
         $tab = in_array($r->query('tab'), ['aktif', 'dipesan', 'alumni'], true) ? $r->query('tab') : 'aktif';
         $q = trim((string) $r->query('q'));
 
@@ -72,6 +75,39 @@ class TenantController extends Controller
             'counts' => array_map('count', $groups),
             'invoices' => $invoices,
             'rooms' => $rooms,
+        ]);
+    }
+
+    /** Historical billing periods remain independent of the actual cash receipt month. */
+    private function monthlyHistory(Request $r)
+    {
+        $requestMonth = $r->query('bulan');
+        $month = is_string($requestMonth) && preg_match('/^20[0-9]{2}-(0[1-9]|1[0-2])$/D', $requestMonth)
+            ? $requestMonth : now('Asia/Jakarta')->format('Y-m');
+        $from = $month.'-01';
+        $to = Carbon::parse($from, 'Asia/Jakarta')->endOfMonth()->toDateString();
+        $q = trim((string) $r->query('q'));
+        $search = function ($builder) use ($q) {
+            if ($q !== '') {
+                $builder->where(fn ($w) => $w->whereHas('tenant', fn ($t) => $t->where('name', 'like', "%$q%"))
+                    ->orWhere('co_occupant_name', 'like', "%$q%")
+                    ->orWhereHas('room', fn ($t) => $t->where('code', 'like', "%$q%")));
+            }
+        };
+        // Include all rentals that overlap the month, without relying on their current status.
+        $rentals = Rental::with(['tenant', 'room', 'invoices' => fn ($iv) => $iv
+            ->whereBetween('period_start', [$from, $to])->with(['payment', 'pendingProof'])->orderBy('due_date')])
+            ->whereDate('start_date', '<=', $to)
+            ->where(fn ($w) => $w->whereNull('end_date')->orWhereDate('end_date', '>=', $from))
+            ->tap($search)->get()->sortBy(fn ($rt) => $rt->room->code, SORT_NATURAL)->values();
+
+        $received = Payment::with(['invoice.rental.tenant', 'invoice.rental.room'])
+            ->whereNull('voided_at')->whereBetween('paid_on', [$from, $to])
+            ->whereHas('invoice.rental', $search)->orderBy('paid_on')->orderBy('id')->get();
+
+        return view('owner.tenant-monthly-history', [
+            'month' => $month, 'monthLabel' => \App\Support\Owner\Fmt::date(Carbon::parse($from), 'F Y'),
+            'rentals' => $rentals, 'received' => $received, 'q' => $q,
         ]);
     }
 

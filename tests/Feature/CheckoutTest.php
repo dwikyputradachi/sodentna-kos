@@ -81,7 +81,7 @@ class CheckoutTest extends TestCase
         return Checkout::firstOrFail();
     }
 
-    public function test_the_example_from_bu_hesty_damage_50k_refunds_450k(): void
+    public function test_the_example_from_bu_Pengelola_damage_50k_refunds_450k(): void
     {
         [, $owner, $room, $tenant, $rental] = $this->world();
         $c = $this->begin($owner, $tenant);
@@ -111,6 +111,50 @@ class CheckoutTest extends TestCase
         $pdf = $this->get(route('receipt.deposit.pdf', $s->token))->assertOk()->assertHeader('Content-Type', 'application/pdf');
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
         $this->get('/kuitansi-deposit/' . $s->token)->assertOk()->assertSee('melebihi deposit');
+    }
+
+    public function test_unpaid_deposit_is_not_refunded(): void
+    {
+        [$p, $owner, , $tenant, $rental] = $this->world();
+        $this->invoice($rental, '2026-11-05', 1500000, 500000, 'first');
+        $c = $this->begin($owner, $tenant);
+        $this->assertSame(0, $c->fresh()->calc()['deposit']);
+        $this->assertSame(0, Ledger::depositHeld($p->id, Carbon::today('Asia/Jakarta')));
+        $this->post(route('owner.checkout.finalize', $c), $this->finish(['ack_arrears'=>1,'method'=>null]))->assertSessionHas('ok');
+        $this->assertSame(0, (int) DepositSettlement::sole()->refund);
+        $this->expectException(\DomainException::class);
+        app(RecordPayment::class)->handle(Invoice::sole(), ['paid_on'=>'2026-11-20','method'=>'cash'], $owner);
+    }
+
+    public function test_owner_may_waive_damage_and_record_actual_refund_with_reason(): void
+    {
+        [, $owner, , $tenant] = $this->world();
+        $c = $this->begin($owner, $tenant);
+        $this->post(route('owner.checkout.damage.add', $c), ['description'=>'Lampu','cost'=>45000]);
+        $this->post(route('owner.checkout.finalize', $c), $this->finish(['refund_amount'=>500000]))->assertSessionHas('err');
+        $this->post(route('owner.checkout.finalize', $c), $this->finish(['refund_amount'=>510000,'adjustment_note'=>'Salah nominal']))->assertSessionHas('err');
+        $this->post(route('owner.checkout.finalize', $c), $this->finish(['refund_amount'=>500000,'adjustment_note'=>'Ditanggung kos']))->assertSessionHas('ok');
+        $s = DepositSettlement::sole();
+        $this->assertSame([500000,0,'Ditanggung kos'], [(int) $s->refund,(int) $s->deducted,$s->adjustment_note]);
+        $this->assertSame(500000, $c->fresh()->calc()['refund']);
+    }
+
+    public function test_stale_deposit_preview_cannot_finalize_after_damage_changes(): void
+    {
+        [, $owner, , $tenant] = $this->world();
+        $c = $this->begin($owner, $tenant);
+        $this->post(route('owner.checkout.damage.add', $c), ['description'=>'Lampu','cost'=>45000]);
+        $this->post(route('owner.checkout.finalize', $c), $this->finish(['expected_deposit'=>500000,'expected_damage'=>0]))->assertSessionHas('err');
+        $this->assertDatabaseCount('deposit_settlements', 0);
+    }
+
+    public function test_manual_opening_deposit_can_be_corrected_before_settlement(): void
+    {
+        [, $owner, , $tenant, $rental] = $this->world();
+        $c = $this->begin($owner, $tenant);
+        $this->post(route('owner.checkout.finalize', $c), $this->finish(['deposit_received'=>400000,'adjustment_note'=>'Saldo awal berdasarkan catatan lama']))->assertSessionHas('ok');
+        $this->assertSame(400000, (int) DepositSettlement::sole()->refund);
+        $this->assertSame(400000, (int) $rental->fresh()->deposit_amount);
     }
 
     public function test_starting_is_idempotent_and_stops_new_invoices(): void

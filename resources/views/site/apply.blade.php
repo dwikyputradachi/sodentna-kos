@@ -44,7 +44,6 @@
                     plan: '{{ old('plan', $sel) }}',
                     plans: @js($plans),
                     rules: @js($rulesByPlan),
-                    couples: @js($couples),
                     rooms: @js($rooms),
                     room: '{{ old('room_id', $selRoom) }}',
                     job: '{{ old('job_choice', 'Mahasiswa') }}',
@@ -109,9 +108,6 @@
                         @endforeach
                     </div>
 
-                    <div x-show="plan === 'two' && couples" x-cloak class="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
-                        Kamar untuk 2 orang tidak diperuntukkan bagi pasangan suami istri.
-                    </div>
                     <div x-show="daily" x-cloak class="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-amber-800">
                         Sewa harian maksimal 1 orang. Ketentuan pembayaran sewa harian akan dikonfirmasi oleh pengelola.
                     </div>
@@ -325,13 +321,6 @@
                         </div>
 
                         <p class="leading-relaxed text-slate-700">{{ $pledge }}</p>
-
-                        <template x-if="plan === 'two' && couples">
-                            <label class="flex cursor-pointer items-start gap-2.5 rounded-lg border border-slate-200 p-3">
-                                <input type="checkbox" name="couple_ack" value="1" required class="mt-0.5 h-4 w-4 accent-brand">
-                                <span>Kami memahami bahwa kamar untuk 2 orang tidak diperuntukkan bagi pasangan suami istri.</span>
-                            </label>
-                        </template>
 
                         <label class="flex cursor-pointer items-start gap-2.5 rounded-lg border border-brand/30 bg-brand-50/40 p-3.5 font-medium text-navy">
                             <input type="checkbox" name="consent" value="1" required class="mt-0.5 h-4 w-4 accent-brand">

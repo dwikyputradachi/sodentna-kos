@@ -36,10 +36,10 @@ class CheckoutController extends Controller
 
     public function start(Request $r, Tenant $tenant, StartCheckout $action)
     {
-        $rental = Rental::where('tenant_id', $tenant->id)->whereIn('status', ['active', 'pending_checkout', 'ended'])->latest('id')->first();
+        $d = $r->validate(['planned_end' => ['nullable', 'date'], 'rental_id' => ['nullable', 'integer']]);
+        $rental = Rental::where('tenant_id', $tenant->id)->whereIn('status', ['active', 'pending_checkout', 'ended'])
+            ->when(isset($d['rental_id']), fn ($q) => $q->whereKey($d['rental_id']))->latest('id')->first();
         if (! $rental) return back()->with('err', 'Penghuni ini tidak memiliki sewa yang dapat diproses.');
-
-        $d = $r->validate(['planned_end' => ['nullable', 'date']]);
 
         try {
             $c = $action->handle($rental, $d['planned_end'] ?? null, $r->user());
@@ -63,7 +63,7 @@ class CheckoutController extends Controller
         return view('owner.checkout', [
             'c' => $checkout, 'rental' => $rental, 'calc' => $checkout->calc(), 'tickets' => $tickets, 'planned' => $checkout->status === 'draft' ? \App\Support\Finance\MaintenanceDeposit::pending($rental->id) : collect(), 's' => $checkout->settlement,
             'arrears' => Invoice::where('rental_id', $rental->id)->where('status', 'unpaid')->whereDate('due_date', '<=', $end)->orderBy('due_date')->get(),
-            'today' => $this->today(),
+            'today' => $this->today(), 'legacyDeposit' => \App\Support\Finance\DepositBalance::legacy($rental),
         ]);
     }
 
@@ -146,6 +146,9 @@ class CheckoutController extends Controller
         $d = $r->validate([
             'end_date' => ['required', 'date'], 'settled_on' => ['required', 'date', 'before_or_equal:' . $this->today()],
             'room_status' => ['required', 'in:available,maintenance'], 'method' => ['nullable', 'in:cash,transfer'], 'ack_arrears' => ['nullable', 'boolean'],
+            'refund_amount' => ['nullable', 'integer', 'min:0', 'max:1000000000'], 'deposit_received' => ['nullable', 'integer', 'min:0', 'max:1000000000'],
+            'adjustment_note' => ['nullable', 'string', 'max:500'],
+            'expected_deposit' => ['nullable', 'integer', 'min:0'], 'expected_damage' => ['nullable', 'integer', 'min:0'],
         ]);
 
         try {

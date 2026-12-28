@@ -28,7 +28,7 @@ class DepositReceiptController extends Controller
             'property' => Property::findOrFail($s->property_id),
             'damages' => CheckoutDamage::withoutGlobalScopes()->where('checkout_id', $s->checkout_id)->orderBy('id')->get(),
             'ownerSignature' => Signature::dataUri(Settings::get($s->property_id, 'owner_signature')),
-            'ownerName' => Settings::get($s->property_id, 'owner_name', 'Hesty Susiana'),
+            'ownerName' => Settings::get($s->property_id, 'owner_name', 'Pengelola'),
         ];
     }
 

@@ -8,6 +8,7 @@ use App\Models\DepositSettlement;
 use App\Models\Rental;
 use App\Support\CurrentProperty;
 use App\Support\Finance\Ledger;
+use App\Support\Finance\DepositBalance;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 
@@ -20,21 +21,22 @@ class DepositController extends Controller
         $q = trim((string) $r->query('q'));
         $today = Carbon::today('Asia/Jakarta');
 
-        $rentals = Rental::with(['tenant', 'room'])->where('deposit_amount', '>', 0)->whereIn('status', ['active', 'pending_checkout', 'ended'])
+        $rentals = Rental::with(['tenant', 'room'])->where(fn ($w) => $w->where('deposit_amount', '>', 0)->orWhereHas('depositSettlement')->orWhereHas('invoices', fn ($iv) => $iv->where('deposit_amount', '>', 0)))->whereIn('status', ['active', 'pending_checkout', 'ended'])
             ->when($q !== '', fn ($x) => $x->where(fn ($w) => $w->whereHas('tenant', fn ($t) => $t->where('name', 'like', "%$q%"))->orWhereHas('room', fn ($t) => $t->where('code', 'like', "%$q%"))))
             ->orderByDesc('id')->get();
         $settled = DepositSettlement::whereIn('rental_id', $rentals->pluck('id'))->get()->keyBy('rental_id');
         $checkouts = Checkout::whereIn('rental_id', $rentals->pluck('id'))->get()->keyBy('rental_id');
 
-        $rows = $rentals->map(function ($rt) use ($settled, $checkouts) {
+        $balances = DepositBalance::forRentals($rentals);
+        $rows = $rentals->map(function ($rt) use ($settled, $checkouts, $balances) {
             $s = $settled[$rt->id] ?? null;
-            $label = $s ? ($s->refund > 0 ? 'Dikembalikan' : 'Diselesaikan') : ($rt->status === 'ended' ? 'Belum diselesaikan' : ($rt->status === 'pending_checkout' ? 'Proses Keluar' : 'Ditahan'));
+            $label = $s ? ($s->refund > 0 ? 'Dikembalikan' : 'Diselesaikan') : ($rt->status === 'ended' ? 'Belum diselesaikan' : ($rt->status === 'pending_checkout' ? 'Proses Keluar' : ($balances[$rt->id] > 0 ? 'Ditahan' : 'Belum diterima')));
 
-            return ['rt' => $rt, 's' => $s, 'co' => $checkouts[$rt->id] ?? null, 'label' => $label, 'group' => $s ? 'selesai' : ($rt->status === 'ended' ? 'belum' : 'ditahan')];
+            return ['rt' => $rt, 's' => $s, 'received' => $s ? (int) $s->deposit_amount : $balances[$rt->id], 'co' => $checkouts[$rt->id] ?? null, 'label' => $label, 'group' => $s ? 'selesai' : (in_array($rt->status, ['ended', 'pending_checkout'], true) ? 'belum' : 'ditahan')];
         });
 
         $month = $today->copy()->startOfMonth()->toDateString();
-        $thisMonth = DepositSettlement::whereDate('settled_on', '>=', $month)->get();
+        $thisMonth = DepositSettlement::whereBetween('settled_on', [$month, $today->copy()->endOfMonth()->toDateString()])->get();
 
         return view('owner.deposits', [
             'rows' => $rows->where('group', $tab)->values(), 'tab' => $tab, 'q' => $q,

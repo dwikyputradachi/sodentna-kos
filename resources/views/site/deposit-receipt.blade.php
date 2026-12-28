@@ -75,15 +75,17 @@
 
                     @foreach ($damages as $dm)
                         <tr class="text-slate-600">
-                            <td class="py-2.5 pl-3">Potongan: {{ $dm->description }}</td>
-                            <td class="py-2.5 text-right text-red-600 tabular-nums">-{{ Fmt::rp($dm->cost) }}</td>
+                            <td class="py-2.5 pl-3">Kerusakan: {{ $dm->description }}</td>
+                            <td class="py-2.5 text-right text-red-600 tabular-nums">{{ Fmt::rp($dm->cost) }}</td>
                         </tr>
                     @endforeach
 
+                    <tr><td class="py-2.5">Total potongan deposit</td><td class="py-2.5 text-right text-red-600">-{{ Fmt::rp($s->deducted) }}</td></tr>
+                    @if ($s->adjustment_note)<tr><td colspan="2" class="py-2.5">Penyesuaian: {{ $s->adjustment_note }}</td></tr>@endif
                     @if ($s->shortfall > 0)
                         <tr>
                             <td class="py-2.5 pl-3 text-xs text-slate-500" colspan="2">
-                                Biaya kerusakan melebihi deposit sebesar {{ Fmt::rp($s->shortfall) }}; deposit digunakan seluruhnya.
+                                Biaya kerusakan melebihi deposit sebesar {{ Fmt::rp($s->shortfall) }}; biaya di luar deposit dicatat terpisah.
                             </td>
                         </tr>
                     @endif

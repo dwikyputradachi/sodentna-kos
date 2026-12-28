@@ -61,17 +61,13 @@ class RegistrationFormTest extends TestCase
     {
         $dep = Terbilang::money(500000);
         $one = Rules::forOccupants(1, $dep);
-        $two = Rules::forOccupants(2, $dep, true);
-        $coupleOk = Rules::forOccupants(2, $dep, false);
-
-        $this->assertCount(18, $one);
-        $this->assertCount(19, $two);
+        $two = Rules::forOccupants(2, $dep);
+        $this->assertCount(19, $one);
+        $this->assertSame($one, $two);
         $this->assertStringContainsString('fotokopi KTP', $one[0]);
-        $this->assertStringContainsString('tidak diperuntukkan bagi pasangan suami istri', $two[1]);
-        $this->assertStringContainsString('Surat Nikah Asli', $coupleOk[1]);
-        $this->assertStringContainsString('deposit sebesar Rp500.000 (lima ratus ribu rupiah)', $one[12]);
-        $this->assertStringContainsString('poin 12', $one[12]);       // 1 person: damage rule is no. 12
-        $this->assertStringContainsString('poin 13', $two[13]);       // 2 persons: damage rule is no. 13
+        $this->assertStringContainsString('Surat Nikah Asli', $one[1]);
+        $this->assertStringContainsString('deposit sebesar Rp500.000 (lima ratus ribu rupiah)', $one[13]);
+        $this->assertStringContainsString('poin 13', $one[13]);
     }
 
     public function test_application_keeps_the_signature_and_the_exact_rules_that_were_shown(): void
@@ -85,8 +81,8 @@ class RegistrationFormTest extends TestCase
         Storage::assertExists($a->signature_path);
         $this->assertStringStartsWith("\x89PNG", Storage::get($a->signature_path));
         $rules = json_decode($a->rules_text, true);
-        $this->assertCount(18, $rules);
-        $this->assertStringContainsString('Rp500.000 (lima ratus ribu rupiah)', $rules[12]);
+        $this->assertCount(19, $rules);
+        $this->assertStringContainsString('Rp500.000 (lima ratus ribu rupiah)', $rules[13]);
         $this->assertNotNull($a->consent_ip);
         $this->assertSame('Islam', $a->religion);
     }
@@ -122,14 +118,14 @@ class RegistrationFormTest extends TestCase
         Storage::fake();
         [$p, $owner, $room] = $this->world();
         $this->actingAs($owner);
-        $this->post(route('owner.form.save'), ['owner_name' => 'Hesty Susiana', 'emergency_phone' => '081364449270', 'couples_forbidden' => 1, 'signature' => self::SIG])->assertSessionHasNoErrors();
+        $this->post(route('owner.form.save'), ['owner_name' => 'Pengelola', 'emergency_phone' => '081364449270', 'couples_forbidden' => 1, 'signature' => self::SIG])->assertSessionHasNoErrors();
         auth()->logout();
         $this->post(route('site.apply.store'), $this->payload('two', $room));
         $app = RentalApplication::withoutGlobalScopes()->firstOrFail();
 
         $this->actingAs($owner);
         $html = $this->get(route('owner.applications.form', $app))->assertOk()->assertSee('FORMULIR')->assertSee('A. DATA PRIBADI PENGHUNI')->assertSee('Nama Lengkap 1')->assertSee('Budi Santoso')
-            ->assertSee('Dimas Arya')->assertSee('D. PERATURAN KOS-KOSAN')->assertSee('Teman tidak diperkenankan menginap')->assertSee('E. PERNYATAAN PENGHUNI')->assertSee('Hesty Susiana')
+            ->assertSee('Dimas Arya')->assertSee('D. PERATURAN KOS-KOSAN')->assertSee('Teman tidak diperkenankan menginap')->assertSee('E. PERNYATAAN PENGHUNI')->assertSee('Pengelola')
             ->assertSee('Rp 2.000.000')->assertSee('Rp500.000 (lima ratus ribu rupiah)', false)->getContent();
         $this->assertSame(1, substr_count($html, 'data:image/png'));        // tenant's signature only
 
@@ -141,6 +137,21 @@ class RegistrationFormTest extends TestCase
         $this->assertStringStartsWith('%PDF-', $pdf->getContent());
         $this->assertMatchesRegularExpression('/\/Count 3\b/', $pdf->getContent());
 
+    }
+
+    public function test_rejected_application_has_no_owner_signature_in_print_or_pdf(): void
+    {
+        Storage::fake();
+        [$p, $owner, $room] = $this->world();
+        $this->actingAs($owner)->post(route('owner.form.save'), ['owner_name' => 'Pengelola', 'signature' => self::SIG])->assertSessionHasNoErrors();
+        auth()->logout();
+        $this->post(route('site.apply.store'), $this->payload('two', $room))->assertSessionHasNoErrors();
+        $application = RentalApplication::withoutGlobalScopes()->firstOrFail();
+        $application->update(['status' => 'rejected']);
+        $response = $this->actingAs($owner)->get(route('owner.applications.form', $application))->assertOk();
+        $response->assertDontSee('alt="Tanda tangan pemilik"', false);
+        $this->assertSame(1, substr_count($response->getContent(), 'data:image/png'));
+        $this->get(route('owner.applications.form', [$application, 'unduh' => 1]))->assertOk()->assertHeader('Content-Type', 'application/pdf');
     }
 
     public function test_tenant_file_for_a_tenant_without_an_application_is_a_blank_form_to_sign_by_hand(): void
@@ -156,13 +167,12 @@ class RegistrationFormTest extends TestCase
         $this->get(route('owner.tenants.show', $tenant))->assertOk()->assertSee(route('owner.tenants.form', $tenant), false); // the tenant page still links to the printable form
     }
 
-    public function test_the_couples_switch_changes_both_the_form_and_the_printed_rules(): void
+    public function test_old_couples_setting_no_longer_blocks_applications(): void
     {
         Storage::fake();
         [$p, $owner, $room] = $this->world();
-        $this->actingAs($owner)->post(route('owner.form.save'), ['owner_name' => 'Hesty Susiana', 'couples_forbidden' => 0])->assertSessionHasNoErrors();
-        $this->assertFalse(Settings::bool($p->id, 'couples_forbidden', true));
-        auth()->logout();
+        Settings::set($p->id, 'couples_forbidden', true);
+        $this->get(route('site.apply'))->assertOk()->assertDontSee('couple_ack')->assertSee('Surat Nikah Asli');
 
         $this->post(route('site.apply.store'), $this->payload('two', $room, ['couple_ack' => null]))->assertSessionHasNoErrors(); // no pledge needed any more
         $rules = json_decode(RentalApplication::withoutGlobalScopes()->firstOrFail()->rules_text, true);
@@ -174,7 +184,7 @@ class RegistrationFormTest extends TestCase
         [, $owner] = $this->world();
         $this->actingAs($owner);
 
-        $this->post(route('owner.form.save'), ['owner_name' => 'Hesty', 'signature' => 'bukan-gambar'])->assertSessionHasErrors('signature');
+        $this->post(route('owner.form.save'), ['owner_name' => 'Pengelola', 'signature' => 'bukan-gambar'])->assertSessionHasErrors('signature');
         $this->post(route('owner.form.save'), ['owner_name' => ''])->assertSessionHasErrors('owner_name');
         $this->get(route('owner.form.settings'))->assertOk()->assertSee('Tanda tangan pemilik');
     }

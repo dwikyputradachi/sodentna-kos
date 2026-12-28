@@ -52,7 +52,7 @@ class DemoMore
     {
         return [
             'Pembayaran sewa harian: di muka, saat check-in, atau lainnya.',
-            'Aturan larangan pasutri: hanya kamar double, atau semua jenis sewa.',
+            'Peraturan kos berlaku untuk seluruh penghuni.',
             'Tanggal jatuh tempo untuk mulai sewa tanggal 29, 30, 31.',
             'Biaya tamu menginap (keluarga maks. 2 hari, Rp125.000/hari berikutnya): masih berlaku atau tidak.',
             'Kolom agama pada form: masih diperlukan atau dihapus.',

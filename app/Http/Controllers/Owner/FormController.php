@@ -31,7 +31,7 @@ class FormController extends Controller
         $pid = $this->pid();
 
         return view('owner.form-settings', [
-            'ownerName' => Settings::get($pid, 'owner_name', 'Hesty Susiana'), 'forbid' => Settings::bool($pid, 'couples_forbidden', true),
+            'ownerName' => Settings::get($pid, 'owner_name', 'Pengelola'),
             'emergency' => Settings::get($pid, 'emergency_phone', '081364449270'), 'signature' => Signature::dataUri(Settings::get($pid, 'owner_signature')),
         ]);
     }
@@ -41,11 +41,10 @@ class FormController extends Controller
         $pid = $this->pid();
         $r->merge(['emergency_phone' => preg_replace('/[\s\-\.]/', '', (string) $r->input('emergency_phone'))]);
         $d = $r->validate(['owner_name' => ['required', 'string', 'max:80'], 'emergency_phone' => ['nullable', 'regex:/^(\+?62|0)8[0-9]{8,12}$/'],
-            'couples_forbidden' => ['nullable', 'boolean'], 'signature' => ['nullable', 'string'], 'remove_signature' => ['nullable', 'boolean']]);
+            'signature' => ['nullable', 'string'], 'remove_signature' => ['nullable', 'boolean']]);
 
         Settings::set($pid, 'owner_name', $d['owner_name']);
         Settings::set($pid, 'emergency_phone', $d['emergency_phone'] ?: '081364449270');
-        Settings::set($pid, 'couples_forbidden', $r->boolean('couples_forbidden'));
 
         if (! empty($d['signature'])) {
             $bin = Signature::decode($d['signature']);
@@ -85,7 +84,7 @@ class FormController extends Controller
     {
         $p = Property::findOrFail($pid);
 
-        return ['property' => $p->name, 'address' => $p->address, 'ownerName' => Settings::get($pid, 'owner_name', 'Hesty Susiana'),
+        return ['property' => $p->name, 'address' => $p->address, 'ownerName' => Settings::get($pid, 'owner_name', 'Pengelola'),
             'emergencyPhone' => Settings::get($pid, 'emergency_phone', '081364449270'), 'pledge' => Rules::PLEDGE, 'city' => 'Batam'];
     }
 
@@ -112,7 +111,7 @@ class FormController extends Controller
             'emergency' => ['name' => $a->emergency_name, 'relation' => $a->emergency_relation, 'phone' => Credentials::username((string) $a->emergency_phone), 'address' => $a->emergency_address],
             'room' => $a->room?->code, 'start' => Fmt::date($a->start_date, 'j F Y'), 'end' => $daily && $a->end_date ? Fmt::date($a->end_date, 'j F Y') : null,
             'rate' => 'Rp ' . number_format($rate, 0, ',', '.') . ($daily ? ' per hari' : ''), 'deposit' => Terbilang::money($deposit), 'mode' => $a->mode,
-            'payment' => $a->payment_method, 'rules' => json_decode((string) $a->rules_text, true) ?: Rules::forOccupants($a->occupants, Terbilang::money($deposit), Settings::bool($pid, 'couples_forbidden', true)),
+            'payment' => $a->payment_method, 'rules' => json_decode((string) $a->rules_text, true) ?: Rules::forOccupants($a->occupants, Terbilang::money($deposit)),
             'date' => Fmt::date($a->consented_at->copy()->timezone('Asia/Jakarta'), 'j F Y'), 'signature' => Signature::dataUri($a->signature_path),
             'ownerSignature' => $approved ? Signature::dataUri(Settings::get($pid, 'owner_signature')) : null,
             'consent' => $a->consented_at->copy()->timezone('Asia/Jakarta')->format('d/m/Y H:i') . ' WIB · IP ' . ($a->consent_ip ?: '—'), 'code' => $a->code,
@@ -132,7 +131,7 @@ class FormController extends Controller
             'emergency' => ['name' => $t->emergency_name, 'relation' => $t->emergency_relation, 'phone' => $t->emergency_phone ? Credentials::username((string) $t->emergency_phone) : null, 'address' => $t->emergency_address],
             'room' => $rental->room->code, 'start' => Fmt::date($rental->start_date, 'j F Y'), 'end' => null, 'rate' => 'Rp ' . number_format((int) $rental->rate, 0, ',', '.'),
             'deposit' => Terbilang::money($deposit), 'mode' => 'monthly', 'payment' => null,
-            'rules' => Rules::forOccupants((int) $rental->occupants, Terbilang::money($deposit), Settings::bool($pid, 'couples_forbidden', true)),
+            'rules' => Rules::forOccupants((int) $rental->occupants, Terbilang::money($deposit)),
             'date' => null, 'signature' => null, 'ownerSignature' => null, 'consent' => null, 'code' => null,
         ];
     }

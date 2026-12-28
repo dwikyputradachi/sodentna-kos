@@ -36,7 +36,6 @@
                 <label class="text-sm"><span class="mb-1 block font-medium">Tanggal mulai yang diinginkan</span><input type="date" name="desired_start" value="{{ old('desired_start') }}" required class="{{ $in }}"></label>
                 <label class="text-sm"><span class="mb-1 block font-medium">Catatan (opsional)</span><input name="notes" value="{{ old('notes') }}" maxlength="300" class="{{ $in }}"></label>
             </div>
-            <label x-show="occ === 2" x-cloak class="flex gap-2 text-sm"><input type="checkbox" name="couple_ack" value="1" :required="occ === 2" class="mt-1"> <span>Saya memahami kamar tidak diperuntukkan bagi pasangan suami istri.</span></label>
             <button class="rounded-md bg-brand px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-700">Gabung daftar tunggu</button>
             <p class="text-xs text-slate-400">Hanya sewa bulanan. Data Anda hanya dilihat pengelola.</p>
         </form>

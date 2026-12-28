@@ -41,6 +41,19 @@ class TenantManagementTest extends TestCase
         return $o + ['name' => 'Ahmad', 'phone' => '0812-1111-2222', 'room_id' => $room->id, 'occupants' => 1, 'start_date' => '2026-08-01', 'rate' => 1500000, 'deposit_amount' => 500000, 'create_account' => 1];
     }
 
+    public function test_monthly_history_separates_late_payment_date_from_invoice_period(): void
+    {
+        [, $owner, $room] = $this->world();
+        $this->actingAs($owner)->post(route('owner.tenants.store'), $this->payload($room, ['name'=>'Bobbi']))->assertSessionHasNoErrors();
+        $rental = Rental::sole();
+        $dec = Invoice::create(['rental_id'=>$rental->id,'kind'=>'monthly','number'=>'INV-DEC','period_start'=>'2026-12-25','period_end'=>'2027-01-24','due_date'=>'2026-12-25','rent_amount'=>1500000,'deposit_amount'=>0,'total_amount'=>1500000,'status'=>'unpaid']);
+        $jan = Invoice::create(['rental_id'=>$rental->id,'kind'=>'monthly','number'=>'INV-JAN','period_start'=>'2027-01-25','period_end'=>'2027-02-24','due_date'=>'2027-01-25','rent_amount'=>1500000,'deposit_amount'=>0,'total_amount'=>1500000,'status'=>'unpaid']);
+        app(RecordPayment::class)->handle($dec, ['paid_on'=>'2027-01-05','method'=>'cash'], $owner);
+        $this->get(route('owner.tenants',['tab'=>'riwayat','bulan'=>'2026-12']))->assertOk()->assertSee('Bobbi')->assertSee('INV-DEC')->assertSee('Lunas terlambat')->assertSee('5 Jan 2027')->assertDontSee('INV-JAN');
+        $this->get(route('owner.tenants',['tab'=>'riwayat','bulan'=>'2027-01']))->assertOk()->assertSee('INV-JAN')->assertSee('Desember 2026')->assertSee('5 Jan 2027')->assertDontSee('Lunas terlambat');
+        $this->assertSame('unpaid', $jan->fresh()->status);
+    }
+
     public function test_owner_records_an_existing_tenant(): void
     {
         [, $owner, $r101] = $this->world();

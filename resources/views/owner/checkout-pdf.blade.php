@@ -28,6 +28,7 @@
     <tr><td>Deposit awal</td><td class="amount">{{ Fmt::rp($s->deposit_amount) }}</td></tr>
     @foreach ($c->damages as $damage)<tr><td>{{ $damage->description }}</td><td class="amount">{{ Fmt::rp($damage->cost) }}</td></tr>@endforeach
     <tr><td>Potongan deposit</td><td class="amount">-{{ Fmt::rp($s->deducted) }}</td></tr>
+    @if ($s->adjustment_note)<tr><td colspan="2">Penyesuaian: {{ $s->adjustment_note }}</td></tr>@endif
     @if ($s->shortfall > 0)<tr><td>Kerusakan melebihi deposit</td><td class="amount">{{ Fmt::rp($s->shortfall) }}</td></tr>@endif
     <tr class="total"><td>Deposit dikembalikan</td><td class="amount">{{ Fmt::rp($s->refund) }}</td></tr>
     @if ($s->method)<tr><td>Metode pengembalian</td><td>{{ $s->method === 'cash' ? 'Tunai' : 'Transfer' }}</td></tr>@endif

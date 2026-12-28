@@ -15,10 +15,10 @@ class WaitlistController extends Controller
     {
         CurrentProperty::id() ?? abort(403, 'Akun Anda belum terhubung ke properti.');
 
-        $entries = WaitingListEntry::with('type')->orderByDesc('id')->limit(200)->get()->sortBy('id');
-        // Position is per room type. Include older waiting entries outside this page.
-        $positions = WaitingListEntry::where('status', 'waiting')->where('id', '<', $entries->first()?->id ?? 0)
-            ->selectRaw('room_type_id, count(*) as n')->groupBy('room_type_id')->pluck('n', 'room_type_id')->all();
+        $pending = WaitingListEntry::with('type')->whereIn('status', ['waiting', 'offered'])->orderBy('id')->get();
+        $history = WaitingListEntry::with('type')->whereNotIn('status', ['waiting', 'offered'])->orderByDesc('id')->limit(200)->get();
+        $entries = $pending->concat($history);
+        $positions = [];
         $rows = $entries->map(function (WaitingListEntry $entry) use (&$positions) {
             $key = $entry->room_type_id ?? '';
             $pos = null;

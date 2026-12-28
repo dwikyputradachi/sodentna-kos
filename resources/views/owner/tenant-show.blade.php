@@ -296,10 +296,10 @@
 
         {{-- 5. PROSES KELUAR KAMAR & DEPOSIT --}}
         @if ($current)
-            <x-owner.card id="keluar" title="Keluar kamar & penyelesaian deposit" note="Pemeriksaan fisik kamar, potongan kerusakan (jika ada), dan cetak kuitansi pengembalian deposit.">
+            <x-owner.card id="keluar" title="Deposit dan Pengembalian">
                 <div class="space-y-4 p-5 text-sm">
                     <div class="space-y-2 rounded-lg bg-slate-50 p-4 text-slate-700">
-                        <p class="font-semibold text-navy">{{ $t->name }} · Kamar {{ $current->room->code }} · Deposit {{ Fmt::rp($current->deposit_amount) }}</p>
+                        <p class="font-semibold text-navy">{{ $t->name }} · Kamar {{ $current->room->code }} · Deposit {{ Fmt::rp(\App\Support\Finance\DepositBalance::received($current)) }}</p>
                         @php $planned = \App\Support\Finance\MaintenanceDeposit::pending($current->id); @endphp
                         @if ($planned->isNotEmpty())
                             <div class="mt-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm">
@@ -307,7 +307,7 @@
                                 @foreach ($planned as $entry)
                                     <p class="flex justify-between gap-2"><a href="{{ route('owner.maintenance.show', $entry['record']) }}" class="text-brand-700 underline">{{ $entry['record']->title }}</a><strong>{{ Fmt::rp($entry['amount']) }}</strong></p>
                                 @endforeach
-                                <p class="mt-2">Perkiraan pengembalian deposit setelah potongan ini: <strong>{{ Fmt::rp(max(0, $current->deposit_amount - $planned->sum('amount'))) }}</strong></p>
+                                <p class="mt-2">Perkiraan pengembalian deposit setelah potongan ini: <strong>{{ Fmt::rp(max(0, \App\Support\Finance\DepositBalance::received($current) - $planned->sum('amount'))) }}</strong></p>
                                 <p class="text-xs text-slate-600">Potongan diselesaikan saat keluar kamar; belum mengubah kas.</p>
                             </div>
                         @endif
@@ -331,7 +331,7 @@
                             <form method="POST" action="{{ route('owner.checkout.start', $t) }}">
                                 @csrf
                                 <button class="rounded-lg bg-brand px-4 py-2.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-brand-700">
-                                    Mulai Proses Keluar &amp; Hitung Deposit
+                                    Hitung Pengembalian Deposit
                                 </button>
                             </form>
                         </div>

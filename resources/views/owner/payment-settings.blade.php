@@ -58,7 +58,7 @@
                     @method('PUT')
                     @foreach ([
                         ['automatic', 'Izinkan semua pesan otomatis', 'Matikan untuk menjeda seluruh pengiriman otomatis, termasuk pesan akun penghuni.', $master],
-                        ['owner_auto', 'Notifikasi untuk Pemilik', 'Pengajuan sewa dan bukti transfer baru. Maksimal satu ringkasan setiap '.max(10, (int) config('sodentna.interval')).' menit, pukul 08.00–20.00 WIB. Tidak termasuk daftar tunggu.', $ownerAuto],
+                        ['owner_auto', 'Notifikasi untuk Pemilik', 'Pengajuan sewa, bukti transfer baru, dan daftar tunggu. Maksimal satu ringkasan setiap '.max(10, (int) config('sodentna.interval')).' menit, pukul 08.00–20.00 WIB. Daftar tunggu diingatkan setiap 2 hari selama belum selesai.', $ownerAuto],
                         ['tenant_auto', 'Pengingat dan kuitansi penghuni', 'Pengingat mulai H-3, jatuh tempo, dan kuitansi sesuai jenis pesan yang dipilih.', $tenantAuto],
                     ] as [$field, $label, $description, $value])
                         <label class="flex cursor-pointer items-start justify-between gap-3 rounded-lg border border-slate-200 p-3">
@@ -70,7 +70,7 @@
                             <input type="checkbox" role="switch" name="{{ $field }}" value="1" @checked(old($field, $value)) class="mt-1 h-5 w-5 shrink-0 accent-teal-700">
                         </label>
                     @endforeach
-                    <p class="text-xs text-slate-600">Ketika notifikasi pemilik dimatikan, antrean lama tidak dikirim ulang. Pengajuan dan bukti pembayaran tetap tersedia di website.</p>
+                    <p class="text-xs text-slate-600">Notifikasi yang dimatikan tidak menghapus data. Daftar tunggu yang belum selesai akan diingatkan lagi ketika diaktifkan.</p>
                     <button type="submit" class="{{ $button }}">Simpan notifikasi</button>
                     <a href="{{ route('owner.whatsapp') }}" class="block py-1 text-sm font-medium text-brand-700">Atur jenis pesan penghuni & lihat riwayat WA →</a>
                 </form>

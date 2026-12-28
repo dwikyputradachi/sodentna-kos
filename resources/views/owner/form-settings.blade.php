@@ -26,11 +26,6 @@
             </div>
         </x-owner.card>
 
-        <x-owner.card title="Aturan kamar 2 orang">
-            <label class="flex items-start gap-2 p-4 text-sm"><input type="checkbox" name="couples_forbidden" value="1" class="mt-1" @checked(old('couples_forbidden', $forbid))>
-                <span><span class="font-medium">Pasangan suami istri tidak boleh menyewa kamar 2 orang</span><br><span class="text-slate-500">Aktif: pelamar wajib mencentang pernyataan, dan peraturan cetak berbunyi "Kamar untuk 2 orang tidak diperuntukkan bagi pasangan suami istri." Nonaktif: peraturan cetak berbunyi "Untuk Pasangan Suami Istri wajib menunjukkan Surat Nikah Asli." (sesuai formulir lama).</span></span></label>
-        </x-owner.card>
-
         <button class="rounded-md bg-brand px-5 py-2.5 text-sm font-medium text-white hover:bg-brand-700">Simpan</button>
     </form>
 </x-owner.layout>

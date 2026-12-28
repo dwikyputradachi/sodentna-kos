@@ -63,7 +63,7 @@ class ReceiptDocument
             'receiptWords' => ucwords(Terbilang::rupiah((int) $payment->amount)),
             'voided' => (bool) $payment->voided_at,
             'ownerSignature' => Signature::dataUri(Settings::get($receipt->property_id, 'owner_signature')),
-            'ownerName' => Settings::get($receipt->property_id, 'owner_name', 'Hesty Susiana'),
+            'ownerName' => Settings::get($receipt->property_id, 'owner_name', 'Pengelola'),
         ];
     }
 }

@@ -61,9 +61,9 @@
                 <div class="flex flex-col justify-between rounded-xl border border-brand/30 bg-brand-50/40 p-5">
                     <div class="space-y-1.5">
                         <span class="inline-block rounded-full bg-brand-50 px-2.5 py-0.5 text-[11px] font-semibold text-brand-700">Formulir Pendaftaran &amp; Cetak</span>
-                        <h2 class="text-base font-semibold text-navy">Tanda Tangan Pemilik &amp; Aturan Pasutri</h2>
+                        <h2 class="text-base font-semibold text-navy">Tanda Tangan Pemilik</h2>
                         <p class="text-sm leading-relaxed text-slate-600">
-                            Atur nama pemilik (Hesty Susiana), gambar/kanvas tanda tangan digital untuk formulir cetak, serta sakelar ketentuan pasangan suami istri.
+                            Atur nama pemilik (Pengelola), dan tanda tangan digital untuk formulir yang disetujui.
                         </p>
                     </div>
                     <div class="mt-4 pt-2">

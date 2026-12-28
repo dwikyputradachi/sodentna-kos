@@ -43,7 +43,6 @@ class WaitlistController extends Controller
             'occupants' => ['required', 'integer', 'in:1,2'],
             'desired_start' => ['required', 'date', 'after_or_equal:' . $today],
             'notes' => ['nullable', 'string', 'max:300'],
-            'couple_ack' => ['accepted_if:occupants,2'],
         ]);
 
         if ($d['room_type_id'] ?? null) {
