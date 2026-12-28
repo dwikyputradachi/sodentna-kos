@@ -27,7 +27,7 @@ class RegistrationFormTest extends TestCase
     private function world(): array
     {
         $p = Property::create(['name' => 'Kos A', 'slug' => 'a', 'address' => 'Jl. Kartini VI No. A4, Batam']);
-        $owner = User::create(['name' => 'Bu Hesty', 'phone' => '6281200000150', 'role' => 'owner', 'password' => 'rahasia123']);
+        $owner = User::create(['name' => 'Pengelola', 'phone' => '6281200000150', 'role' => 'owner', 'password' => 'rahasia123']);
         $owner->properties()->attach($p->id);
         $f = Floor::create(['property_id' => $p->id, 'name' => 'Lantai 1']);
         $t = RoomType::create(['property_id' => $p->id, 'name' => 'Standar', 'capacity' => 2, 'rate_one' => 1500000, 'rate_two' => 2000000, 'deposit_amount' => 500000, 'allows_daily' => true, 'daily_rate' => 150000]);

@@ -23,7 +23,7 @@ class DevSeeder extends Seeder
             'name' => 'Kos Sodentna Kartini 6', 'address' => 'Jl. Kartini VI No. A4, Sungai Harapan, Sekupang, Kota Batam',
         ]);
 
-        $owner = User::updateOrCreate(['phone' => '6281300000001'], ['name' => 'Ibu Hesty (dev)', 'role' => User::OWNER, 'password' => 'sodentna-dev']);
+        $owner = User::updateOrCreate(['phone' => '6281300000001'], ['name' => 'Pengelola Sodentna (dev)', 'role' => User::OWNER, 'password' => 'sodentna-dev']);
         $owner->properties()->syncWithoutDetaching([$p->id]);
         User::updateOrCreate(['phone' => '6281234567001'], ['name' => 'Alma Rikhafinata (dev)', 'role' => User::TENANT, 'password' => 'sodentna-dev']);
 

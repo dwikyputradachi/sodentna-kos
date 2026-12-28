@@ -6,7 +6,7 @@
 <details class="w-full" @if ($tab === 'verifikasi' || $selectedId === $i->id) open @endif>
     <summary class="cursor-pointer rounded-lg bg-navy px-3 py-3 font-semibold text-white">Periksa transfer</summary>
     <div class="space-y-3 pt-3">
-        <p class="break-words rounded-lg bg-slate-50 p-3 text-sm">Bu Hesty, saya sudah transfer <strong>{{ Fmt::rp($i->total_amount) }}</strong> untuk tagihan {{ $i->number }}, {{ $i->periodLabel() }}. Mohon diperiksa.</p>
+        <p class="wrap-break-down rounded-lg bg-slate-50 p-3 text-sm">Pengelola, saya sudah transfer <strong>{{ Fmt::rp($i->total_amount) }}</strong> untuk tagihan {{ $i->number }}, {{ $i->periodLabel() }}. Mohon diperiksa.</p>
         <p class="text-xs text-slate-600">Dikirim {{ Fmt::date($proof->created_at->copy()->timezone('Asia/Jakarta'), 'j M Y H:i') }} WIB</p>
         <a class="block text-center font-semibold text-brand-700" href="{{ $url }}" target="_blank" rel="noopener">
             <img loading="lazy" src="{{ $url }}" alt="Bukti transfer {{ $i->number }}" class="mx-auto mb-2 max-h-48 w-full rounded-lg border bg-slate-50 object-contain">

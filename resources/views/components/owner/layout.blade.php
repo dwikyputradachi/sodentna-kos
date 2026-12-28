@@ -49,7 +49,6 @@ try {
         'maintenance' => $currentMaint,
     ];
 
-    // Jika Bu Hesty sedang membuka salah satu halaman di atas, tandai item saat ini sebagai "sudah dibaca"
     if (isset($activeMap[$active])) {
         $seen[$active] = $activeMap[$active];
         cache()->forever($seenKey, $seen);
@@ -114,7 +113,7 @@ $totalAlerts = array_sum($badges);
 <body class="bg-slate-50 font-sans text-slate-800 antialiased" x-data="{ open: false }" @keydown.escape.window="open = false">
     <div class="flex min-h-screen">
         <aside class="fixed inset-y-0 left-0 z-30 w-64 -translate-x-full bg-navy text-slate-300 transition-transform h-screen shrink-0 overflow-y-auto lg:sticky lg:top-0 lg:translate-x-0"
-               :class="{ '!translate-x-0': open }">
+               :class="{ 'translate-x-0': open }">
             <div class="flex items-center justify-between border-b border-white/10 px-5 py-4">
                 <div>
                     <span hidden class="text-lg font-semibold text-white">Kos Sodentna</span>
@@ -164,7 +163,7 @@ $totalAlerts = array_sum($badges);
                 <button @click="open=true" class="inline-flex items-center gap-2 rounded-lg border border-slate-200 px-2.5 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50 lg:hidden" aria-label="Buka menu">
                     <span>Menu</span>
                     @if ($totalAlerts > 0)
-                        <span class="inline-flex h-5 min-w-[1.25rem] items-center justify-center rounded-full bg-amber-400 px-1.5 text-[11px] font-bold text-navy tabular-nums">
+                        <span class="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-400 px-1.5 text-[11px] font-bold text-navy tabular-nums">
                             {{ $totalAlerts }}
                         </span>
                     @endif

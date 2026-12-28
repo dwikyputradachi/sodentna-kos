@@ -103,7 +103,7 @@ class OwnerDigest
             if (! $ids) {
                 return null;
             }
-            $body = "Bu Hesty, ada yang perlu diperiksa di Kos Sodentna.\n\n".implode("\n\n", $lines);
+            $body = "Pengelola, ada yang perlu diperiksa di Kos Sodentna.\n\n".implode("\n\n", $lines);
             (clone $alerts)->whereIn('id', $ids)->update(['status' => 'sending', 'claimed_at' => now(), 'updated_at' => now()]);
             $log = MessageLog::withoutGlobalScopes()->create(['property_id' => $pid, 'kind' => 'owner_digest',
                 'channel' => 'whatsapp_bot', 'status' => 'sending', 'to_phone' => $phone, 'body' => $body]);

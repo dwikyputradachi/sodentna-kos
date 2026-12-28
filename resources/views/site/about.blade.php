@@ -3,7 +3,7 @@
     use App\Support\Owner\Billing;
     use App\Support\Site\DemoSite;
 
-    $waLink = 'https://wa.me/' . Billing::phone(DemoSite::WA) . '?text=' . rawurlencode('Halo Bu Hesty, saya tertarik dengan Kos Sodentna Kartini 6 dan ingin survei / tanya ketersediaan kamar.');
+    $waLink = 'https://wa.me/' . Billing::phone(DemoSite::WA) . '?text=' . rawurlencode('Halo Pengelola Sodentna, saya tertarik dengan Kos Sodentna Kartini 6 dan ingin survei / tanya ketersediaan kamar.');
 
     $media = ExtraController::currentMedia();
     $tourVideo = $media['tour_video'] ?? null;
@@ -55,7 +55,7 @@ Kost Sodentna bukan sekadar tempat tinggal, tapi ruang nyaman dengan desain mode
             >
                 <div class="grid gap-3.5 sm:grid-cols-3">
                     {{-- Slot 1: Video Tur Kamar / Foto Utama --}}
-                    <div class="group relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-900">
+                    <div class="group relative aspect-4/3 overflow-hidden rounded-xl bg-slate-900">
                         @if ($tourVideo)
                             <video src="{{ $tourVideo }}" controls playsinline preload="metadata" poster="{{ $photoMain ?? '' }}" class="h-full w-full object-cover"></video>
                         @elseif ($photoMain)
@@ -66,7 +66,7 @@ Kost Sodentna bukan sekadar tempat tinggal, tapi ruang nyaman dengan desain mode
                                 </span>
                             </button>
                         @else
-                            <div class="flex h-full w-full flex-col justify-between bg-gradient-to-br from-navy via-[#1a3863] to-brand p-4 text-white">
+                            <div class="flex h-full w-full flex-col justify-between bg-linear-to-br from-navy via-[#1a3863] to-brand p-4 text-white">
                                 <span class="inline-flex w-fit items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-medium">
                                     <svg class="h-3 w-3" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
                                     <span>Video Tur / Kamar</span>
@@ -80,7 +80,7 @@ Kost Sodentna bukan sekadar tempat tinggal, tapi ruang nyaman dengan desain mode
                     </div>
 
                     {{-- Slot 2: Foto Kamar Mandi Dalam --}}
-                    <div class="group relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-100">
+                    <div class="group relative aspect-4/3 overflow-hidden rounded-xl bg-slate-100">
                         @if ($photoBath)
                             @php $bathIdx = $photoMain ? 1 : 0; @endphp
                             <button type="button" @click="active = {{ $bathIdx }}; open = true" class="relative block h-full w-full text-left focus:outline-none">
@@ -98,7 +98,7 @@ Kost Sodentna bukan sekadar tempat tinggal, tapi ruang nyaman dengan desain mode
                     </div>
 
                     {{-- Slot 3: Foto Bangunan + Overlay "+X Foto Lainnya" jika ada galeri tambahan --}}
-                    <div class="group relative aspect-[4/3] overflow-hidden rounded-xl bg-slate-100">
+                    <div class="group relative aspect-4/3 overflow-hidden rounded-xl bg-slate-100">
                         @php
                             $hallIdx = ($photoMain ? 1 : 0) + ($photoBath ? 1 : 0);
                             $moreStartIdx = $hallIdx + ($photoHall ? 1 : 0);

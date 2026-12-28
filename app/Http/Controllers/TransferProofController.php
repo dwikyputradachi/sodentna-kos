@@ -65,7 +65,7 @@ class TransferProofController extends Controller
         }
 
         return redirect(route('tenant.bills').'#tagihan-'.$invoice->id)
-            ->with('proof_ok', 'Bukti terkirim. Tunggu pemeriksaan Bu Hesty. Tidak perlu mengirim lewat WhatsApp.');
+            ->with('proof_ok', 'Bukti terkirim. Tunggu pemeriksaan Pengelola. Tidak perlu mengirim lewat WhatsApp.');
     }
 
     public function show(Request $request, TransferProof $proof)

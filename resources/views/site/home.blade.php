@@ -4,7 +4,7 @@
     use App\Support\Owner\Fmt;
     use App\Support\Site\DemoSite;
 
-    $waLink = 'https://wa.me/' . Billing::phone(DemoSite::WA) . '?text=' . rawurlencode('Halo Bu Hesty, saya tertarik dengan Kos Sodentna Kartini 6 dan ingin bertanya seputar ketersediaan kamar.');
+    $waLink = 'https://wa.me/' . Billing::phone(DemoSite::WA) . '?text=' . rawurlencode('Halo Pengelola, saya tertarik dengan Kos Sodentna Kartini 6 dan ingin bertanya seputar ketersediaan kamar.');
     $mapsUrl = 'https://www.google.com/maps/search/?api=1&query=1.1038092203240129,103.95077725246963';
     $heroPhoto = ExtraController::currentMedia()['photo_main'] ?? null;
 @endphp
@@ -59,12 +59,10 @@
                 </div>
             </div>
 
-            {{-- Visual Properti Ringkas (Otomatis Tampilkan Foto Utama jika Sudah Diunggah) --}}
-            <div class="lg:col-span-5">
-                <div class="relative flex aspect-[4/3] flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-navy via-[#17355e] to-brand p-6 text-white sm:p-7">
+                <div class="relative flex aspect-4/3 flex-col justify-between overflow-hidden rounded-2xl bg-linear-to-br from-navy via-[#17355e] to-brand p-6 text-white sm:p-7">
                     @if ($heroPhoto)
                         <img src="{{ $heroPhoto }}" alt="Kos Sodentna" class="absolute inset-0 h-full w-full object-cover">
-                        <div class="absolute inset-0 bg-gradient-to-t from-navy/85 via-navy/25 to-navy/45"></div>
+                        <div class="absolute inset-0 bg-linear-to-t from-navy/85 via-navy/25 to-navy/45"></div>
                     @endif
 
                     <div class="relative flex items-center justify-between gap-2 text-xs font-medium">
@@ -227,7 +225,7 @@
         <section class="flex flex-col items-start justify-between gap-4 py-12 sm:flex-row sm:items-center">
             <div>
                 <h2 class="text-lg font-bold text-navy">Ada pertanyaan atau ingin jadwal survei kamar?</h2>
-                <p class="mt-0.5 text-sm text-slate-600">Hubungi Bu Hesty langsung via WhatsApp untuk konfirmasi jadwal kunjungan.</p>
+                <p class="mt-0.5 text-sm text-slate-600">Hubungi Pengelola langsung via WhatsApp untuk konfirmasi jadwal kunjungan.</p>
             </div>
             <a href="{{ $waLink }}" target="_blank" rel="noopener noreferrer" class="inline-flex shrink-0 items-center gap-2 rounded-xl bg-brand px-5 py-3 text-sm font-semibold text-white transition hover:bg-brand-700">
                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">

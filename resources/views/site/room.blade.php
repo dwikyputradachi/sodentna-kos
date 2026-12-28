@@ -11,7 +11,7 @@
 
     <div class="grid gap-6 md:grid-cols-3">
         <div class="space-y-5 md:col-span-2">
-            <div class="flex aspect-[16/9] flex-col justify-between rounded-xl bg-gradient-to-br from-navy via-navy-700 to-brand p-5 text-white">
+            <div class="flex aspect-video flex-col justify-between rounded-xl bg-linear-to-br from-navy via-navy-700 to-brand p-5 text-white">
                 <div class="flex flex-wrap gap-2 text-xs font-medium">
                     <span class="rounded-full bg-white/15 px-3 py-1 backdrop-blur-xs">Kos Sodentna · Sekupang</span>
                     <span class="rounded-full bg-white/15 px-3 py-1 backdrop-blur-xs">Maks. {{ $t['cap'] }} orang</span>

@@ -84,7 +84,7 @@ class TransferProofTest extends TestCase
     {
         Http::fake();
         $bill = $this->makeBill('2026-12-24');
-        $this->actingAs($this->resident)->get(route('tenant.bills'))->assertOk()->assertSee('Bank uji')->assertSee('Kirim konfirmasi ke Bu Hesty')->assertDontSee('Kirim Bukti Transfer via WhatsApp')->assertDontSee('Konfirmasi Bayar Tunai via WhatsApp');
+        $this->actingAs($this->resident)->get(route('tenant.bills'))->assertOk()->assertSee('Bank uji')->assertSee('Kirim konfirmasi ke Pengelola')->assertDontSee('Kirim Bukti Transfer via WhatsApp')->assertDontSee('Konfirmasi Bayar Tunai via WhatsApp');
         $this->submit($bill)->assertSessionHas('proof_ok');
         $this->submit($bill)->assertSessionHasErrors('proof');
         $this->assertSame('unpaid', $bill->fresh()->status);

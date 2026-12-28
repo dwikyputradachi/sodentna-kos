@@ -95,7 +95,7 @@
             'phase' => 'tagihan',
             'phase_label' => 'Tahap 3 · Tagihan & Kuitansi',
             'title' => 'Kirim Bukti Transfer di Website',
-            'desc' => 'Salin rekening, transfer sesuai nominal dan pilih foto bukti. Periksa pratinjau, lalu tekan Kirim konfirmasi ke Bu Hesty.',
+            'desc' => 'Salin rekening, transfer sesuai nominal dan pilih foto bukti. Periksa pratinjau, lalu tekan Kirim konfirmasi ke Pengelola.',
             'tip' => 'Tunggu verifikasi. Jika diminta memperbaiki foto, kirim ulang buktinya. Jangan transfer dua kali.',
             'img' => 'Artboard 13.png',
         ],
@@ -227,7 +227,7 @@
                         @if (in_array($s['no'], ['10','11'], true))
                             <div class="rounded-xl bg-brand-50 p-5 text-sm text-navy lg:col-span-7">
                                 <strong>{{ $s['no'] === '10' ? 'Tunai' : 'Menunggu Verifikasi' }}</strong>
-                                <p class="mt-2">{{ $s['no'] === '10' ? 'Temui Bu Hesty. Pengelola mencatat uang tunai yang diterima.' : 'Bukti masuk ke portal pengelola. Anda tidak perlu mengirim pesan WhatsApp.' }}</p>
+                                <p class="mt-2">{{ $s['no'] === '10' ? 'Temui Pengelola. Pengelola mencatat uang tunai yang diterima.' : 'Bukti masuk ke portal pengelola. Anda tidak perlu mengirim pesan WhatsApp.' }}</p>
                             </div>
                         @else
                         {{-- Gambar Screenshot --}}

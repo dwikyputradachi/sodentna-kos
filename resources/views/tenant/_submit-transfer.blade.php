@@ -19,7 +19,7 @@
             <legend class="mb-2 font-semibold text-navy">Pilih metode pembayaran</legend>
             <div class="grid grid-cols-2 gap-2">
                 @foreach (['transfer' => 'Transfer bank', 'cash' => 'Tunai'] as $value => $label)
-                    <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 p-3 has-[:checked]:border-brand has-[:checked]:bg-brand-50">
+                    <label class="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-200 p-3 has-checked:border-brand has-checked:bg-brand-50">
                         <input type="radio" name="metode-{{ $i->id }}" value="{{ $value }}" class="accent-teal-700">{{ $label }}
                     </label>
                 @endforeach
