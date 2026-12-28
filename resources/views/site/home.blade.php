@@ -15,7 +15,7 @@
 
         {{-- 1. HERO SECTION --}}
         <section class="grid items-center gap-8 pb-12 lg:grid-cols-12 lg:gap-12">
-            <div class="space-y-6 lg:col-span-7">
+            <div class="space-y-6 lg:col-span-6">
                 <div class="inline-flex items-center gap-2 rounded-full bg-brand-50 px-3.5 py-1.5 text-xs font-semibold text-brand-700">
                     <span class="h-2 w-2 rounded-full {{ $free > 0 ? 'bg-brand animate-pulse' : 'bg-amber-500' }}"></span>
                     <span>
@@ -60,16 +60,17 @@
                 </div>
             </div>
 
-            <div class="lg:col-span-5">
-                <div class="relative flex aspect-4/3 flex-col justify-between overflow-hidden rounded-2xl bg-linear-to-br from-navy via-[#17355e] to-brand p-6 text-white sm:p-7">
+            <div class="min-w-0 lg:col-span-6">
+                <div class="relative flex w-full flex-col justify-between overflow-hidden rounded-2xl bg-gradient-to-br from-navy via-[#17355e] to-brand p-5 text-white shadow-sm sm:p-7"
+                    style="aspect-ratio: 4 / 3; min-height: clamp(260px, 29vw, 400px);">
                     @if ($heroPhoto)
                         <img src="{{ $heroPhoto }}" alt="Kos Sodentna" fetchpriority="high" class="absolute inset-0 h-full w-full object-cover">
-                        <div class="absolute inset-0 bg-linear-to-t from-navy/85 via-navy/25 to-navy/45"></div>
+                        <div class="absolute inset-0" style="background: linear-gradient(to top, rgba(18, 41, 74, .88), rgba(18, 41, 74, .10) 50%, rgba(18, 41, 74, .52));"></div>
                     @endif
 
                     <div class="relative flex items-center justify-between gap-2 text-xs font-medium">
-                        <span class="rounded-full bg-white/15 px-3 py-1 backdrop-blur-xs">Kos Campur · Terawat</span>
-                        <span class="rounded-full bg-emerald-400/20 px-3 py-1 text-emerald-100 backdrop-blur-xs">{{ $free }} Kosong</span>
+                        <span class="rounded-full bg-white/15 px-3 py-1 backdrop-blur-sm">Kos Campur · Terawat</span>
+                        <span class="rounded-full bg-emerald-400/20 px-3 py-1 text-emerald-100 backdrop-blur-sm">{{ $free }} Kosong</span>
                     </div>
 
                     <div class="relative space-y-1">

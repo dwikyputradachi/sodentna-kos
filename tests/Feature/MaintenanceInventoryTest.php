@@ -327,7 +327,7 @@ class MaintenanceInventoryTest extends TestCase
         $this->assertStringContainsString('Cashflow', $zip->getFromName('xl/workbook.xml'));
         $this->assertFalse($zip->getFromName('xl/worksheets/sheet2.xml'));
         $this->assertStringContainsString('Logistik / perlengkapan', $zip->getFromName('xl/worksheets/sheet1.xml'));
-        $this->assertStringContainsString('<v>90000</v>', $zip->getFromName('xl/worksheets/sheet1.xml'));
+        $this->assertStringContainsString('<c r="B7" s="3"><v>-90000</v></c>', $zip->getFromName('xl/worksheets/sheet1.xml'));
         $this->assertStringNotContainsString('Lampu ECOLINK 7 Watt', $zip->getFromName('xl/worksheets/sheet1.xml'));
         $zip->close();
         $reference = $item->id;

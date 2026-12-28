@@ -62,26 +62,25 @@ class ReportController extends Controller
         $summary = [
             [['b', 'Cashflow — '.$d['property']->name]],
             ['Periode', $d['p']['label']],
+        ];
+        if ($d['coverageNote']) {
+            $summary[] = ['Catatan saldo awal', $d['coverageNote']];
+        }
+
+        $summary = array_merge($summary, [
             [],
             [['b', 'Keterangan'], ['b', 'Jumlah (Rp)']],
             ['Saldo awal', $d['balanceAvailable'] ? $d['st']['opening'] : 'Belum tersedia'],
-            [['b', 'Total uang masuk (sewa + deposit)'], $t['in']],
-            [['b', 'Total uang keluar'], $t['out']],
-            [['b', 'Saldo akhir'], $d['balanceAvailable'] ? $d['st']['closing'] : 'Belum tersedia'],
-            [],
-            [['b', 'Rincian uang keluar (bagian dari total)']],
-        ];
+            [['b', 'Uang masuk (sewa + deposit)'], $t['in']],
+        ]);
 
+        // Each outflow appears just once as a negative number, not as a duplicate total.
         foreach ($d['outgoing'] as $category => $amount) {
-            $summary[] = [$category, $amount];
+            $summary[] = [$category, -$amount];
         }
-        if (! $d['outgoing']) {
-            $summary[] = ['Tidak ada pengeluaran', 0];
-        }
-        if ($d['coverageNote']) {
-            $summary[] = [];
-            $summary[] = ['Catatan saldo awal', $d['coverageNote']];
-        }
+
+        // Leave the result as the final row, after every addition and subtraction.
+        $summary[] = [['b', 'Saldo akhir'], $d['balanceAvailable'] ? $d['st']['closing'] : 'Belum tersedia'];
 
         return (new SimpleXlsx())
             ->addSheet('Cashflow', $summary, [48, $d['coverageNote'] ? 95 : 29])

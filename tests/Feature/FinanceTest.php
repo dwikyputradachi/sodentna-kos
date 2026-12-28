@@ -207,10 +207,12 @@ class FinanceTest extends TestCase
         $this->assertTrue($zip->open($res->baseResponse->getFile()->getPathname()));
         $summary = $zip->getFromName('xl/worksheets/sheet1.xml');
         $this->assertFalse($zip->getFromName('xl/worksheets/sheet2.xml'));
-        $this->assertStringContainsString('Total uang masuk (sewa + deposit)', $summary);
+        $this->assertStringContainsString('Uang masuk (sewa + deposit)', $summary);
         $this->assertStringContainsString('<c r="B6" s="3"><v>2000000</v></c>', $summary);
-        $this->assertStringContainsString('<c r="B7" s="3"><v>300000</v></c>', $summary);
-        $this->assertStringContainsString('<c r="B8" s="3"><v>1700000</v></c>', $summary);
+        $this->assertStringContainsString('<c r="B7" s="3"><v>-300000</v></c>', $summary);
+        $this->assertStringContainsString('<c r="B8" s="3"><v>1700000</v></c></row></sheetData></worksheet>', $summary);
+        $this->assertStringNotContainsString('Total uang keluar', $summary);
+        $this->assertStringNotContainsString('Rincian uang keluar', $summary);
         $this->assertStringNotContainsString('Alma Rikhafinata', $summary);
         $zip->close();
     }
@@ -308,10 +310,10 @@ class FinanceTest extends TestCase
         $summary = $zip->getFromName('xl/worksheets/sheet1.xml');
         $this->assertFalse($zip->getFromName('xl/worksheets/sheet2.xml'));
         $this->assertStringContainsString('sheet name="Cashflow"', $zip->getFromName('xl/workbook.xml'));
-        foreach (['B5' => 1400000, 'B6' => 3500000, 'B7' => 750000, 'B8' => 4150000] as $cell => $amount) {
+        foreach (['B5' => 1400000, 'B6' => 3500000, 'B7' => -200000, 'B8' => -100000, 'B9' => -450000, 'B10' => 4150000] as $cell => $amount) {
             $this->assertStringContainsString('<c r="'.$cell.'" s="3"><v>'.$amount.'</v></c>', $summary);
         }
-        foreach (['Logistik / perlengkapan', 'Pengembalian deposit', '<v>100000</v>', '<v>450000</v>'] as $value) {
+        foreach (['Logistik / perlengkapan', 'Pengembalian deposit', '<v>-100000</v>', '<v>-450000</v>'] as $value) {
             $this->assertStringContainsString($value, $summary);
         }
         foreach (['Lampu', 'Kran', 'Alma Rikhafinata', 'Potongan deposit', '999999', '900000'] as $value) {

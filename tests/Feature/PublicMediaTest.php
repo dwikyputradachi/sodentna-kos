@@ -62,7 +62,8 @@ class PublicMediaTest extends TestCase
 
         $first = ExtraController::currentMedia()['photo_hero'];
         $this->assertNotNull($first);
-        $this->get(route('site.home'))->assertOk()->assertSee($first);
+        $this->get(route('site.home'))->assertOk()->assertSee($first)
+            ->assertSee('aspect-ratio: 4 / 3; min-height: clamp(260px, 29vw, 400px);', false);
         $this->get(route('site.about'))->assertOk()->assertSee($main)->assertDontSee($first);
         $this->get(route('owner.settings'))->assertOk()->assertSee($first)->assertSee('Ganti foto');
 
