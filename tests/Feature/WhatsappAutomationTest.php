@@ -358,4 +358,35 @@ class WhatsappAutomationTest extends TestCase
         $this->assertTrue(AutoMessenger::enabled($p->id));
         $this->assertFalse(AutoMessenger::enabled($other->id));
     }
+
+    public function test_each_installment_has_one_receipt_and_correction_is_manual(): void
+    {
+        [$p, $owner, $r] = $this->world();
+        $inv = $this->invoice($r, 0);
+        $inv->update(['deposit_amount'=>500000,'total_amount'=>2000000,'kind'=>'first']);
+        $this->enable($p, ['receipt']);
+        $this->ok();
+        $this->actingAs($owner)->post(route('owner.billing.pay', $inv), [
+            'paid_on'=>'2026-11-20','method'=>'cash','rent_amount'=>1500000,'deposit_amount'=>100000,
+            'expected_rent'=>1500000,'expected_deposit'=>500000,
+        ])->assertSessionHas('ok');
+        $this->assertStringContainsString('1.600.000', MessageLog::sole()->body);
+        Carbon::setTestNow(now()->addMinutes(10));
+        $this->assertSame(0, app(AutoMessenger::class)->run()['sent']);
+        $this->post(route('owner.billing.pay', $inv), [
+            'paid_on'=>'2026-11-20','method'=>'cash','rent_amount'=>0,'deposit_amount'=>400000,
+            'expected_rent'=>0,'expected_deposit'=>400000,
+        ])->assertSessionHas('ok');
+        $this->assertStringContainsString('400.000', MessageLog::latest('id')->first()->body);
+        Carbon::setTestNow(now()->addMinutes(10));
+        $this->assertSame(0, app(AutoMessenger::class)->run()['sent']);
+        Http::assertSentCount(2);
+        $last = $inv->payments()->reorder('id', 'desc')->first();
+        $this->put(route('owner.payments.update', $last), [
+            'paid_on'=>'2026-11-20','method'=>'cash','rent_amount'=>0,'deposit_amount'=>300000,'reason'=>'Koreksi uji',
+        ])->assertSessionHas('ok');
+        Carbon::setTestNow(now()->addMinutes(10));
+        $this->assertSame(0, app(AutoMessenger::class)->run()['sent']);
+        Http::assertSentCount(2);
+    }
 }

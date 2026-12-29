@@ -18,7 +18,7 @@ class InvoiceState
 
         if ($i->exists && $i->pendingProof) return ['key' => 'review', 'label' => 'Menunggu Verifikasi', 'action' => null];
 
-        $due = Carbon::parse($i->due_date->toDateString(), BillingSchedule::TZ);
+        $due = Carbon::parse($i->exists ? $i->effectiveDue()->toDateString() : $i->due_date->toDateString(), BillingSchedule::TZ);
         $days = (int) $today->diffInDays($due, false); // due - today
 
         return match (true) {

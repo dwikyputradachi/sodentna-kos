@@ -66,6 +66,12 @@
                     </tbody>
                 </table>
 
+                @if (($p->remaining_rent_after ?? 0) + ($p->remaining_deposit_after ?? 0) > 0)
+                    <div class="receipt-note"><strong>Sisa tagihan saat kuitansi dibuat:</strong>
+                        @if ($p->remaining_rent_after > 0) Sewa {{ Fmt::rp($p->remaining_rent_after) }}. @endif
+                        @if ($p->remaining_deposit_after > 0) Deposit {{ Fmt::rp($p->remaining_deposit_after) }}@if ($p->deposit_due_snapshot) (dibayar paling lambat {{ Fmt::date($p->deposit_due_snapshot) }})@endif. @endif
+                    </div>
+                @endif
                 @if (filled($r->note))
                     <div class="receipt-note"><strong>Catatan:</strong> {{ $r->note }}</div>
                 @endif
@@ -84,7 +90,7 @@
                                         <tr>
                                             <td class="meta-label">Untuk pembayaran</td>
                                             <td class="meta-colon">:</td>
-                                            <td class="meta-value">Untuk Pembayaran Sewa {{ $receiptPropertyName }}</td>
+                                            <td class="meta-value">Untuk Pembayaran {{ $p->rent_amount > 0 ? 'Sewa' : 'Deposit' }} {{ $receiptPropertyName }}</td>
                                         </tr>
                                         <tr>
                                             <td class="meta-label">Periode (TMT)</td>

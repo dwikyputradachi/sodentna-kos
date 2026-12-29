@@ -132,6 +132,7 @@
                         <label class="block">
                             <span class="{{ $lbl }}">Nominal deposit (Rp) <span class="text-red-500">*</span></span>
                             <input type="number" min="0" name="deposit_amount" value="{{ old('deposit_amount', $current->deposit_amount) }}" required class="{{ $in }} tabular-nums">
+                            <p class="mt-1 text-xs text-slate-500">Nominal deposit yang disepakati, bukan uang yang sudah dibayar. Catat atau koreksi uang diterima di Tagihan &amp; Pembayaran.</p>
                         </label>
                     </div>
                 </x-owner.card>

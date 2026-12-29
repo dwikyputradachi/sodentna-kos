@@ -174,5 +174,11 @@
         @endif
     </article>
 
+@if (!empty($f['handover']))
+    <article class="sheet mx-auto mb-6 min-h-[297mm] max-w-[210mm] bg-white px-[20mm] py-[18mm] shadow-md print:mb-0 print:break-before-page">
+        <h1 class="mb-4 text-center text-lg font-bold">PERNYATAAN PENGALIHAN SEWA</h1>
+        @include('owner._handover-statement')
+    </article>
+@endif
 </body>
 </html>

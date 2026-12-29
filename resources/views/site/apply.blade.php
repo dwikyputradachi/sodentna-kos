@@ -3,11 +3,11 @@
     $lbl = 'block text-sm font-semibold text-navy';
 @endphp
 
-<x-site.layout title="Pengajuan Sewa" active="apply">
+<x-site.layout :title="$invite ? 'Pendaftaran Penghuni Pengganti' : 'Pengajuan Sewa'" active="apply">
     <div class="mx-auto max-w-2xl space-y-6 pb-8">
         <div>
-            <h1 class="text-xl font-semibold tracking-tight text-navy sm:text-2xl">Formulir Pengajuan Sewa</h1>
-            <p class="mt-1 text-sm text-slate-500">Isi formulir dari atas ke bawah dengan lengkap. Kamar baru dikunci setelah pengajuan disetujui pengelola.</p>
+            <h1 class="text-xl font-semibold tracking-tight text-navy sm:text-2xl">{{ $invite ? 'Formulir Penghuni Pengganti' : 'Formulir Pengajuan Sewa' }}</h1>
+            <p class="mt-1 text-sm text-slate-500">{{ $invite ? 'Isi data diri dan tanda tangan. Pengalihan berlangsung setelah pengelola menyetujui.' : 'Isi formulir dari atas ke bawah dengan lengkap. Kamar baru dikunci setelah pengajuan disetujui pengelola.' }}</p>
         </div>
 
         @if (session('done'))
@@ -39,15 +39,15 @@
                 </div>
             @endif
 
-            <form method="POST" action="{{ route('site.apply.store') }}" enctype="multipart/form-data" class="space-y-6"
+            <form method="POST" action="{{ $invite ? request()->fullUrl() : route('site.apply.store') }}" enctype="multipart/form-data" class="space-y-6"
                   x-data="{
-                    plan: '{{ old('plan', $sel) }}',
+                    plan: '{{ $invite ? $sel : old('plan', $sel) }}',
                     plans: @js($plans),
                     rules: @js($rulesByPlan),
                     rooms: @js($rooms),
-                    room: '{{ old('room_id', $selRoom) }}',
+                    room: '{{ $invite ? $selRoom : old('room_id', $selRoom) }}',
                     job: '{{ old('job_choice', 'Mahasiswa') }}',
-                    start: '{{ old('start_date') }}',
+                    start: '{{ $invite ? $invite->handed_over_on->toDateString() : old('start_date') }}',
                     end: '{{ old('end_date') }}',
                     file1Name: '',
                     file2Name: '',
@@ -66,6 +66,19 @@
                 @csrf
                 <input type="hidden" name="plan" :value="plan">
 
+                @if ($invite)
+                    <input type="hidden" name="room_id" value="{{ $selRoom }}">
+                    <section class="rounded-xl border border-brand/30 bg-brand-50/50 p-4 text-sm text-navy">
+                        <h2 class="mb-3 text-lg font-semibold">Kamar {{ $rooms[$selRoom]['code'] }} · {{ $invite->occupants }} orang</h2>
+                        <dl class="space-y-2">
+                            <div class="flex justify-between gap-3"><dt>Serah terima</dt><dd class="font-semibold">{{ \App\Support\Owner\Fmt::date($invite->handed_over_on) }}</dd></div>
+                            <div class="flex justify-between gap-3"><dt>Tagihan berikutnya</dt><dd class="font-semibold">{{ \App\Support\Owner\Fmt::date($invite->next_due_date) }}</dd></div>
+                            <div class="flex justify-between gap-3"><dt>Sewa per bulan</dt><dd class="font-semibold">{{ \App\Support\Owner\Fmt::rp($invite->rate) }}</dd></div>
+                            <div class="flex justify-between gap-3"><dt>Deposit diteruskan</dt><dd class="font-semibold">{{ \App\Support\Owner\Fmt::rp($invite->deposit_amount) }}</dd></div>
+                            <div class="flex justify-between gap-3 border-t border-brand/20 pt-2"><dt>Pembayaran awal baru</dt><dd class="font-bold">Rp0</dd></div>
+                        </dl>
+                    </section>
+                @else
                 {{-- Langkah 1: Pilih Paket Sewa --}}
                 <section class="space-y-3">
                     <div class="flex items-center gap-2">
@@ -140,8 +153,9 @@
                     </div>
                 </x-owner.card>
 
+                @endif
                 {{-- Langkah 3: Data Penghuni (1 Kolom Lurus) --}}
-                <x-owner.card title="3. Data Diri Penghuni" note="Isi seluruh kolom di bawah ini sesuai KTP / kartu identitas.">
+                <x-owner.card :title="$invite ? 'Data Diri Penghuni' : '3. Data Diri Penghuni'" note="Isi seluruh kolom di bawah ini sesuai KTP / kartu identitas.">
                     <div class="space-y-4 p-4 sm:p-5">
                         <div>
                             <label class="{{ $lbl }}" x-text="plan === 'two' ? 'Nama Lengkap Penghuni 1' : 'Nama Lengkap'"></label>
@@ -260,7 +274,7 @@
                 </x-owner.card>
 
                 {{-- Langkah 4: Kontak Darurat (1 Kolom Lurus) --}}
-                <x-owner.card title="4. Kontak Darurat (Keluarga / Wali)" note="Orang yang dapat dihubungi pengelola dalam keadaan mendesak.">
+                <x-owner.card :title="$invite ? 'Kontak Darurat' : '4. Kontak Darurat (Keluarga / Wali)'" note="Orang yang dapat dihubungi pengelola dalam keadaan mendesak.">
                     <div class="space-y-4 p-4 sm:p-5">
                         <div>
                             <label class="{{ $lbl }}">Nama Lengkap Kontak Darurat</label>
@@ -282,12 +296,14 @@
                 </x-owner.card>
 
                 {{-- Langkah 5: Rencana Masuk & Pembayaran (1 Kolom Lurus) --}}
-                <x-owner.card title="5. Jadwal Masuk & Metode Pembayaran">
+                <x-owner.card :title="$invite ? 'Metode Pembayaran Berikutnya' : '5. Jadwal Masuk & Metode Pembayaran'">
                     <div class="space-y-4 p-4 sm:p-5">
-                        <div>
-                            <label class="{{ $lbl }}">Tanggal Mulai Masuk Kos</label>
-                            <input type="date" name="start_date" x-model="start" required class="{{ $in }}">
-                        </div>
+                        @if (!$invite)
+                            <div>
+                                <label class="{{ $lbl }}">Tanggal Mulai Masuk Kos</label>
+                                <input type="date" name="start_date" x-model="start" required class="{{ $in }}">
+                            </div>
+                        @endif
 
                         <template x-if="daily">
                             <div>
@@ -309,7 +325,7 @@
                 </x-owner.card>
 
                 {{-- Langkah 6: Peraturan & Tanda Tangan --}}
-                <x-owner.card title="6. Peraturan Kos & Pernyataan Persetujuan">
+                <x-owner.card :title="$invite ? 'Peraturan Kos & Persetujuan' : '6. Peraturan Kos & Pernyataan Persetujuan'">
                     <div class="space-y-4 p-4 sm:p-5 text-sm">
                         <div class="max-h-64 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50/70 p-4 leading-relaxed text-slate-700">
                             <ol class="list-decimal space-y-2 pl-5">
@@ -327,9 +343,15 @@
                             <span>Saya telah membaca seluruh peraturan kos di atas dan menyetujuinya, termasuk menerima pengingat tagihan serta kuitansi resmi melalui WhatsApp.</span>
                         </label>
 
+                        @if ($invite)
+                            <label class="flex items-start gap-2 rounded-lg border border-brand/30 p-3">
+                                <input type="checkbox" name="handover_consent" value="1" required class="mt-1 h-4 w-4 accent-brand">
+                                <span>Saya menyetujui penerusan sewa dan deposit sesuai rincian pengalihan di atas, tanpa pembayaran awal baru.</span>
+                            </label>
+                        @endif
                         <div class="pt-1">
                             <x-signature-pad name="signature" label="Tanda Tangan Calon Penghuni (Goreskan di kotak bawah)" />
-                            <p class="mt-1.5 text-xs text-slate-500">Batam, {{ now('Asia/Jakarta')->translatedFormat('j F Y') }}. Tanda tangan ini akan tersimpan resmi pada dokumen pendaftaran Anda.</p>
+                            <p class="mt-1.5 text-xs text-slate-500">Batam, {{ now('Asia/Jakarta')->translatedFormat('j F Y') }}. Tanda tangan ini akan tersimpan pada dokumen pendaftaran Anda.</p>
                         </div>
                     </div>
                 </x-owner.card>
@@ -337,11 +359,16 @@
                 {{-- Bilah Kirim Bawah --}}
                 <div class="sticky bottom-0 -mx-4 flex items-center justify-between gap-3 border-t border-slate-200 bg-white/95 px-4 py-3.5 backdrop-blur-xs sm:mx-0 sm:rounded-xl sm:border sm:shadow-sm">
                     <div>
+                        @if ($invite)
+                            <div class="text-xs font-medium text-slate-500">Pembayaran awal baru</div>
+                            <div class="text-base font-bold text-navy">Rp0</div>
+                        @else
                         <div class="text-xs font-medium text-slate-500" x-text="!room ? 'Pilih kamar terlebih dahulu' : (daily ? 'Perkiraan total biaya' : 'Total pembayaran awal')"></div>
                         <div class="text-base font-bold text-navy sm:text-lg" x-text="total ? rp(total) : '—'"></div>
+                        @endif
                     </div>
                     <button :disabled="!room" class="rounded-lg bg-brand px-6 py-3 text-sm font-semibold text-white shadow-xs transition hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40">
-                        Kirim Pengajuan
+                        {{ $invite ? 'Kirim Pendaftaran' : 'Kirim Pengajuan' }}
                     </button>
                 </div>
             </form>

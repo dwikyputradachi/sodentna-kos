@@ -26,6 +26,8 @@ class GenerateInvoices
             DB::transaction(function () use ($rental, $horizon, &$created) {
                 $rental = Rental::withoutGlobalScopes()->lockForUpdate()->find($rental->id);
 
+                if (!$rental || $rental->status !== 'active' || $rental->mode !== 'monthly') return;
+
                 for ($i = 0; $i < 12 && $rental->next_due_date && $rental->next_due_date->toDateString() <= $horizon; $i++) {
                     $due = Carbon::parse($rental->next_due_date->toDateString(), BillingSchedule::TZ);
                     if ($rental->end_date && $due->gt($rental->end_date)) break;
@@ -53,6 +55,7 @@ class GenerateInvoices
     /** First bill after an application is approved: first month's rent + deposit (monthly) or the whole stay (daily). */
     public function firstInvoice(Rental $rental): Invoice
     {
+        if ($rental->incomingHandover()->exists()) throw new \DomainException('Sewa lanjutan tidak memiliki tagihan awal baru.');
         $monthly = $rental->mode === 'monthly';
         $nights = $monthly ? 0 : max(1, (int) $rental->start_date->diffInDays($rental->end_date));
         $rent = $monthly ? $rental->rate : $rental->rate * $nights;

@@ -368,4 +368,115 @@ class FinanceTest extends TestCase
             $this->get(route($route))->assertForbidden();
         }
     }
+
+    public function test_correct_first_payment_then_collect_deposit_next_month(): void
+    {
+        [$p, $owner, $r] = $this->world();
+        $bill = $this->inv($r, '2026-11-05', 1500000, 500000, 'first');
+        $wrong = $this->pay($bill, '2026-11-05', $owner);
+        $r->update(['deposit_amount' => 100000]); // owner mistakenly edits contract
+        $this->actingAs($owner)->put(route('owner.payments.update', $wrong), [
+            'paid_on' => '2026-11-05', 'method' => 'transfer', 'rent_amount' => 1500000,
+            'deposit_amount' => 100000, 'reason' => 'Hanya menerima 1,6 juta', 'deposit_due_date' => '2026-12-01',
+        ])->assertSessionHas('ok');
+        $bill = $bill->fresh();
+        $correct = $bill->payments()->sole();
+        $this->assertNotNull($wrong->fresh()->voided_at);
+        $this->assertSame($wrong->id, $correct->replaces_payment_id);
+        $this->assertNotSame($wrong->receipt->number, $correct->receipt->number);
+        $this->assertSame(1600000, (int) $correct->amount);
+        $this->assertSame(2000000, (int) $bill->total_amount);
+        $this->assertSame(500000, (int) $r->fresh()->deposit_amount);
+        $this->assertSame('unpaid', $bill->status);
+        $this->assertSame(400000, $bill->remaining());
+        $this->assertSame('2026-12-01', $bill->effectiveDue()->toDateString());
+        $this->assertSame(1600000, $this->november($p)['totals']['in']);
+        $this->assertSame(100000, Ledger::depositHeld($p->id, Carbon::parse('2026-11-30')));
+        $this->get(route('owner.billing', ['tab'=>'semua']))->assertOk()->assertSee('Dibayar sebagian')->assertSee('Rp 400.000');
+        $this->get($wrong->receipt->url())->assertOk()->assertSee('DIBATALKAN', false);
+        $this->get($correct->receipt->url())->assertOk()->assertSee('1.600.000');
+        $this->assertStringContainsString('1.600.000', \App\Support\Whatsapp\Messages::receipt($correct->receipt, $bill, $p->name));
+        $this->assertStringContainsString('400.000', \App\Support\Whatsapp\Messages::invoice('reminder', $bill, $p->name));
+
+        Carbon::setTestNow(Carbon::parse('2026-12-01 10:00:00', 'Asia/Jakarta'));
+        $payload = ['paid_on'=>'2026-12-01','method'=>'transfer','rent_amount'=>0,'deposit_amount'=>400000,'expected_rent'=>0,'expected_deposit'=>400000];
+        $this->post(route('owner.billing.pay', $bill), $payload)->assertSessionHas('ok');
+        $this->post(route('owner.billing.pay', $bill), $payload)->assertSessionHasErrors();
+        $this->assertSame('paid', $bill->fresh()->status);
+        $this->assertCount(2, $bill->payments()->get());
+        $dec = Ledger::statement($p->id, Carbon::parse('2026-12-01'), Carbon::parse('2026-12-31'));
+        $this->assertSame(400000, $dec['totals']['deposit']);
+        $this->assertSame(0, $dec['totals']['rent']);
+        $this->assertSame(500000, Ledger::depositHeld($p->id, Carbon::parse('2026-12-31')));
+    }
+
+    public function test_handover_repairs_existing_successor_without_moving_cash_or_old_receipt(): void
+    {
+        [$p, $owner, $old] = $this->world();
+        $paid = $this->pay($this->inv($old, '2026-11-05', 1500000, 500000, 'first'), '2026-11-05', $owner);
+        $old->update(['status'=>'ended','end_date'=>'2026-11-20','next_due_date'=>'2026-12-05']);
+        $draft = Checkout::create(['property_id'=>$p->id,'rental_id'=>$old->id,'status'=>'draft','planned_end'=>'2026-11-20','started_by'=>$owner->id]);
+        $newTenant = Tenant::create(['property_id'=>$p->id,'name'=>'Pengganti','phone'=>'6281300000120','status'=>'active']);
+        $new = Rental::create(['property_id'=>$p->id,'tenant_id'=>$newTenant->id,'room_id'=>$old->room_id,
+            'mode'=>'monthly','occupants'=>1,'rate'=>1500000,'deposit_amount'=>500000,'start_date'=>'2026-11-20',
+            'billing_anchor_day'=>20,'next_due_date'=>'2026-12-20','status'=>'active']);
+        $wrong = $this->inv($new, '2026-12-05', 1500000, 500000, 'first');
+        $this->actingAs($owner)->get(route('owner.rentals.handover.form', $old))->assertOk()->assertSee('Pengganti');
+        $data = ['successor_id'=>$new->id,'handed_over_on'=>'2026-11-20','next_due_date'=>'2026-12-05','confirm'=>1];
+        $this->post(route('owner.rentals.handover', $old), $data)->assertSessionHas('ok');
+        $this->post(route('owner.rentals.handover', $old), $data)->assertSessionHasErrors();
+        $this->assertSame('void', $wrong->fresh()->status);
+        $this->assertSame('handover', $draft->fresh()->status);
+        $this->assertSame('2026-11-20', $new->fresh()->start_date->toDateString());
+        $this->assertSame(5, (int) $new->fresh()->billing_anchor_day);
+        $this->assertSame('2026-12-05', $new->fresh()->next_due_date->toDateString());
+        $this->assertSame($old->id, $paid->fresh()->invoice->rental_id);
+        $this->assertSame(0, \App\Support\Finance\DepositBalance::received($old->fresh()));
+        $this->assertSame(500000, \App\Support\Finance\DepositBalance::received($new->fresh()));
+        $this->assertSame(500000, Ledger::depositHeld($p->id, Carbon::parse('2026-11-19')));
+        $this->assertSame(500000, Ledger::depositHeld($p->id, Carbon::parse('2026-11-30')));
+        $this->assertSame(2000000, $this->november($p)['totals']['in']);
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertDatabaseCount('deposit_settlements', 0);
+        $this->get(route('owner.deposits', ['tab'=>'selesai']))->assertOk()->assertSee('Dialihkan ke Pengganti');
+        $this->get(route('owner.tenants.show', $newTenant))->assertOk()->assertSee('Sewa diteruskan dari');
+        Carbon::setTestNow(Carbon::parse('2026-12-02 10:00:00', 'Asia/Jakarta'));
+        app(\App\Actions\GenerateInvoices::class)->run($p->id);
+        $valid = $new->invoices()->where('status','unpaid')->sole();
+        $this->assertSame(1500000, (int) $valid->total_amount);
+        $this->assertSame('2026-12-05', $valid->due_date->toDateString());
+    }
+
+    public function test_partial_payment_stale_form_cannot_double_record(): void
+    {
+        [$p, $owner, $r] = $this->world();
+        $bill = $this->inv($r, '2026-11-05', 1500000, 500000, 'first');
+        $payload = ['paid_on'=>'2026-11-05','method'=>'cash','rent_amount'=>500000,'deposit_amount'=>100000,
+            'expected_rent'=>1500000,'expected_deposit'=>500000];
+        $this->actingAs($owner)->post(route('owner.billing.pay', $bill), $payload)->assertSessionHas('ok');
+        $this->post(route('owner.billing.pay', $bill), $payload)->assertSessionHasErrors();
+        $this->assertSame(1400000, $bill->fresh()->remaining());
+        $this->assertDatabaseCount('payments', 1);
+        $this->post(route('owner.billing.void', $bill), ['reason'=>'test'])->assertSessionHas('err');
+        $this->assertSame('unpaid', $bill->fresh()->status);
+    }
+
+    public function test_legacy_deposit_can_be_handed_over_without_a_cash_entry(): void
+    {
+        [$p, $owner, $old] = $this->world();
+        $this->actingAs($owner)->post(route('owner.rentals.handover', $old), [
+            'name'=>'Pengganti baru','phone'=>'081300000123','handed_over_on'=>'2026-11-20',
+            'next_due_date'=>'2026-12-05','confirm'=>1,
+        ])->assertSessionHas('ok');
+        $handover = \App\Models\RentalHandover::sole();
+        $new = $handover->successor;
+        $this->assertSame(500000, (int) $handover->deposit_amount);
+        $this->assertSame(0, \App\Support\Finance\DepositBalance::received($old->fresh()));
+        $this->assertSame(500000, \App\Support\Finance\DepositBalance::received($new));
+        $this->assertSame(500000, Ledger::depositHeld($p->id, Carbon::parse('2026-11-19')));
+        $this->assertSame(500000, Ledger::depositHeld($p->id, Carbon::parse('2026-11-30')));
+        $this->assertDatabaseCount('payments', 0);
+        $this->post(route('owner.checkout.start', $old->tenant_id), ['rental_id'=>$old->id])->assertSessionHas('err');
+        $this->assertDatabaseCount('checkouts', 0);
+    }
 }

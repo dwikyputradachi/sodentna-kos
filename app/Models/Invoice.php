@@ -16,7 +16,7 @@ class Invoice extends Model
 
     protected function casts(): array
     {
-        return ['period_start' => 'date', 'period_end' => 'date', 'due_date' => 'date', 'paid_at' => 'datetime'];
+        return ['period_start' => 'date', 'period_end' => 'date', 'due_date' => 'date', 'paid_at' => 'datetime', 'deposit_due_date' => 'date'];
     }
 
     public function rental(): BelongsTo
@@ -26,7 +26,49 @@ class Invoice extends Model
 
     public function payment(): HasOne
     {
-        return $this->hasOne(Payment::class)->whereNull('voided_at');
+        return $this->hasOne(Payment::class)->whereNull('voided_at')->orderByDesc('id');
+    }
+
+    public function payments(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(Payment::class)->whereNull('voided_at')->orderBy('id');
+    }
+
+    public function remainingRent(): int
+    {
+        return max(0, (int) $this->rent_amount - (int) $this->payments->sum('rent_amount'));
+    }
+
+    public function remainingDeposit(): int
+    {
+        return max(0, (int) $this->deposit_amount - (int) $this->payments->sum('deposit_amount'));
+    }
+
+    public function remaining(): int
+    {
+        return $this->status === 'void' ? 0 : $this->remainingRent() + $this->remainingDeposit();
+    }
+
+    public function effectiveDue()
+    {
+        return $this->deposit_due_date && $this->remainingRent() === 0 && $this->remainingDeposit() > 0
+            ? $this->deposit_due_date : $this->due_date;
+    }
+
+    public function paidLate(): bool
+    {
+        if ($this->status !== 'paid') return false;
+        $rentOnTime = $this->payments->filter(fn ($p) => $p->paid_on->toDateString() <= $this->due_date->toDateString())->sum('rent_amount');
+        $depositDeadline = ($this->deposit_due_date ?? $this->due_date)->toDateString();
+        $depositOnTime = $this->payments->filter(fn ($p) => $p->paid_on->toDateString() <= $depositDeadline)->sum('deposit_amount');
+        return $rentOnTime < $this->rent_amount || $depositOnTime < $this->deposit_amount;
+    }
+
+    public function refreshPaymentStatus(): void
+    {
+        $this->unsetRelation('payments');
+        $paid = $this->remaining() === 0;
+        $this->update(['status' => $paid ? 'paid' : 'unpaid', 'paid_at' => $paid ? now() : null]);
     }
 
     public function pendingProof(): HasOne

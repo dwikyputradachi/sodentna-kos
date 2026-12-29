@@ -394,6 +394,12 @@
                         <input name="note" maxlength="200" x-model="payNote" placeholder="Catatan pembayaran" class="{{ $in }}">
                     </label>
 
+                    <label class="sm:col-span-2">
+                        <span class="mb-1 block text-xs font-semibold">Alasan koreksi</span>
+                        <input name="reason" required maxlength="200" class="{{ $in }}">
+                        <span class="mt-1 block text-xs text-slate-500">Kuitansi lama dibatalkan, nomor baru dibuat. Nominal tagihan tetap.</span>
+                    </label>
+                    <label class="sm:col-span-2 text-xs font-semibold">Tanggal bayar sisa deposit (opsional)<input type="date" name="deposit_due_date" class="{{ $in }}"></label>
                     <div class="flex items-center justify-end gap-2 pt-2 sm:col-span-2">
                         <button type="button" @click="editPayModal = false" class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">
                             Batal

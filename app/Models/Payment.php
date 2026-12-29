@@ -16,7 +16,7 @@ class Payment extends Model
 
     protected function casts(): array
     {
-        return ['paid_on' => 'date', 'voided_at' => 'datetime'];
+        return ['paid_on' => 'date', 'voided_at' => 'datetime', 'deposit_due_snapshot' => 'date'];
     }
 
     public function invoice(): BelongsTo

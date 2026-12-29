@@ -64,6 +64,23 @@
         {{-- Kredensial Akun Baru (jika baru dibuat/reset) --}}
         <x-owner.credentials :c="$credentials" />
 
+        @php $lease = $current ?? $t->rentals->sortByDesc('id')->first(); @endphp
+        @if ($lease && $lease->incomingHandover)
+            <div class="rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm">
+                <b>Sewa diteruskan dari {{ $lease->incomingHandover->predecessor->tenant->name }}</b>
+                <p>Serah terima {{ Fmt::date($lease->incomingHandover->handed_over_on) }} · Deposit {{ Fmt::rp($lease->incomingHandover->deposit_amount) }}</p>
+            </div>
+        @endif
+        @if ($lease && $lease->outgoingHandover)
+            <div class="rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm">Sewa dan deposit sudah dialihkan ke <a class="font-bold underline" href="{{ route('owner.tenants.show', $lease->outgoingHandover->successor->tenant_id) }}">{{ $lease->outgoingHandover->successor->tenant->name }}</a>.
+                @if ($lease->outgoingHandover->successor->application_id)
+                    <a class="ml-2 font-semibold underline" href="{{ route('owner.applications.form', [$lease->outgoingHandover->successor->application_id, 'unduh' => 1]) }}">Unduh formulir pengalihan</a>
+                @endif
+            </div>
+        @elseif ($lease && $lease->mode === 'monthly' && in_array($lease->status, ['active','pending_checkout','ended']))
+            <a class="inline-flex rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-brand-700" href="{{ route('owner.rentals.handover.form', $lease) }}">Alihkan penghuni</a>
+        @endif
+
         {{-- 1. DATA PENGHUNI & AKUN PORTAL --}}
         <div class="grid gap-5 lg:grid-cols-12">
             {{-- Biodata --}}
@@ -213,10 +230,11 @@
                                     <div class="text-xs text-slate-500">{{ $iv->periodLabel() }}</div>
                                 </td>
                                 <td class="whitespace-nowrap px-4 py-3 text-xs text-slate-600">
-                                    {{ Fmt::date($iv->due_date) }}
+                                    {{ Fmt::date($iv->effectiveDue()) }}
                                 </td>
                                 <td class="whitespace-nowrap px-4 py-3 text-right font-semibold text-navy tabular-nums">
                                     {{ Fmt::rp($iv->total_amount) }}
+                                    @if ($iv->status === 'unpaid' && $iv->payments->isNotEmpty())<div class="text-amber-800 text-xs">Sisa {{ Fmt::rp($iv->remaining()) }}</div>@endif
                                 </td>
                                 <td class="whitespace-nowrap px-4 py-3">
                                     <x-owner.badge :label="$st['label']" />
@@ -224,17 +242,17 @@
                                 <td class="px-4 py-3 text-xs text-slate-600">
                                     @if ($iv->status === 'unpaid')
                                         <a class="font-semibold text-brand-700 underline" href="{{ route('owner.billing', ['tab' => 'semua', 'q' => $iv->number, 'pilih' => $iv->id]) }}#tagihan-{{ $iv->id }}">{{ $iv->pendingProof ? 'Periksa transfer' : 'Buka tagihan' }}</a>
-                                    @elseif ($iv->payment)
-                                        <span>{{ Fmt::date($iv->payment->paid_on) }} · {{ $iv->payment->methodLabel() }}</span>
-                                        @if ($iv->payment->proof)
-                                            <a class="block py-1 text-brand-700 underline" href="{{ route('transfer.show', $iv->payment->proof) }}" target="_blank" rel="noopener">Lihat bukti transfer</a>
-                                        @endif
-                                        @if ($iv->payment->receipt)
-                                            · <a href="{{ $iv->payment->receipt->url() }}" target="_blank" rel="noopener noreferrer" class="font-mono font-semibold text-brand-700 hover:underline">{{ $iv->payment->receipt->number }}</a> <a href="{{ route('receipt.pdf', $iv->payment->receipt->token) }}" class="block text-brand-700 font-semibold">Unduh PDF</a>
-                                        @endif
-                                    @else
-                                        <span class="text-slate-400">—</span>
                                     @endif
+                                    @foreach ($iv->payments as $pay)
+                                        <div class="mt-1 font-medium">{{ Fmt::rp($pay->amount) }}</div>
+                                        <span>{{ Fmt::date($pay->paid_on) }} · {{ $pay->methodLabel() }}</span>
+                                        @if ($pay->proof)
+                                            <a class="block py-1 text-brand-700 underline" href="{{ route('transfer.show', $pay->proof) }}" target="_blank" rel="noopener">Lihat bukti transfer</a>
+                                        @endif
+                                        @if ($pay->receipt)
+                                            · <a href="{{ $pay->receipt->url() }}" target="_blank" rel="noopener noreferrer" class="font-mono font-semibold text-brand-700 hover:underline">{{ $pay->receipt->number }}</a> <a href="{{ route('receipt.pdf', $pay->receipt->token) }}" class="block text-brand-700 font-semibold">Unduh PDF</a>
+                                        @endif
+                                    @endforeach
                                 </td>
                             </tr>
                         @empty

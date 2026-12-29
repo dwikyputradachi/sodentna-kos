@@ -15,6 +15,7 @@ class StartCheckout
     {
         return DB::transaction(function () use ($rental, $plannedEnd, $by) {
             $r = Rental::lockForUpdate()->findOrFail($rental->id);
+            if ($r->outgoingHandover()->exists()) throw new DomainException('Deposit sudah dialihkan ke penghuni pengganti.');
             $leftWithoutSettlement = $r->status === 'ended' && ! DepositSettlement::where('rental_id', $r->id)->exists();
             if (! in_array($r->status, ['active', 'pending_checkout'], true) && ! $leftWithoutSettlement) throw new DomainException('Hanya sewa berjalan, atau penghuni yang sudah keluar tetapi depositnya belum diselesaikan, yang dapat diproses.');
 

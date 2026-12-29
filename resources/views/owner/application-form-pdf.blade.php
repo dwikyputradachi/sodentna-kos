@@ -79,4 +79,10 @@
     </section>
     @if ($f['consent'])<footer>Formulir ini disetujui dan ditandatangani secara digital oleh penghuni pada {{ $f['consent'] }}. Kode pengajuan {{ $f['code'] }}.</footer>@endif
 </article>
+@if (!empty($f['handover']))
+    <article class="sheet">
+        <header>@if ($pdfLogo)<img src="{{ $pdfLogo }}" alt="{{ $f['property'] }}" style="max-height:36px;max-width:190px;margin-bottom:5px;">@endif<h1>PERNYATAAN PENGALIHAN SEWA</h1><p>{{ $f['property'] }} · {{ $f['address'] }}</p></header>
+        @include('owner._handover-statement')
+    </article>
+@endif
 </body></html>

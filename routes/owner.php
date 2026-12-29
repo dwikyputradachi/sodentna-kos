@@ -51,6 +51,10 @@ Route::middleware(['web', 'auth', EnsureRole::class . ':owner,admin'])
         Route::get('penghuni/{tenant}', [T::class, 'show'])->name('tenants.show');
         Route::get('penghuni/{tenant}/edit', [T::class, 'edit'])->name('tenants.edit');
         Route::put('penghuni/{tenant}', [T::class, 'update'])->name('tenants.update');
+        Route::get('sewa/{rental}/alih-penghuni', [T::class, 'handoverForm'])->name('rentals.handover.form');
+        Route::post('sewa/{rental}/alih-penghuni', [T::class, 'handover'])->name('rentals.handover');
+        Route::post('sewa/{rental}/tautan-pengganti', [\App\Http\Controllers\Owner\HandoverInvitationController::class, 'store'])->name('rentals.handover.invite');
+        Route::delete('tautan-pengganti/{invitation}', [\App\Http\Controllers\Owner\HandoverInvitationController::class, 'revoke'])->name('rentals.handover.revoke');
         Route::post('penghuni/{tenant}/akhiri-sewa', [T::class, 'endRental'])->name('tenants.end');
         Route::post('penghuni/{tenant}/akun', [T::class, 'invitation'])->name('tenants.invitation');
         Route::get('penghuni/{tenant}/identitas', [T::class, 'idDocument'])->name('tenants.id');

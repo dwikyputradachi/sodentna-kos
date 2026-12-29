@@ -13,7 +13,7 @@ final class DepositBalance
 {
     public static function legacy(Rental $rental): bool
     {
-        return ! $rental->application_id
+        return ! $rental->incomingHandover()->exists() && ! $rental->outgoingHandover()->exists() && ! $rental->application_id
             && ! Invoice::withoutGlobalScopes()->where('property_id', $rental->property_id)->where('rental_id', $rental->id)->where('deposit_amount', '>', 0)->exists()
             && ! Payment::withoutGlobalScopes()->where('property_id', $rental->property_id)->where('rental_id', $rental->id)->where('deposit_amount', '>', 0)->exists();
     }
@@ -33,9 +33,13 @@ final class DepositBalance
         $paymentRows = Payment::withoutGlobalScopes()->whereIn('rental_id', $ids)
             ->where('deposit_amount', '>', 0)->get(['rental_id','deposit_amount','paid_on','voided_at'])->groupBy('rental_id');
 
-        return $rentals->mapWithKeys(function (Rental $rental) use ($billed, $paymentRows, $until) {
+        $transfers = \App\Models\RentalHandover::withoutGlobalScopes()->where(fn ($q) => $q->whereIn('from_rental_id', $ids)->orWhereIn('to_rental_id', $ids))->get();
+        $incoming = $transfers->keyBy('to_rental_id');
+        $outgoing = $transfers->keyBy('from_rental_id');
+
+        return $rentals->mapWithKeys(function (Rental $rental) use ($billed, $paymentRows, $until, $incoming, $outgoing) {
             $rows = $paymentRows->get($rental->id, collect());
-            if (! $rental->application_id && ! $billed->has($rental->id) && $rows->isEmpty()) {
+            if (!$incoming->has($rental->id) && ! $rental->application_id && ! $billed->has($rental->id) && $rows->isEmpty()) {
                 $received = in_array($rental->status, ['active', 'pending_checkout', 'ended'], true)
                     && (! $until || $rental->start_date->toDateString() <= $until)
                     ? (int) $rental->deposit_amount : 0;
@@ -43,7 +47,11 @@ final class DepositBalance
                 $received = (int) $rows->filter(fn ($pay) => ! $pay->voided_at
                     && (! $until || $pay->paid_on->toDateString() <= $until))->sum('deposit_amount');
             }
-            return [$rental->id => $received];
+            $in = $incoming->get($rental->id);
+            $out = $outgoing->get($rental->id);
+            if ($in && (!$until || $in->handed_over_on->toDateString() <= $until)) $received += (int) $in->deposit_amount;
+            if ($out && (!$until || $out->handed_over_on->toDateString() <= $until)) $received -= (int) $out->deposit_amount;
+            return [$rental->id => max(0, $received)];
         });
     }
 }

@@ -25,7 +25,7 @@ class AutoMessenger
         'reminder' => 'Pengingat H-3',
         'due' => 'Tagihan jatuh tempo',
         'overdue' => 'Pengingat keterlambatan',
-        'receipt' => 'Kuitansi setelah lunas',
+        'receipt' => 'Kuitansi pembayaran',
     ];
     public function __construct(private BotSender $sender)
     {
@@ -69,10 +69,10 @@ class AutoMessenger
             if (in_array('reminder', self::stages($p->id), true)) {
                 app(\App\Actions\GenerateInvoices::class)->run($p->id);
             }
-            foreach ($this->candidates($p->id) as [$invoice, $kind]) {
+            foreach ($this->candidates($p->id) as [$invoice, $kind, $payment]) {
                 if ($budget <= 0 || ! BotGuard::ready()) break 2;
 
-                $ok = $this->deliver($invoice, $kind);
+                $ok = $this->deliver($invoice, $kind, $payment);
                 if ($ok === null) continue;
 
                 $budget--;
@@ -94,7 +94,7 @@ class AutoMessenger
 
         $invoice = Invoice::withoutGlobalScopes()->find($payment->invoice_id);
 
-        return $invoice ? $this->deliver($invoice, 'receipt') : null;
+        return $invoice && !$payment->replaces_payment_id ? $this->deliver($invoice, 'receipt', $payment) : null;
     }
 
     private function candidates(int $pid): array
@@ -103,15 +103,15 @@ class AutoMessenger
         $today = Carbon::today(BillingSchedule::TZ);
         $out = [];
 
-        Invoice::withoutGlobalScopes()->where('property_id', $pid)->where('status', 'unpaid')->whereDoesntHave('pendingProof')->with('pendingProof')->orderBy('due_date')->get()
+        Invoice::withoutGlobalScopes()->where('property_id', $pid)->where('status', 'unpaid')->whereDoesntHave('pendingProof')->with(['pendingProof', 'payments'])->orderBy('due_date')->get()
             ->each(function (Invoice $i) use ($stages, $today, &$out) {
                 $kind = InvoiceState::of($i, $today)['action'];
                 if (! $kind || ! in_array($kind, $stages, true)) return;
                 if ($kind === 'overdue') {
-                    $late = (int) Carbon::parse($i->due_date->toDateString(), BillingSchedule::TZ)->diffInDays($today, false);
+                    $late = (int) Carbon::parse($i->effectiveDue()->toDateString(), BillingSchedule::TZ)->diffInDays($today, false);
                     if ($late > self::OVERDUE_WINDOW_DAYS) return; // never blast old arrears the moment the bot is switched on
                 }
-                $out[] = [$i, $kind];
+                $out[] = [$i, $kind, null];
             });
 
         if (in_array('receipt', $stages, true)) {
@@ -119,17 +119,17 @@ class AutoMessenger
                 Carbon::now()->subDays(self::RECEIPT_LOOKBACK_DAYS),
                 ($s = Settings::get($pid, 'wa_auto_since')) ? Carbon::parse($s) : Carbon::now()->subDays(self::RECEIPT_LOOKBACK_DAYS)
             );
-            $ids = Payment::withoutGlobalScopes()->where('property_id', $pid)->where('created_at', '>=', $since)->whereNull('voided_at')->pluck('invoice_id');
-            Invoice::withoutGlobalScopes()->whereIn('id', $ids)->where('status', 'paid')->get()->each(function (Invoice $i) use (&$out) {
-                $out[] = [$i, 'receipt'];
-            });
+            Payment::withoutGlobalScopes()->where('property_id', $pid)->where('created_at', '>=', $since)
+                ->whereNull('voided_at')->whereNull('replaces_payment_id')->with('invoice')->get()->each(function (Payment $p) use (&$out) {
+                    if ($p->invoice) $out[] = [$p->invoice, 'receipt', $p];
+                });
         }
 
         return $out;
     }
 
     /** @return bool|null true=sent, false=failed, null=skipped */
-    private function deliver(Invoice $invoice, string $kind): ?bool
+    private function deliver(Invoice $invoice, string $kind, ?Payment $payment = null): ?bool
     {
         if (! BotGuard::ready() || ! self::enabled((int) $invoice->property_id)) return null;
         $invoice->load(['rental' => fn ($q) => $q->withoutGlobalScopes()->with(['tenant' => fn ($t) => $t->withoutGlobalScopes(), 'room' => fn ($r) => $r->withoutGlobalScopes()])]);
@@ -139,27 +139,37 @@ class AutoMessenger
         if (strlen($phone) < 10) return null;
 
         if ($kind === 'receipt') {
-            $payment = Payment::withoutGlobalScopes()->with(['receipt' => fn ($q) => $q->withoutGlobalScopes()])->where('invoice_id', $invoice->id)->whereNull('voided_at')->first();
+            $payment = $payment ? Payment::withoutGlobalScopes()->with('receipt')->where('invoice_id', $invoice->id)->whereNull('voided_at')->find($payment->id) : null;
             if (! $payment?->receipt) return null;
+            $payment->receipt->setRelation('payment', $payment);
             $body = Messages::receipt($payment->receipt, $invoice, $property->name);
         } else {
             $body = Messages::invoice($kind, $invoice, $property->name);
         }
 
-        $log = \Illuminate\Support\Facades\DB::transaction(function () use ($invoice, $kind, $tenant, $phone, $body) {
+        $log = \Illuminate\Support\Facades\DB::transaction(function () use ($invoice, $kind, $tenant, $phone, $body, $payment) {
             if (! self::enabled((int) $invoice->property_id)) return null;
             $current = Invoice::withoutGlobalScopes()->lockForUpdate()->find($invoice->id);
             if (!$current) return null;
             if ($kind === 'receipt') {
-                if ($current->status !== 'paid') return null;
+                if (!$payment || !Payment::withoutGlobalScopes()->whereKey($payment->id)->whereNull('voided_at')->whereNull('replaces_payment_id')->exists()) return null;
             } elseif ($current->status !== 'unpaid' || InvoiceState::of($current)['action'] !== $kind) {
                 return null;
             }
-            $logs = MessageLog::withoutGlobalScopes()->where('invoice_id', $invoice->id)->where('kind', $kind)->get();
+            $stage = $kind === 'receipt' ? null : $current->effectiveDue()->toDateString();
+            if ($kind !== 'receipt' && ($stage !== $invoice->effectiveDue()->toDateString() || $current->remaining() !== $invoice->remaining())) return null;
+            $logs = MessageLog::withoutGlobalScopes()->where('invoice_id', $invoice->id)->where('kind', $kind)->get()
+                ->filter(function ($log) use ($kind, $payment, $stage, $current) {
+                    if ($kind === 'receipt') {
+                        return $log->payment_id ? (int) $log->payment_id === (int) $payment->id
+                            : str_contains($log->body, $payment->receipt->token) || str_contains($log->body, $payment->receipt->number);
+                    }
+                    return $log->stage_date ? $log->stage_date === $stage : $current->due_date->toDateString() === $stage;
+                });
             if ($logs->contains(fn ($l) => in_array($l->status, ['sent','opened','sending','uncertain','failed'], true))) return null;
             return MessageLog::withoutGlobalScopes()->create([
                 'property_id' => $invoice->property_id, 'tenant_id' => $tenant->id, 'invoice_id' => $invoice->id, 'kind' => $kind, 'channel' => 'whatsapp_bot',
-                'status' => 'sending', 'to_phone' => $phone, 'body' => $body,
+                'payment_id' => $payment?->id, 'stage_date' => $stage, 'status' => 'sending', 'to_phone' => $phone, 'body' => $body,
             ]);
         });
         if (!$log) return null;

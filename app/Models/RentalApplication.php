@@ -24,6 +24,11 @@ class RentalApplication extends Model
         ];
     }
 
+    public function handoverInvitation(): BelongsTo
+    {
+        return $this->belongsTo(HandoverInvitation::class);
+    }
+
     public function type(): BelongsTo
     {
         return $this->belongsTo(RoomType::class, 'room_type_id');

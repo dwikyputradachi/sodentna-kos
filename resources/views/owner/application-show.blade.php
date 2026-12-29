@@ -5,6 +5,7 @@
     $in = 'w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 transition focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20';
     $lbl = 'mb-1.5 block text-xs font-semibold text-slate-700';
 
+    $invite = $a->handoverInvitation;
     $rows = [
         ['Kamar pilihan pemohon', $a->room ? $a->room->code . ' · ' . ($a->room->floor->name ?? '') : '—'],
         ['Tipe kamar', $a->type->name],
@@ -16,6 +17,14 @@
         ['Tarif sesuai tipe', $a->mode === 'daily' ? Fmt::rp($a->type->daily_rate ?? 0) . ' / hari' : Fmt::rp($a->type->monthlyRate($a->occupants)) . ' / bulan'],
         ['Deposit', Fmt::rp($a->type->deposit_amount)],
     ];
+
+    if ($invite) {
+        $rows[7] = ['Sewa bulanan', Fmt::rp($invite->rate)];
+        $rows[8] = ['Deposit diteruskan', Fmt::rp($invite->deposit_amount)];
+        $rows[] = ['Penghuni sebelumnya', $invite->predecessor_name];
+        $rows[] = ['Tagihan berikutnya', Fmt::date($invite->next_due_date)];
+        $rows[] = ['Pembayaran awal baru', 'Rp0'];
+    }
 
     $person = [
         ['Nama lengkap', $a->name . ($a->name_2 ? ' & ' . $a->name_2 : '')],
@@ -143,6 +152,19 @@
         @if ($a->status === 'pending')
             <div class="grid gap-5 lg:grid-cols-2">
                 {{-- Panel Setujui --}}
+                @if ($invite)
+                    <x-owner.card title="Setujui pengalihan">
+                        <form method="POST" action="{{ route('owner.applications.approve', $a) }}" class="space-y-4 p-5 text-sm" onsubmit="return confirm('Alihkan sewa dan deposit sekarang?')">
+                            @csrf
+                            <div class="rounded-lg bg-teal-50 p-3 text-navy">
+                                <p class="font-semibold">Kamar {{ $a->room?->code }} · {{ $invite->predecessor_name }} → {{ $a->name }}</p>
+                                <p class="mt-1">Deposit {{ Fmt::rp($invite->deposit_amount) }} diteruskan. Tidak ada pembayaran awal baru.</p>
+                            </div>
+                            <label class="flex items-start gap-2"><input type="checkbox" name="confirm_handover" value="1" required class="mt-1 h-5 w-5">Saya telah memeriksa identitas, memastikan persetujuan penghuni lama dan baru, serta sewa dibayar sampai tagihan berikutnya.</label>
+                            <button class="rounded-lg bg-brand-700 px-5 py-3 font-semibold text-white">Setujui &amp; alihkan penghuni</button>
+                        </form>
+                    </x-owner.card>
+                @else
                 <x-owner.card title="Setujui pengajuan" note="Otomatis membuat data penghuni, akun portal, dan status kamar menjadi Dipesan.">
                     @php
                         $req = $a->room;
@@ -184,6 +206,7 @@
                     </form>
                 </x-owner.card>
 
+                @endif
                 {{-- Panel Tolak --}}
                 <x-owner.card title="Tolak pengajuan" note="Alasan penolakan akan ditampilkan saat pemohon mengecek status pengajuan.">
                     <form method="POST" action="{{ route('owner.applications.reject', $a) }}" onsubmit="return confirm('Tolak pengajuan ini?')" class="space-y-4 p-5 text-sm">
@@ -253,6 +276,7 @@
             </x-owner.card>
         @endif
 
+        @if (!$invite)
         {{-- 3. HAPUS RIWAYAT PENGAJUAN --}}
         <x-owner.card title="Hapus riwayat pengajuan" note="Menghapus data pengajuan beserta berkas identitas yang diunggah pada pengajuan ini secara permanen.">
             <div class="flex flex-wrap items-center justify-between gap-4 p-5 text-sm">
@@ -270,5 +294,6 @@
                 @endif
             </div>
         </x-owner.card>
+        @endif
     </div>
 </x-owner.layout>

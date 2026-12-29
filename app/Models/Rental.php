@@ -35,6 +35,16 @@ class Rental extends Model
         return $this->hasOne(DepositSettlement::class);
     }
 
+    public function incomingHandover()
+    {
+        return $this->hasOne(RentalHandover::class, 'to_rental_id');
+    }
+
+    public function outgoingHandover()
+    {
+        return $this->hasOne(RentalHandover::class, 'from_rental_id');
+    }
+
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class);

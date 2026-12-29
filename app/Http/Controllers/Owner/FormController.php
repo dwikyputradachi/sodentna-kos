@@ -99,12 +99,19 @@ class FormController extends Controller
     {
         $pid = $this->pid();
         $rental = Rental::where('application_id', $a->id)->first();
+        $invite = $a->handoverInvitation;
         $daily = $a->mode === 'daily';
-        $rate = $rental ? (int) $rental->rate : ($daily ? (int) $a->type->daily_rate : $a->type->monthlyRate($a->occupants));
-        $deposit = (int) ($rental->deposit_amount ?? $a->type->deposit_amount);
+        $rate = $invite ? (int) $invite->rate : ($rental ? (int) $rental->rate : ($daily ? (int) $a->type->daily_rate : $a->type->monthlyRate($a->occupants)));
+        $deposit = (int) ($invite?->deposit_amount ?? $rental->deposit_amount ?? $a->type->deposit_amount);
         $approved = $a->status === 'approved';
 
         return $this->base($pid) + [
+            'handover' => $invite ? [
+                'predecessor' => $invite->predecessor_name, 'date' => Fmt::date($invite->handed_over_on),
+                'next' => Fmt::date($invite->next_due_date), 'deposit' => Fmt::rp($invite->deposit_amount),
+                'rate' => Fmt::rp($invite->rate), 'status' => $a->statusLabel(),
+                'approvedOn' => $approved ? Fmt::date($a->reviewed_at?->copy()->timezone('Asia/Jakarta')) : null,
+            ] : null,
             'blank' => false, 'names' => array_values(array_filter([$a->name, $a->name_2])), 'birthPlace' => $a->birth_place,
             'birthDate' => $a->birth_date ? Fmt::date($a->birth_date, 'j F Y') : null, 'originAddress' => $a->address, 'idNumber' => $a->id_number,
             'phone' => Credentials::username((string) $a->phone), 'religion' => $a->religion, 'job' => $this->job($a->job), 'institution' => $a->institution,

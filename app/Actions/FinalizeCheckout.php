@@ -36,6 +36,9 @@ class FinalizeCheckout
             if ($rental->invoices()->whereHas('pendingProof')->exists()) {
                 throw new DomainException('Periksa bukti transfer sebelum mengembalikan deposit.');
             }
+            if ($rental->invoices()->where('status', 'unpaid')->whereDate('due_date', '>', $end->toDateString())->whereHas('payments')->exists()) {
+                throw new DomainException('Ada tagihan periode berikutnya yang sudah dibayar sebagian. Periksa pembayaran sebelum menyelesaikan sewa.');
+            }
             $arrears = Invoice::where('rental_id', $rental->id)->where('status', 'unpaid')->whereDate('due_date', '<=', $end->toDateString())->count();
             if ($arrears > 0 && empty($d['ack_arrears'])) {
                 throw new DomainException('Masih ada ' . $arrears . ' tagihan belum dibayar sampai tanggal keluar. Centang konfirmasi bila tetap ingin menyelesaikan.');

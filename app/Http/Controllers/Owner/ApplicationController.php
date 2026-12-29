@@ -31,7 +31,7 @@ class ApplicationController extends Controller
     {
         $this->pid();
         $status = $r->query('status');
-        $q = App::with(['type', 'room'])->latest('id');
+        $q = App::with(['type', 'room', 'handoverInvitation'])->latest('id');
         if (in_array($status, array_keys(App::STATUSES), true)) $q->where('status', $status);
 
         return view('owner.applications', [
@@ -42,7 +42,7 @@ class ApplicationController extends Controller
 
     public function show(App $application)
     {
-        $application->load(['type', 'tenant.user', 'room.floor']);
+        $application->load(['type', 'tenant.user', 'room.floor', 'handoverInvitation']);
 
         $rooms = Room::with(['type', 'floor'])->where('status', 'available')->get()
             ->filter(fn ($r) => $r->type->capacity >= $application->occupants && ($application->mode !== 'daily' || $r->type->allows_daily))
@@ -60,14 +60,27 @@ class ApplicationController extends Controller
         $d = $r->validate(['room_id' => ['nullable', Rule::exists('rooms', 'id')->where('property_id', $pid)]]);
         $roomId = (int) ($d['room_id'] ?? $application->room_id);
 
+        $handover = (bool) $application->handover_invitation_id;
+        if ($handover) {
+            $r->validate(['confirm_handover' => ['accepted']]);
+        }
+
         if (! $roomId) return back()->withErrors(['room_id' => 'Pilih kamar terlebih dahulu.']);
 
         try {
-            [$rental, $plain, $user] = $action->handle($application, $roomId, $r->user());
+            if ($handover) {
+                [$rental, $plain, $user] = app(\App\Actions\ApproveHandoverApplication::class)->handle($application, $r->user());
+            } else {
+                [$rental, $plain, $user] = $action->handle($application, $roomId, $r->user());
+            }
         } catch (DomainException $e) {
             return back()->withErrors(['room_id' => $e->getMessage()]);
         }
 
+        if ($handover && !$plain) {
+            return redirect()->route('owner.applications.show', $application)
+                ->with('ok', 'Pengalihan disetujui. Penghuni aktif dan dapat memakai akun miliknya yang sudah ada.');
+        }
         $isReset = false;
         if (! $plain) {
             $plain = app(IssuePassword::class)->handle($user);
@@ -90,9 +103,11 @@ class ApplicationController extends Controller
         );
 
         return redirect()->route('owner.applications.show', $application)
-            ->with('ok', $creds['bot_sent'] === true
+            ->with('ok', $handover
+                ? ($creds['bot_sent'] === true ? 'Pengalihan disetujui. Akun baru dikirim via WhatsApp.' : 'Pengalihan disetujui. Akun baru siap disalin atau dikirim via WhatsApp.')
+                : ($creds['bot_sent'] === true
                 ? 'Pengajuan disetujui. Kamar kini Dipesan dan detail akun otomatis dikirim ke WhatsApp penghuni.'
-                : 'Pengajuan disetujui. Kamar kini Dipesan dan akun penghuni sudah dibuat: salin atau kirim kata sandinya di bawah.')
+                : 'Pengajuan disetujui. Kamar kini Dipesan dan akun penghuni sudah dibuat: salin atau kirim kata sandinya di bawah.'))
             ->with('credentials', $creds);
     }
 
@@ -165,6 +180,9 @@ class ApplicationController extends Controller
     {
         $this->pid();
 
+        if ($application->handover_invitation_id) {
+            return back()->withErrors(['app' => 'Formulir pengalihan disimpan sebagai riwayat.']);
+        }
         if (Rental::where('application_id', $application->id)->whereIn('status', ['reserved', 'active'])->exists()) {
             return back()->withErrors(['app' => 'Pengajuan ini sedang memiliki sewa aktif/dipesan. Akhiri sewa terlebih dahulu sebelum menghapus riwayat pengajuan.']);
         }

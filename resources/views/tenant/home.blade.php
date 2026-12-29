@@ -97,9 +97,9 @@
 
                         @if ($next)
                             <div class="pt-1">
-                                <div class="text-3xl font-bold tracking-tight text-navy tabular-nums">{{ Fmt::rp($next['i']->total_amount) }}</div>
+                                <div class="text-3xl font-bold tracking-tight text-navy tabular-nums">{{ Fmt::rp($next['i']->remaining()) }}</div>
                                 <p class="mt-1 text-sm text-slate-600">{{ $next['i']->periodLabel() }}</p>
-                                <p class="mt-0.5 text-xs text-slate-400">Jatuh tempo <span class="font-medium text-slate-600">{{ Fmt::date($next['i']->due_date) }}</span></p>
+                                <p class="mt-0.5 text-xs text-slate-400">Jatuh tempo <span class="font-medium text-slate-600">{{ Fmt::date($next['i']->effectiveDue()) }}</span></p>
                             </div>
                         @elseif ($rental->status === 'reserved' && $first)
                             <div class="pt-1">

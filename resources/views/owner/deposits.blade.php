@@ -26,12 +26,18 @@
                 <tr>
                     <td class="px-4 py-3"><a href="{{ route('owner.tenants.show', $rt->tenant_id) }}" class="font-medium text-brand-700">{{ $rt->tenant->name }}</a></td>
                     <td class="px-4 py-3">{{ $rt->room->code }}</td>
-                    <td class="px-4 py-3">{{ Fmt::rp($row['received']) }}</td>
+                    <td class="px-4 py-3">{{ Fmt::rp($row['transfer']?->deposit_amount ?? $row['received']) }}
+                        @if (!$s && !$row['transfer'] && $row['received'] < $rt->deposit_amount && $rt->status !== 'ended')
+                            <div class="text-xs text-amber-800">Sisa {{ Fmt::rp($rt->deposit_amount - $row['received']) }}</div>
+                        @endif
+                        @if ($rt->incomingHandover)<div class="text-xs text-slate-500">Dari {{ $rt->incomingHandover->predecessor->tenant->name }}</div>@endif
+                    </td>
                     <td class="px-4 py-3">{{ $s ? Fmt::rp($s->deducted) : '—' }}</td>
                     <td class="px-4 py-3">{{ $s ? Fmt::rp($s->refund) : '—' }}@if ($s && $s->shortfall > 0)<div class="text-[11px] text-red-600">kekurangan {{ Fmt::rp($s->shortfall) }}</div>@endif</td>
                     <td class="px-4 py-3"><x-owner.badge :label="$row['label']" /></td>
                     <td class="px-4 py-3">
-                        @if ($s)<a href="{{ $s->url() }}" target="_blank" class="text-xs font-medium text-brand-700">Kuitansi {{ $s->number }}</a> <a href="{{ route('receipt.deposit.pdf', $s->token) }}" class="text-xs font-semibold text-brand-700">Unduh PDF</a>
+                        @if ($row['transfer'])<a class="text-brand-700 font-medium" href="{{ route('owner.tenants.show', $row['transfer']->successor->tenant_id) }}">Dialihkan ke {{ $row['transfer']->successor->tenant->name }}</a>
+                        @elseif ($s)<a href="{{ $s->url() }}" target="_blank" class="text-xs font-medium text-brand-700">Kuitansi {{ $s->number }}</a> <a href="{{ route('receipt.deposit.pdf', $s->token) }}" class="text-xs font-semibold text-brand-700">Unduh PDF</a>
                         @elseif ($row['co'])<a href="{{ route('owner.checkout.show', $row['co']) }}" class="text-xs font-medium text-brand-700">Lanjutkan pengembalian</a>
                         @else<form method="POST" action="{{ route('owner.checkout.start', $rt->tenant_id) }}">@csrf<input type="hidden" name="rental_id" value="{{ $rt->id }}"><button class="rounded-md border border-slate-300 px-2.5 py-1 text-xs font-medium">{{ $rt->status === 'ended' ? 'Selesaikan deposit' : 'Hitung pengembalian' }}</button></form>@endif
                     </td>

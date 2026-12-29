@@ -3,7 +3,7 @@
 <x-tenant.layout title="Riwayat Pembayaran" active="history">
     <div>
         <h1 class="text-xl font-semibold tracking-tight text-navy">Riwayat Pembayaran</h1>
-        <p class="mt-0.5 text-sm text-slate-500">Daftar pembayaran lunas beserta kuitansi resmi Anda.</p>
+        <p class="mt-0.5 text-sm text-slate-500">Daftar pembayaran yang diterima beserta kuitansi resmi Anda.</p>
     </div>
 
     @if ($payments->isEmpty())
@@ -37,7 +37,7 @@
                         </div>
 
                         <span class="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700">
-                            Lunas
+                            Diterima
                         </span>
                     </div>
 

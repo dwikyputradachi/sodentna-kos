@@ -19,6 +19,7 @@ class ApproveApplication
     {
         return DB::transaction(function () use ($application, $roomId, $by) {
             $app = RentalApplication::lockForUpdate()->findOrFail($application->id);
+            if ($app->handover_invitation_id) throw new DomainException('Gunakan persetujuan pengalihan penghuni.');
             if ($app->status !== 'pending') throw new DomainException('Pengajuan ini sudah diproses.');
 
             $room = Room::lockForUpdate()->with('type')->findOrFail($roomId);

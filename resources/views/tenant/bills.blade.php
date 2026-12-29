@@ -38,7 +38,7 @@
                             <div class="text-xl font-bold tracking-tight text-navy sm:text-2xl">{{ Fmt::rp($i->total_amount) }}</div>
 
                             <div class="text-xs text-slate-500">
-                                Jatuh tempo <span class="font-medium text-slate-700">{{ Fmt::date($i->due_date) }}</span>
+                                Jatuh tempo <span class="font-medium text-slate-700">{{ Fmt::date($i->effectiveDue()) }}</span>
                             </div>
                         </div>
 
@@ -53,11 +53,16 @@
                     @endif
 
                     @if ($isUnpaid)
+                        @if ($i->payments->isNotEmpty())
+                            <p class="mt-2 text-sm font-semibold text-emerald-700">Diterima {{ Fmt::rp($i->payments->sum('amount')) }} · Sisa tagihan {{ Fmt::rp($i->remaining()) }}</p>
+                        @endif
                         @include('tenant._submit-transfer')
-                    @elseif ($i->payment?->receipt)
+                    @endif
+                    @foreach ($i->payments as $p)
+                    @if ($p->receipt)
                         <div class="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
                             <a
-                                href="{{ $i->payment->receipt->url() }}"
+                                href="{{ $p->receipt->url() }}"
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 class="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-700 hover:text-brand hover:underline"
@@ -65,14 +70,15 @@
                                 <svg class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor">
                                     <path stroke-linecap="round" stroke-linejoin="round" d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m2.25 0H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
                                 </svg>
-                                <span>Lihat Kuitansi {{ $i->payment->receipt->number }}</span>
+                                <span>Lihat Kuitansi {{ $p->receipt->number }}</span>
                             </a>
-                            <a href="{{ route('receipt.pdf', $i->payment->receipt->token) }}" class="inline-flex rounded-lg bg-brand-700 px-3 py-2 text-xs font-semibold text-white">Unduh PDF</a>
-                            @if ($i->payment->proof)
-                                <a class="text-xs font-semibold text-brand-700 underline" target="_blank" rel="noopener" href="{{ route('transfer.show', $i->payment->proof) }}">Lihat bukti transfer</a>
+                            <a href="{{ route('receipt.pdf', $p->receipt->token) }}" class="inline-flex rounded-lg bg-brand-700 px-3 py-2 text-xs font-semibold text-white">Unduh PDF</a>
+                            @if ($p->proof)
+                                <a class="text-xs font-semibold text-brand-700 underline" target="_blank" rel="noopener" href="{{ route('transfer.show', $p->proof) }}">Lihat bukti transfer</a>
                             @endif
                         </div>
                     @endif
+                    @endforeach
                 </div>
             @endforeach
         </div>

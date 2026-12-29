@@ -102,9 +102,9 @@
                         </div>
                         <div class="text-right">
                             <x-owner.badge :label="$x['s']['label']" />
-                            <div class="mt-1 text-slate-600">{{ Fmt::date($bill->due_date) }}</div>
+                            <div class="mt-1 text-slate-600">{{ Fmt::date($bill->effectiveDue()) }}</div>
                         </div>
-                        <strong class="text-navy tabular-nums md:text-right">{{ Fmt::rp($bill->total_amount) }}</strong>
+                        <strong class="text-navy tabular-nums md:text-right">{{ Fmt::rp($bill->remaining()) }}</strong>
                         <a href="{{ route('owner.billing', ['tab' => 'semua', 'q' => $bill->number, 'pilih' => $bill->id]) }}#tagihan-{{ $bill->id }}" class="inline-flex items-center justify-center rounded-lg bg-brand-50 px-3 py-2 font-semibold text-brand-700 hover:underline">Buka tagihan →</a>
                     </div>
                 @empty

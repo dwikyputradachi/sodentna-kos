@@ -4,6 +4,8 @@ namespace App\Http\Controllers\Site;
 
 use App\Http\Controllers\Controller;
 use App\Models\Floor;
+use App\Models\HandoverInvitation;
+use App\Models\Rental;
 use App\Models\Property;
 use App\Models\RentalApplication as App;
 use App\Models\Room;
@@ -18,6 +20,7 @@ use App\Support\SiteProperty;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -38,9 +41,23 @@ class ApplicationController extends Controller
         ])->all();
     }
 
-    public function create(Request $r)
+    private function openInvitation(int $id, bool $lock = false): HandoverInvitation
     {
-        $p = SiteProperty::find();
+        $query = HandoverInvitation::withoutGlobalScopes();
+        if ($lock) $query->lockForUpdate();
+        $invite = $query->findOrFail($id);
+        $lease = Rental::withoutGlobalScopes()->findOrFail($invite->rental_id);
+        abort_unless(!$invite->revoked_at && $invite->expires_at->isFuture() && !$invite->application()->withoutGlobalScopes()->exists()
+            && Property::whereKey($invite->property_id)->where('is_active', true)->exists()
+            && $invite->matches($lease), 410, 'Tautan sudah digunakan, dibatalkan, atau data sewa berubah. Hubungi pengelola.');
+
+        return $invite;
+    }
+
+    public function create(Request $r, ?int $invitation = null)
+    {
+        $invite = $invitation === null ? null : $this->openInvitation($invitation);
+        $p = $invite ? Property::findOrFail($invite->property_id) : SiteProperty::find();
         $plans = Plans::for($p);
         $floors = $p ? $this->floors($p) : [];
         $rooms = collect($floors)->pluck('rooms')->flatten(1)->keyBy('id');
@@ -53,20 +70,43 @@ class ApplicationController extends Controller
             $sel = collect($plans)->first(fn ($x) => $x['available'])['key'] ?? 'one';
         }
 
+        if ($invite) {
+            $selRoom = $invite->room_id;
+            $sel = (int) $invite->occupants === 2 ? 'two' : 'one';
+            $rm = $rooms->get($selRoom);
+            abort_unless($rm, 410);
+            $rm['available'] = true; // Only this signed form; the public room remains occupied.
+            $rm['rate_one'] = $rm['rate_two'] = (int) $invite->rate;
+            $rm['deposit'] = (int) $invite->deposit_amount;
+            $rooms = collect([$selRoom => $rm]);
+            $floors = [];
+        }
         // All plans use the new 19 rules.
         $dep = fn ($pl) => Terbilang::money((int) ($pl['deposit'] ?? $plans['one']['deposit'] ?? 0));
         $rulesByPlan = ['one' => Rules::forOccupants(1, $dep($plans['one'])), 'two' => Rules::forOccupants(2, $dep($plans['two'])), 'daily' => Rules::forOccupants(1, $dep($plans['daily']))];
 
-        return view('site.apply', [
+        if ($invite) {
+            $rulesByPlan[$sel] = Rules::forOccupants((int) $invite->occupants, Terbilang::money((int) $invite->deposit_amount));
+        }
+
+        $view = view('site.apply', [
+            'invite' => $invite,
             'rulesByPlan' => $rulesByPlan, 'pledge' => Rules::PLEDGE, 'emergency' => $p ? Settings::get($p->id, 'emergency_phone', '081364449270') : '081364449270',
             'plans' => $plans, 'sel' => $sel, 'floors' => $floors, 'rooms' => $rooms, 'selRoom' => $selRoom,
             'any' => $rooms->contains('available', true),
         ]);
+        return $invite ? response($view)->header('Cache-Control', 'private, no-store')->header('Referrer-Policy', 'no-referrer') : $view;
     }
 
-    public function store(Request $r)
+    public function store(Request $r, ?int $invitation = null)
     {
-        $p = SiteProperty::get();
+        $invite = $invitation === null ? null : $this->openInvitation($invitation);
+        $p = $invite ? Property::findOrFail($invite->property_id) : SiteProperty::get();
+        if ($invite) {
+            // Fixed terms come from the invitation, never hidden form values.
+            $r->merge(['room_id' => $invite->room_id, 'plan' => (int) $invite->occupants === 2 ? 'two' : 'one',
+                'start_date' => $invite->handed_over_on->toDateString()]);
+        }
         $plans = Plans::for($p);
         $key = (string) $r->input('plan');
 
@@ -85,7 +125,7 @@ class ApplicationController extends Controller
         $rules = [
             'plan' => ['required', 'in:one,two,daily'],
             'room_id' => ['required', Rule::exists('rooms', 'id')->where('property_id', $p->id)],
-            'start_date' => ['required', 'date', 'after_or_equal:' . $today],
+            'start_date' => $invite ? ['required', 'date_format:Y-m-d'] : ['required', 'date', 'after_or_equal:' . $today],
             'payment_method' => ['required', 'in:transfer,cash'],
             'name' => ['required', 'string', 'max:100'],
             'id_number' => ['required', 'regex:/^[A-Za-z0-9]{6,30}$/'],
@@ -98,6 +138,8 @@ class ApplicationController extends Controller
             'consent' => ['accepted'],
             'signature' => ['required', 'string'],
         ];
+
+        if ($invite) $rules['handover_consent'] = ['accepted'];
 
         if ($monthly) {
             $rules += [
@@ -160,7 +202,7 @@ class ApplicationController extends Controller
         // The applicant chooses the room, so check it again on the server: available and suitable for the plan.
         $room = Room::withoutGlobalScopes()->with(['type' => fn ($q) => $q->withoutGlobalScopes()])->findOrFail($d['room_id']);
         $t = $room->type;
-        if ($room->status !== 'available') {
+        if (!$invite && $room->status !== 'available') {
             return back()->withInput()->withErrors(['room_id' => 'Kamar ' . $room->code . ' sudah tidak tersedia. Silakan pilih kamar lain.']);
         }
         if ($pl['occupants'] > $t->capacity) {
@@ -176,15 +218,23 @@ class ApplicationController extends Controller
         if (! $bin || ! str_starts_with($bin, "\x89PNG") || ! @getimagesizefromstring($bin)) {
             return back()->withInput()->withErrors(['signature' => 'Tanda tangan tidak valid. Silakan tanda tangani ulang.']);
         }
-        $rules = Rules::forOccupants($pl['occupants'], Terbilang::money((int) $t->deposit_amount));
+        $rules = Rules::forOccupants($pl['occupants'], Terbilang::money((int) ($invite?->deposit_amount ?? $t->deposit_amount)));
 
         $phoneN = Billing::phone($d['phone']);
 
-        // Same person + same room with a pending application: do not create a duplicate.
-        $app = App::withoutGlobalScopes()->where('property_id', $p->id)->where('phone', $phoneN)->where('room_id', $room->id)->where('status', 'pending')->first();
-        $existing = (bool) $app;
+        if ($invite && $phoneN !== $invite->phone) {
+            return back()->withInput()->withErrors(['phone' => 'Gunakan nomor WhatsApp yang didaftarkan oleh pengelola untuk tautan ini.']);
+        }
 
-        $app ??= App::create([
+        [$app, $existing] = DB::transaction(function () use ($invite, $p, $phoneN, $room, $pl, $d, $monthly, $two, $r, $bin, $rules) {
+            if ($invite) $this->openInvitation($invite->id, true);
+            // A signed link is single-use; ordinary applications keep their original duplicate check.
+            $app = $invite ? null : App::withoutGlobalScopes()->where('property_id', $p->id)->where('phone', $phoneN)
+                ->where('room_id', $room->id)->whereNull('handover_invitation_id')->where('status', 'pending')->first();
+            $existing = (bool) $app;
+
+            $app ??= App::create([
+            'handover_invitation_id' => $invite?->id,
             'property_id' => $p->id, 'code' => $this->newCode(), 'room_id' => $room->id, 'room_type_id' => $room->room_type_id,
             'mode' => $pl['mode'], 'occupants' => $pl['occupants'],
             'start_date' => $d['start_date'], 'end_date' => $monthly ? null : $d['end_date'], 'payment_method' => $d['payment_method'],
@@ -197,10 +247,12 @@ class ApplicationController extends Controller
             'id_doc_2_path' => $two && $r->hasFile('id_doc_2') ? $r->file('id_doc_2')->store('identitas') : null,
             'signature_path' => $this->storeSignature($bin), 'rules_text' => json_encode($rules, JSON_UNESCAPED_UNICODE), 'consent_ip' => $r->ip(), 'consent_ua' => Str::limit((string) $r->userAgent(), 250, ''),
             'consented_at' => now(), 'status' => 'pending',
-        ]);
+            ]);
+            return [$app, $existing];
+        }, 3);
 
         return redirect()->route('site.apply')->with('done', [
-            'code' => $app->code, 'existing' => $existing, 'last4' => substr($phoneN, -4), 'phone' => $phoneN, 'plan' => $pl['label'] . ' · Kamar ' . $room->code,
+            'code' => $app->code, 'existing' => $existing, 'last4' => substr($phoneN, -4), 'phone' => $phoneN, 'plan' => ($invite ? 'Pengganti penghuni' : $pl['label']) . ' · Kamar ' . $room->code,
         ]);
     }
 

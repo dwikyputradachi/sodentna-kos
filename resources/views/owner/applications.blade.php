@@ -81,6 +81,7 @@
                                     <a href="{{ route('owner.applications.show', $a) }}" class="font-semibold text-navy transition hover:text-brand-700 hover:underline">
                                         {{ $a->name }}
                                     </a>
+                                    @if ($a->handoverInvitation)<div class="mt-1 text-xs font-semibold text-brand-700">Alih penghuni · Kamar {{ $a->room?->code }}</div>@endif
                                     @if ($a->name_2)
                                         <div class="mt-0.5 text-xs text-slate-500">&amp; {{ $a->name_2 }}</div>
                                     @endif

@@ -96,7 +96,7 @@ class TenantController extends Controller
         };
         // Include all rentals that overlap the month, without relying on their current status.
         $rentals = Rental::with(['tenant', 'room', 'invoices' => fn ($iv) => $iv
-            ->whereBetween('period_start', [$from, $to])->with(['payment', 'pendingProof'])->orderBy('due_date')])
+            ->whereBetween('period_start', [$from, $to])->with(['payment', 'payments', 'pendingProof'])->orderBy('due_date')])
             ->whereDate('start_date', '<=', $to)
             ->where(fn ($w) => $w->whereNull('end_date')->orWhereDate('end_date', '>=', $from))
             ->tap($search)->get()->sortBy(fn ($rt) => $rt->room->code, SORT_NATURAL)->values();
@@ -314,7 +314,7 @@ class TenantController extends Controller
 
     public function show(Tenant $tenant)
     {
-        $tenant->load(['user', 'rentals.room.floor']);
+        $tenant->load(['user', 'rentals.room.floor', 'rentals.outgoingHandover.successor.tenant', 'rentals.incomingHandover.predecessor.tenant']);
         $current = $tenant->rentals->first(fn ($x) => in_array($x->status, ['reserved', ...self::CURRENT], true));
         $rentalIds = $tenant->rentals->pluck('id');
 
@@ -322,11 +322,45 @@ class TenantController extends Controller
             't' => $tenant,
             'current' => $current,
             'credentials' => session('credentials'),
-            'invoices' => \App\Models\Invoice::with(['payment.receipt', 'payment.proof', 'pendingProof'])->whereIn('rental_id', $rentalIds)->orderByDesc('due_date')->get(),
+            'invoices' => \App\Models\Invoice::with(['payments.receipt', 'payments.proof', 'payment.receipt', 'pendingProof'])->whereIn('rental_id', $rentalIds)->orderByDesc('due_date')->get(),
             'records' => \App\Models\MaintenanceRecord::with('room')->whereIn('rental_id', $rentalIds)->orderByDesc('reported_on')->orderByDesc('id')->get(),
             'checkout' => \App\Models\Checkout::whereIn('rental_id', $rentalIds)->where('status', 'draft')->first(),
             'application' => \App\Models\RentalApplication::where('tenant_id', $tenant->id)->where('status', 'approved')->latest('id')->first(),
         ]);
+    }
+
+    public function handoverForm(Rental $rental)
+    {
+        $this->pid();
+        $rental->load(['tenant', 'room', 'outgoingHandover']);
+        abort_if($rental->outgoingHandover || $rental->mode !== 'monthly', 422);
+        $candidates = Rental::with('tenant')->where('room_id', $rental->room_id)->where('id', '!=', $rental->id)
+            ->whereIn('status', ['active', 'reserved'])->get();
+        $due = $rental->invoices()->where('status', 'unpaid')->orderBy('period_start')->first()?->period_start
+            ?? $rental->next_due_date
+            ?? BillingSchedule::upcoming(Carbon::today(BillingSchedule::TZ), (int) ($rental->billing_anchor_day ?: $rental->start_date->day));
+        $invite = \App\Models\HandoverInvitation::with('application')->where('rental_id', $rental->id)
+            ->whereNull('revoked_at')->latest('id')->first();
+        return view('owner.tenant-handover', ['lease' => $rental, 'candidates' => $candidates, 'due' => $due, 'invite' => $invite]);
+    }
+
+    public function handover(Request $r, Rental $rental, \App\Actions\TransferRental $action)
+    {
+        $pid = $this->pid();
+        $d = $r->validate([
+            'successor_id' => ['nullable', Rule::exists('rentals', 'id')->where('property_id', $pid)],
+            'name' => ['required_without:successor_id', 'nullable', 'string', 'max:100'],
+            'phone' => ['required_without:successor_id', 'nullable', 'regex:/^(\+?62|0)8[0-9]{8,12}$/'],
+            'handed_over_on' => ['required', 'date_format:Y-m-d', 'before_or_equal:'.now('Asia/Jakarta')->toDateString()],
+            'next_due_date' => ['required', 'date_format:Y-m-d', 'after_or_equal:handed_over_on'],
+            'confirm' => ['accepted'],
+        ]);
+        try {
+            $new = $action->handle($rental, $d, $r->user());
+        } catch (DomainException $e) {
+            return back()->withInput()->withErrors(['handover' => $e->getMessage()]);
+        }
+        return redirect()->route('owner.tenants.show', $new->tenant_id)->with('ok', 'Alih penghuni berhasil. Periode sewa dan deposit diteruskan tanpa transaksi kas baru.');
     }
 
     public function edit(Tenant $tenant)
@@ -428,6 +462,9 @@ class TenantController extends Controller
                 $oldRoomId = (int) $current->room_id;
                 $newRoomId = (int) $d['room_id'];
 
+                if ($current->outgoingHandover()->exists()) {
+                    return [$synced, $skipped]; // historical lease terms stay intact after handover
+                }
                 // Jika pindah kamar & sewa masih aktif, sinkronkan status kamar lama & kamar baru
                 if ($oldRoomId !== $newRoomId && in_array($current->status, ['reserved', ...self::CURRENT], true)) {
                     $stillUsed = Rental::where('room_id', $oldRoomId)
@@ -453,7 +490,7 @@ class TenantController extends Controller
                     'end_date' => $d['end_date'] ?? $current->end_date,
                     'next_due_date' => $d['next_due_date'] ?? $current->next_due_date,
                     'rate' => $d['rate'] ?? $current->rate,
-                    'deposit_amount' => $d['deposit_amount'] ?? $current->deposit_amount,
+                    'deposit_amount' => ($current->incomingHandover()->exists() || $current->outgoingHandover()->exists()) ? $current->deposit_amount : ($d['deposit_amount'] ?? $current->deposit_amount),
                 ]);
 
                 // Reconcile the current billing month (and future bills), even if the

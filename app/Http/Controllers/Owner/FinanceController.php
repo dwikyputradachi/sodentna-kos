@@ -147,33 +147,21 @@ class FinanceController extends Controller
             'deposit_amount' => ['required', 'integer', 'min:0', 'max:1000000000'],
             'method' => ['required', 'in:cash,transfer'],
             'note' => ['nullable', 'string', 'max:200'],
+            'reason' => ['required', 'string', 'max:200'],
+            'deposit_due_date' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:paid_on'],
         ]);
 
         if (($d['rent_amount'] + $d['deposit_amount']) <= 0) {
             return back()->with('err', 'Total nominal sewa dan deposit harus lebih dari Rp 0.');
         }
 
-        DB::transaction(function () use ($payment, $d) {
-            $total = (int) $d['rent_amount'] + (int) $d['deposit_amount'];
+        try {
+            app(\App\Actions\CorrectPayment::class)->handle($payment, $d, $r->user());
+        } catch (\DomainException $e) {
+            return back()->with('err', $e->getMessage());
+        }
 
-            $payment->update([
-                'paid_on' => $d['paid_on'],
-                'rent_amount' => $d['rent_amount'],
-                'deposit_amount' => $d['deposit_amount'],
-                'amount' => $total,
-                'method' => $d['method'],
-                'note' => $d['note'] ?? null,
-            ]);
-
-            if ($payment->invoice) {
-                $payment->invoice->update([
-                    'rent_amount' => $d['rent_amount'],
-                    'deposit_amount' => $d['deposit_amount'],
-                    'total_amount' => $total,
-                ]);
-            }
-        });
-
-        return back()->with('ok', 'Data pembayaran berhasil diperbarui dan saldo kas otomatis disesuaikan.');
+        $redirect = $r->boolean('from_billing') ? redirect()->route('owner.billing', ['tab' => 'semua', 'q' => $payment->invoice->number]) : back();
+        return $redirect->with('ok', 'Pembayaran dikoreksi. Kuitansi lama dibatalkan, kuitansi baru tersedia di Tagihan & Pembayaran. Kirim ulang secara manual setelah diperiksa.');
     }
 }

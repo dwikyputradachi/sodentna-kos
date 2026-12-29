@@ -32,7 +32,7 @@ class PageController extends Controller
     /** First payment = first month's rent + deposit (monthly) or the whole stay (daily). */
     private function firstPayment(?Rental $r): ?array
     {
-        if (! $r) return null;
+        if (! $r || $r->incomingHandover()->exists()) return null;
 
         if ($r->mode === 'daily') {
             $nights = max(1, (int) $r->start_date->diffInDays($r->end_date));
@@ -51,8 +51,8 @@ class PageController extends Controller
 
         app(GenerateInvoices::class)->run($t->property_id); // keeps upcoming bills fresh even without the scheduler
         $rentalIds = Rental::where('tenant_id', $t->id)->pluck('id');
-        $invoices = Invoice::with(['payment.receipt', 'payment.proof', 'pendingProof', 'latestProof', 'rental'])->whereIn('rental_id', $rentalIds)->orderByDesc('due_date')->get()->map(fn ($i) => ['i' => $i, 's' => InvoiceState::of($i)]);
-        $next = $invoices->filter(fn ($x) => $x['i']->status === 'unpaid')->sortBy(fn ($x) => $x['i']->due_date)->first();
+        $invoices = Invoice::with(['payments.receipt', 'payments.proof', 'pendingProof', 'latestProof', 'rental'])->whereIn('rental_id', $rentalIds)->orderByDesc('due_date')->get()->map(fn ($i) => ['i' => $i, 's' => InvoiceState::of($i)]);
+        $next = $invoices->filter(fn ($x) => $x['i']->status === 'unpaid')->sortBy(fn ($x) => $x['i']->effectiveDue())->first();
         $payments = Payment::with(['receipt', 'invoice', 'proof'])->whereIn('rental_id', $rentalIds)->whereNull('voided_at')->orderByDesc('paid_on')->orderByDesc('id')->get();
 
         return view($view, $data + ['tenant' => $t, 'rental' => $r, 'first' => $this->firstPayment($r), 'invoices' => $invoices, 'next' => $next, 'payments' => $payments]);

@@ -511,4 +511,31 @@ class TransferProofTest extends TestCase
         $disk->assertExists($proof->path);
         @unlink($path);
     }
+
+    public function test_two_transfer_proofs_make_two_actual_receipts(): void
+    {
+        Http::fake();
+        $bill = $this->makeBill('2026-12-21');
+        $bill->update(['kind'=>'first','rent_amount'=>1500000,'deposit_amount'=>500000,'total_amount'=>2000000]);
+        $this->submit($bill)->assertSessionHas('proof_ok');
+        $first = TransferProof::where('status','pending')->sole();
+        $this->actingAs($this->owner)->post(route('owner.transfer.review', $first), [
+            'decision'=>'approve','checked'=>1,'paid_on'=>'2026-12-21','rent_amount'=>1500000,
+            'deposit_amount'=>100000,'expected_rent'=>1500000,'expected_deposit'=>500000,'deposit_due_date'=>'2027-01-01',
+        ])->assertSessionHas('ok');
+        $this->assertSame('unpaid', $bill->fresh()->status);
+        $this->assertSame(400000, $bill->fresh()->remaining());
+        $this->actingAs($this->resident)->get(route('tenant.bills'))->assertOk()->assertSee('Sisa tagihan Rp 400.000')->assertSee('Lihat Kuitansi');
+        $this->travelTo(Carbon::parse('2027-01-01 10:00:00','Asia/Jakarta'));
+        $this->submit($bill)->assertSessionHas('proof_ok');
+        $second = TransferProof::where('status','pending')->sole();
+        $this->actingAs($this->owner)->post(route('owner.transfer.review', $second), [
+            'decision'=>'approve','checked'=>1,'paid_on'=>'2027-01-01','rent_amount'=>0,
+            'deposit_amount'=>400000,'expected_rent'=>0,'expected_deposit'=>400000,
+        ])->assertSessionHas('ok');
+        $this->assertSame('paid', $bill->fresh()->status);
+        $this->assertCount(2, $bill->payments);
+        $this->assertNotSame($first->fresh()->payment_id, $second->fresh()->payment_id);
+        $this->assertDatabaseCount('receipts', 2);
+    }
 }

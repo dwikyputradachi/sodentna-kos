@@ -97,6 +97,11 @@ class TransferProofController extends Controller
             'paid_on' => ['exclude_unless:decision,approve', 'required', 'date_format:Y-m-d', 'before_or_equal:'.Carbon::today(BillingSchedule::TZ)->toDateString()],
             'checked' => ['exclude_unless:decision,approve', 'accepted'],
             'receipt_note' => ['exclude_unless:decision,approve', 'nullable', 'string', 'max:200'],
+            'rent_amount' => ['exclude_unless:decision,approve', 'sometimes', 'required', 'integer', 'min:0'],
+            'deposit_amount' => ['exclude_unless:decision,approve', 'sometimes', 'required', 'integer', 'min:0'],
+            'expected_rent' => ['exclude_unless:decision,approve', 'sometimes', 'required', 'integer', 'min:0'],
+            'expected_deposit' => ['exclude_unless:decision,approve', 'sometimes', 'required', 'integer', 'min:0'],
+            'deposit_due_date' => ['exclude_unless:decision,approve', 'nullable', 'date_format:Y-m-d', 'after_or_equal:paid_on'],
             'reason' => ['exclude_unless:decision,reject', 'required', 'string', 'max:200'],
         ], ['checked.accepted' => 'Cocokkan dana masuk di mutasi rekening terlebih dahulu.',
             'reason.required' => 'Tuliskan alasan agar penghuni tahu apa yang perlu diperbaiki.',
@@ -118,7 +123,7 @@ class TransferProofController extends Controller
                 if (! $approve) {
                     return null;
                 }
-                $payment = $action->handle($invoice, ['paid_on' => $data['paid_on'], 'method' => 'transfer', 'receipt_note' => $data['receipt_note'] ?? null], $request->user());
+                $payment = $action->handle($invoice, $data + ['method' => 'transfer'], $request->user());
                 $row->update(['payment_id' => $payment->id]);
 
                 return $payment;
@@ -135,7 +140,7 @@ class TransferProofController extends Controller
             report($e);
         }
 
-        return redirect()->route('owner.billing', ['tab' => 'lunas', 'q' => $payment->invoice->number])
-            ->with('ok', 'Transfer diterima. Tagihan lunas dan kuitansi tersedia.');
+        return redirect()->route('owner.billing', ['tab' => $payment->invoice->status === 'paid' ? 'lunas' : 'semua', 'q' => $payment->invoice->number])
+            ->with('ok', 'Transfer diterima. Kuitansi tersedia; sisa tagihan otomatis diperbarui.');
     }
 }

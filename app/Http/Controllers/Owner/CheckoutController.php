@@ -54,6 +54,10 @@ class CheckoutController extends Controller
     {
         $checkout->load(['damages.record', 'settlement', 'rental.tenant', 'rental.room']);
         $rental = $checkout->rental;
+        if ($checkout->status === 'handover') {
+            return redirect()->route('owner.tenants.show', $rental->tenant_id)
+                ->with('ok', 'Proses pengembalian ditutup karena deposit dialihkan ke penghuni pengganti.');
+        }
 
         $imported = $checkout->damages->pluck('maintenance_record_id')->filter()->all();
         $tickets = MaintenanceRecord::where('rental_id', $rental->id)->whereNull('charge_deposit')->where('cause', 'tenant')->where('status', '!=', 'cancelled')->where('cost', '>', 0)

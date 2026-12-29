@@ -15,6 +15,8 @@ Route::middleware('web')->name('site.')->group(function () {
     Route::get('kamar/{id}', [P::class, 'room'])->whereNumber('id')->name('room');
     Route::get('pengajuan-sewa', [A::class, 'create'])->name('apply');
     Route::post('pengajuan-sewa', [A::class, 'store'])->middleware('throttle:5,10')->name('apply.store');
+    Route::get('pengajuan-pengganti/{invitation}', [A::class, 'create'])->whereNumber('invitation')->middleware(['signed', 'throttle:30,1'])->name('handover.apply');
+    Route::post('pengajuan-pengganti/{invitation}', [A::class, 'store'])->whereNumber('invitation')->middleware(['signed', 'throttle:5,10'])->name('handover.store');
     Route::get('status-pengajuan', [A::class, 'status'])->name('status');
     Route::post('status-pengajuan', [A::class, 'check'])->middleware('throttle:10,10')->name('status.check');
     Route::get('daftar-tunggu', [W::class, 'show'])->name('waitlist');

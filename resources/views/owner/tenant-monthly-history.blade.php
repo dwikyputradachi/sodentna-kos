@@ -20,12 +20,12 @@
                     <tbody class="divide-y divide-slate-100">
                     @forelse ($rentals as $rt)
                         @forelse ($rt->invoices as $iv)
-                            @php $paid = $iv->payment; $late = $paid && $paid->paid_on->toDateString() > $iv->due_date->toDateString(); @endphp
+                            @php $paid = $iv->payment; $late = $iv->paidLate(); @endphp
                             <tr>
                                 <td class="px-3 py-3"><a class="font-semibold text-navy hover:underline" href="{{ route('owner.tenants.show', $rt->tenant_id) }}">{{ $rt->tenant->name }}</a>@if($rt->co_occupant_name)<div class="text-xs text-slate-500">&amp; {{ $rt->co_occupant_name }}</div>@endif</td>
                                 <td class="px-3 py-3">{{ $rt->room->code }}</td>
-                                <td class="px-3 py-3"><a class="font-semibold text-brand-700" href="{{ route('owner.billing', ['tab'=>'semua','q'=>$iv->number]) }}">{{ Fmt::rp($iv->total_amount) }}</a><div class="text-xs text-slate-500">{{ $iv->number }}</div></td>
-                                <td class="whitespace-nowrap px-3 py-3">{{ Fmt::date($iv->due_date) }}</td>
+                                <td class="px-3 py-3"><a class="font-semibold text-brand-700" href="{{ route('owner.billing', ['tab'=>'semua','q'=>$iv->number]) }}">{{ Fmt::rp($iv->total_amount) }}</a><div class="text-xs text-slate-500">{{ $iv->number }}</div>@if ($iv->status === 'unpaid' && $iv->payments->isNotEmpty())<div class="text-xs text-amber-800">Sisa {{ Fmt::rp($iv->remaining()) }}</div>@endif</td>
+                                <td class="whitespace-nowrap px-3 py-3">{{ Fmt::date($iv->effectiveDue()) }}</td>
                                 <td class="px-3 py-3"><x-owner.badge :label="$late ? 'Lunas terlambat' : InvoiceState::of($iv)['label']" /></td>
                                 <td class="whitespace-nowrap px-3 py-3">{{ $paid ? Fmt::date($paid->paid_on) : '—' }}</td>
                             </tr>

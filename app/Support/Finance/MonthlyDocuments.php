@@ -73,7 +73,7 @@ class MonthlyDocuments
             $invoice = $payment->invoice;
             $rows[] = [$payment->paid_on, $payment->receipt?->number ?? 'Tidak tersedia', $invoice->number, $invoice->rental->tenant->name,
                 (string) $invoice->rental->room->code, $invoice->periodLabel(), $payment->methodLabel(), (int) $payment->rent_amount,
-                (int) $payment->deposit_amount, (int) $payment->amount, $payment->voided_at ? 'Dibatalkan' : 'Lunas',
+                (int) $payment->deposit_amount, (int) $payment->amount, $payment->voided_at ? 'Dibatalkan' : ($invoice->status === 'paid' ? 'Lunas' : 'Diterima sebagian'),
                 $payment->voided_at?->copy()->timezone(BillingSchedule::TZ)->format('d/m/Y H:i'), $payment->void_reason, self::proofStatus($payment), $payment->receipt?->note];
         }
         $ledger = [[['b', 'Tanggal'], ['b', 'Keterangan'], ['b', 'Kategori'], ['b', 'Referensi'], ['b', 'Masuk'], ['b', 'Keluar'], ['b', 'Saldo'], ['b', 'Status'], ['b', 'Alasan pembatalan']]];

@@ -76,7 +76,7 @@
             </div>
 
             <div class="rounded-xl border border-emerald-200/80 bg-emerald-50/30 p-4">
-                <span class="text-xs font-medium text-emerald-800">Sudah Lunas (Bulan Ini)</span>
+                <span class="text-xs font-medium text-emerald-800">Sudah dibayar (Bulan Ini)</span>
                 <div class="mt-1.5 text-lg font-bold text-emerald-700 tabular-nums sm:text-xl">{{ Fmt::rp($stats['paid']) }}</div>
             </div>
 
@@ -145,7 +145,7 @@
                             <th class="px-4 py-3 text-left font-semibold">Tagihan</th>
                             <th class="px-4 py-3 text-left font-semibold">Penghuni</th>
                             <th class="px-4 py-3 text-left font-semibold">Kamar</th>
-                            <th class="px-4 py-3 text-right font-semibold">Nominal</th>
+                            <th class="px-4 py-3 text-right font-semibold">Tagihan</th>
                             <th class="px-4 py-3 text-left font-semibold">Jatuh Tempo</th>
                             <th class="px-4 py-3 text-left font-semibold">Status</th>
                             <th class="px-4 py-3 text-left font-semibold">Tindakan</th>
@@ -182,6 +182,10 @@
                                 {{-- Nominal --}}
                                 <td data-label="Jumlah" class="whitespace-nowrap px-4 py-3.5 text-right">
                                     <div class="font-bold text-navy tabular-nums">{{ Fmt::rp($i->total_amount) }}</div>
+                                    @if ($i->payments->isNotEmpty() && $i->status === 'unpaid')
+                                        <div class="text-emerald-700 text-xs">Diterima {{ Fmt::rp($i->payments->sum('amount')) }}</div>
+                                        <div class="text-amber-800 font-semibold">Sisa {{ Fmt::rp($i->remaining()) }}</div>
+                                    @endif
                                     @if ($i->deposit_amount > 0)
                                         <div class="mt-0.5 text-[11px] text-slate-400">Termasuk deposit {{ Fmt::rp($i->deposit_amount) }}</div>
                                     @endif
@@ -189,12 +193,13 @@
 
                                 {{-- Jatuh Tempo --}}
                                 <td data-label="Jatuh tempo" class="whitespace-nowrap px-4 py-3.5 text-xs text-slate-600">
-                                    {{ Fmt::date($i->due_date) }}
+                                    {{ Fmt::date($i->effectiveDue()) }}
                                 </td>
 
                                 {{-- Status --}}
                                 <td data-label="Status" class="whitespace-nowrap px-4 py-3.5">
                                     <x-owner.badge :label="$s['label']" />
+                                    @if ($i->status === 'unpaid' && $i->payments->isNotEmpty())<div class="mt-1 text-xs text-amber-800">Dibayar sebagian</div>@endif
                                 </td>
 
                                 {{-- Kolom Aksi --}}
@@ -209,7 +214,7 @@
                                                         {{ Billing::actionLabel($s['action']) }}
                                                     </button>
                                                 </form>
-                                                @if ($logs->has($s['action']))
+                                                @if ($logs->has($s['action']) && ($logs[$s['action']]->stage_date ?? $i->due_date->toDateString()) === $i->effectiveDue()->toDateString())
                                                     <div class="mt-1"><x-owner.log-note :log="$logs[$s['action']]" /></div>
                                                 @endif
                                             </div>
@@ -223,8 +228,9 @@
                                                 <summary class="cursor-pointer px-3 py-3 text-xs font-semibold text-navy hover:bg-slate-50">
                                                     + Catat Pembayaran
                                                 </summary>
-                                                <form method="POST" action="{{ route('owner.billing.pay', $i) }}" data-konfirmasi="Catat pembayaran {{ Fmt::rp($i->total_amount) }} dari {{ $i->rental->tenant->name }}, kamar {{ $i->rental->room->code }} untuk {{ $i->periodLabel() }}?" onsubmit="return confirm(this.dataset.konfirmasi)" class="space-y-2.5 border-t border-slate-100 bg-slate-50/50 p-3">
+                                                <form method="POST" action="{{ route('owner.billing.pay', $i) }}" onsubmit="return confirm('Simpan jumlah yang benar-benar diterima dan buat kuitansi?')" class="space-y-2.5 border-t border-slate-100 bg-slate-50/50 p-3">
                                                     @csrf
+                                                    @include('owner._payment-amounts')
                                                     <div>
                                                         <label class="mb-1 block text-[11px] font-semibold text-slate-600">Tanggal bayar</label>
                                                         <input type="date" name="paid_on" value="{{ $today->toDateString() }}" max="{{ $today->toDateString() }}" required class="{{ $in }}">
@@ -250,6 +256,7 @@
                                                 </form>
                                             </details>
 
+                                            @if ($i->payments->isEmpty())
                                             <details class="w-full">
                                                 <summary class="cursor-pointer px-1 text-[11px] font-medium text-slate-400 hover:text-red-600">
                                                     Batalkan tagihan
@@ -263,47 +270,9 @@
                                                 </form>
                                             </details>
 
-                                        {{-- JIKA SUDAH LUNAS: Kirim & Lihat Kuitansi --}}
-                                        @elseif ($i->status === 'paid' && $i->payment?->receipt)
-                                            <div class="w-full space-y-1.5">
-                                                <form method="POST" action="{{ route('owner.billing.send', [$i, 'receipt']) }}" target="_blank">
-                                                    @csrf
-                                                    <button class="w-full rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white shadow-2xs transition hover:bg-brand-700">
-                                                        Kirim Kuitansi via WA
-                                                    </button>
-                                                </form>
-                                                @if ($logs->has('receipt'))
-                                                    <x-owner.log-note :log="$logs['receipt']" />
-                                                @endif
-
-                                                <div class="rounded-lg border border-slate-100 bg-slate-50 px-2.5 py-2 text-xs">
-                                                    <a href="{{ $i->payment->receipt->url() }}" target="_blank" rel="noopener noreferrer" class="font-mono font-semibold text-brand-700 hover:underline">
-                                                        Kuitansi {{ $i->payment->receipt->number }} →
-                                                    </a>
-                                                    <a href="{{ route('receipt.pdf', $i->payment->receipt->token) }}" class="mt-2 block font-semibold text-brand-700 underline">Unduh Kuitansi PDF</a>
-                                                    @include('owner._receipt-note-form', ['payment' => $i->payment])
-                                                    @if ($i->payment->proof)
-                                                        <a class="mt-2 block font-semibold text-brand-700 underline" target="_blank" rel="noopener" href="{{ route('transfer.show', $i->payment->proof) }}">Lihat bukti transfer</a>
-                                                    @endif
-                                                    <div class="mt-0.5 text-[11px] text-slate-500">
-                                                        Lunas {{ Fmt::date($i->payment->paid_on) }} · {{ $i->payment->methodLabel() }}
-                                                    </div>
-                                                </div>
-                                            </div>
-
-                                            <details class="w-full">
-                                                <summary class="cursor-pointer px-1 text-[11px] font-medium text-slate-400 hover:text-red-600">
-                                                    Batalkan pembayaran
-                                                </summary>
-                                                <form method="POST" action="{{ route('owner.payments.void', $i->payment) }}" onsubmit="return confirm('Batalkan pembayaran ini? Tagihan akan kembali berstatus belum lunas.')" class="mt-1.5 space-y-2 rounded-lg border border-red-200 bg-red-50/50 p-2.5">
-                                                    @csrf
-                                                    <input name="reason" required maxlength="200" placeholder="Alasan pembatalan..." class="{{ $in }}">
-                                                    <button class="w-full rounded-md border border-red-200 bg-white px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-50">
-                                                        Batalkan Pembayaran
-                                                    </button>
-                                                </form>
-                                            </details>
+                                            @endif
                                         @endif
+                                        @include('owner._payment-receipts')
                                     </div>
                                 </td>
                             </tr>
